@@ -42,7 +42,7 @@ def _place_wikilink(out_dir):
 def _place_diet(out_dir):
     handoff = out_dir / "0001" / "handoff"
     handoff.mkdir(parents=True)
-    (handoff / "x.md").write_text(DIET_SAMPLE, encoding="utf-8")
+    (handoff / "x.md").write_text(DIET_SAMPLE, encoding="utf-8", newline="\n")
     return handoff
 
 
