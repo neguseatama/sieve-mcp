@@ -10,12 +10,14 @@ readme = "README.md"
 authors = [{ name = "Kai IWASAKI" }]
 license = { text = "MIT" }
 requires-python = ">=3.10"
-# the only runtime dependency: the Tray engines carry the observation,
+# the two runtime dependencies: the Tray engines carry the observation,
 # the Gate, the metadata clean, the manifest and the verify paths, and
 # they run headless without any extra (the gui extra stays out).  The
 # ceiling keeps a 3.x rewrite of the engines out of an install of this
-# server: the tools ride the 2.x receipt shapes and the 2.x walks
-dependencies = ["sieve-tray>=2.6.0,<3"]
+# server: the tools ride the 2.x receipt shapes and the 2.x walks.  The
+# notes engine carries the text tools the two measurement tools and the
+# diet reads ride (the 0.8.0 release is the first one that lists them)
+dependencies = ["sieve-notes>=0.8.0,<1", "sieve-tray>=2.6.0,<3"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

@@ -62,7 +62,17 @@ _TOOL_DESCRIPTIONS = {
     "read_handoff":
         "Read a UTF-8 text file from the handoff folder of a previous "
         "output (the plain text forms only), in slices with a "
-        "continuation offset.",
+        "continuation offset, in token-budget pieces, or through the "
+        "text diet.",
+    "inspect_token_budget":
+        "Measure a handoff text before reading it: the size, the "
+        "estimated tokens, the diet effect and, with a token budget, "
+        "the chunk plan ride as numbers only - no text, no headings, "
+        "no keywords.",
+    "analyze_handoff_structure":
+        "Map the structure of a handoff markdown or text file: the "
+        "block kinds, the headings and the per-section digests ride as "
+        "numbers and digests only - the section texts stay out.",
     "observe_hidden_text":
         "Observe a file or a folder for hidden text and invisible "
         "characters without writing anything: the reply is the check "
@@ -111,6 +121,41 @@ _TOOL_SCHEMAS = {
             "limit": {"type": "integer",
                       "description": "The maximum characters to return "
                                      "(optional)."},
+            "chunk": {"type": "integer",
+                      "description": "The one-based piece number to read, "
+                                     "together with max_tokens and "
+                                     "instead of offset and limit "
+                                     "(optional)."},
+            "max_tokens": {"type": "integer",
+                           "description": "The token budget that shapes "
+                                          "the pieces, together with "
+                                          "chunk (optional)."},
+            "diet": {"type": "boolean",
+                     "description": "Apply the text diet in memory "
+                                    "before reading (optional)."},
+        },
+        "required": ["path"],
+        "additionalProperties": False,
+    },
+    "inspect_token_budget": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The file inside a handoff folder of "
+                                    "the output tree."},
+            "max_tokens": {"type": "integer",
+                           "description": "The token budget of the chunk "
+                                          "plan (optional)."},
+        },
+        "required": ["path"],
+        "additionalProperties": False,
+    },
+    "analyze_handoff_structure": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The markdown or text file inside a "
+                                    "handoff folder of the output tree."},
         },
         "required": ["path"],
         "additionalProperties": False,
@@ -177,6 +222,8 @@ TOOL_DEFS = [
         "verify_record",
         "remove_metadata",
         "create_file_list",
+        "inspect_token_budget",
+        "analyze_handoff_structure",
     )
 ]
 

@@ -1,5 +1,5 @@
 """The ``--self-check`` auxiliary command: the whole flow in one
-process - the protocol handshake, the tool list, the six tools over a
+process - the protocol handshake, the tool list, the eight tools over a
 bundled sample, and the standard error forms - with the exit contract
 0 (all matched) / 1 (a difference) / 2 (the check could not run)."""
 
@@ -135,7 +135,7 @@ def _run() -> tuple:
                                or [])]
             runner.expect(
                 names == [t["name"] for t in TOOL_DEFS],
-                "tools/list: the tool list does not match the six tools")
+                "tools/list: the tool list does not match the eight tools")
 
             prepared = runner.request({
                 "jsonrpc": "2.0", "id": 3, "method": "tools/call",
@@ -177,6 +177,73 @@ def _run() -> tuple:
             runner.expect(read_payload.get("content") == _VISIBLE_SAMPLE,
                           "read_handoff: the visible text does not match "
                           "the sample")
+
+            # the two measurement tools ride the same handoff file and
+            # answer with numbers only
+            budget = runner.request({
+                "jsonrpc": "2.0", "id": 12, "method": "tools/call",
+                "params": {"name": "inspect_token_budget",
+                           "arguments": {"path": out_rel}},
+            })
+            budget_payload = (budget.get("result") or {}).get(
+                "structuredContent") or {}
+            runner.expect(budget_payload.get("ok") is True,
+                          "inspect_token_budget: the measurement failed")
+            runner.expect(
+                (budget_payload.get("metrics") or {}).get("tokens", 0) >= 1,
+                "inspect_token_budget: the token count is missing")
+            runner.expect(bool(budget_payload.get("diet")),
+                          "inspect_token_budget: the diet numbers are "
+                          "missing")
+
+            structure = runner.request({
+                "jsonrpc": "2.0", "id": 13, "method": "tools/call",
+                "params": {"name": "analyze_handoff_structure",
+                           "arguments": {"path": out_rel}},
+            })
+            structure_payload = (structure.get("result") or {}).get(
+                "structuredContent") or {}
+            runner.expect(structure_payload.get("ok") is True,
+                          "analyze_handoff_structure: the mapping failed")
+            runner.expect(
+                (structure_payload.get("section_count") or 0) >= 1,
+                "analyze_handoff_structure: the section count is missing")
+
+            # the budget read serves the small sample as one piece
+            chunked = runner.request({
+                "jsonrpc": "2.0", "id": 14, "method": "tools/call",
+                "params": {"name": "read_handoff",
+                           "arguments": {"path": out_rel,
+                                         "max_tokens": 1000, "chunk": 1}},
+            })
+            chunk_payload = (chunked.get("result") or {}).get(
+                "structuredContent") or {}
+            runner.expect(chunk_payload.get("ok") is True,
+                          "read_handoff: the budget read failed")
+            runner.expect(chunk_payload.get("chunk") == 1,
+                          "read_handoff: the budget read numbers the "
+                          "pieces from one")
+            runner.expect(chunk_payload.get("next_offset") is None,
+                          "read_handoff: the budget read leaves the "
+                          "continuation set")
+            runner.expect(chunk_payload.get("content") == _VISIBLE_SAMPLE,
+                          "read_handoff: the budget piece does not match "
+                          "the sample")
+
+            # the pieces and the slice arguments never mix
+            mixed = runner.request({
+                "jsonrpc": "2.0", "id": 15, "method": "tools/call",
+                "params": {"name": "read_handoff",
+                           "arguments": {"path": out_rel,
+                                         "max_tokens": 1000, "chunk": 1,
+                                         "offset": 0}},
+            })
+            mixed_payload = (mixed.get("result") or {}).get(
+                "structuredContent") or {}
+            runner.expect(
+                mixed_payload.get("code") == "invalid_arguments",
+                "read_handoff: the mixed slice and budget arguments do "
+                "not answer with the closed word")
 
             first_dir = payload.get("output_dir")
 
