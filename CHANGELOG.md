@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.2.0] - 2026-12-07
+
+### Added
+- **The replacement counts**: the `prepare_for_sharing` reply carries
+  the per-file `redact_spans` and the run-level `redactions` object
+  (`total` plus the per-mode counts, in the word order) - never a
+  replaced value, and the zero case keeps the empty counts.
+- **`inspect_token_budget`**: measures a handoff text before reading
+  it - the size, the estimated tokens, the diet effect and, with a
+  token budget, the chunk plan, as numbers only.
+- **`analyze_handoff_structure`**: maps the block kinds, the headings
+  and the sections (one entry per heading line, with the level, the
+  line count, the token estimate and the digest) of a handoff markdown
+  or text file, as numbers and digests only.
+- **`read_handoff` budget and diet reads**: the `chunk` and
+  `max_tokens` pair reads one token-budget piece of the real text
+  (a piece over the read cap is refused, never cut), and `diet`
+  applies the text diet in memory before any read.
+
+### Changed
+- The runtime dependencies are the two Sieve engines:
+  `sieve-notes>=0.8.0,<1` joins `sieve-tray>=2.6.0,<3` (both ceilings
+  hold), and the `.mcpb` bundle carries the notes engine beside the
+  tray one.
+
 ## [0.1.1] - 2026-11-28
 
 ### Added

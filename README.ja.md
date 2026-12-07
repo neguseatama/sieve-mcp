@@ -1,16 +1,16 @@
 [English](README.md) | **日本語**
 
-# Sieve-MCP v0.1.1（sieve-mcp-server）
+# Sieve-MCP v0.2.0（sieve-mcp-server）
 
 **ローカルのファイルを、共有できる形で AI ツールへ渡す MCP サーバー**
 
-Sieve-MCP は、Claude Desktop・Claude Code などの MCP クライアント向けの小さなサーバーです。[Sieve Tray](https://github.com/neguseatama/sieve-tray) のエンジンをインストールした軽量なラッパーとして動きます。AI が、あなたが許したフォルダの中のファイルやフォルダを名指すと、応答は「その材料がどんなものか」と「渡してよいコピーがどこにできたか」を運びます - 件数・状態の語・チェックサム・ダイジェスト・相対パスです。パッケージの名前は `sieve-mcp-server`、プロダクト名は Sieve-MCP です。
+Sieve-MCP は、Claude Desktop・Claude Code などの MCP クライアント向けの小さなサーバーです。[Sieve Tray](https://github.com/neguseatama/sieve-tray) のエンジンをインストールした軽量なラッパーとして動きます。AI が、あなたが許したフォルダの中のファイルやフォルダを名指すと、応答は「その材料がどんなものか」と「渡してよいコピーがどこにできたか」を運びます - 件数・状態の語・チェックサム・ダイジェスト・相対パスです。渡す前に、材料の大きさ（概算トークン）と分け方を、本文を見せずに知れます。パッケージの名前は `sieve-mcp-server`、プロダクト名は Sieve-MCP です。
 
 ```
 pip install sieve-mcp-server
 ```
 
-実行時の依存は `sieve-tray>=2.6.0,<3` だけ（自動で入る・extra は不要）。Python は 3.10 以上です。
+実行時の依存は `sieve-notes>=0.8.0,<1` と `sieve-tray>=2.6.0,<3` の 2 つ（自動で入る・extra は不要）。Python は 3.10 以上です。
 
 ## 設定
 
@@ -40,7 +40,7 @@ claude mcp add sieve-mcp -- sieve-mcp-server --root /path/to/your/folder --out /
 
 ### Claude Desktop（.mcpb バンドル）
 
-リポジトリのリリースページから `sieve-mcp-0.1.1.mcpb` をダウンロードして、Claude Desktop の画面にドラッグします。インストーラーが 2 つのフォルダ（許すフォルダと出力フォルダ）を尋ね、設定を書き込みます。2 つは互いに異なる別々のフォルダにします（どちらが相手を含んでもいけません）。
+リポジトリのリリースページから `sieve-mcp-0.2.0.mcpb` をダウンロードして、Claude Desktop の画面にドラッグします。インストーラーが 2 つのフォルダ（許すフォルダと出力フォルダ）を尋ね、設定を書き込みます。2 つは互いに異なる別々のフォルダにします（どちらが相手を含んでもいけません）。
 
 > 公式の MCP レジストリにもこのサーバーを登録してあります。レジストリに対応したクライアントはそこから入れます（リポジトリ直下の `server.json` がその登録の形です）。
 
@@ -48,8 +48,10 @@ claude mcp add sieve-mcp -- sieve-mcp-server --root /path/to/your/folder --out /
 
 | 道具 | すること | 応答の中身 |
 | --- | --- | --- |
-| `prepare_for_sharing` | 隠れた文字を除き、同じ値を同じ記号で覆い、新しい出力フォルダ（`handoff/` と `local/`）に書き出す | 項目ごとの状態の語・隠れた文字の種類ごとの件数・`handoff/` のファイル名と大きさ・処理記録のダイジェスト |
-| `read_handoff` | 前の出力の `handoff/` の UTF-8 のテキストを、区切って読む | テキストの区切り・全体の長さ・続きの位置 |
+| `prepare_for_sharing` | 隠れた文字を除き、同じ値を同じ記号で覆い、新しい出力フォルダ（`handoff/` と `local/`）に書き出す | 項目ごとの状態の語・置き換えの件数・隠れた文字の種類ごとの件数・`handoff/` のファイル名と大きさ・処理記録のダイジェスト |
+| `read_handoff` | 前の出力の `handoff/` の UTF-8 のテキストを、区切って・予算の塊で・ダイエットを通して読む | テキストの区切り・全体の長さ・続きの位置 |
+| `inspect_token_budget` | 渡す前に handoff のテキストを測る: 大きさ・概算トークン・ダイエットの効果・分割の計画 | 数値だけ - 本文・見出し・キーワードは出ない |
+| `analyze_handoff_structure` | handoff の markdown・テキストのブロックの種類・見出し・部分の構造を写し取る | 数値とダイジェストだけ - 部分の本文は出ない |
 | `observe_hidden_text` | ファイルやフォルダを、何も書かずに観測する | チェックの形（`check_version: 1`）: ファイルごとの状態の語と種類ごとの件数 |
 | `verify_record` | 処理記録をフォルダに対して確かめ直す | `match` / `differs` / `not_verifiable` と、閉じた語の理由 |
 | `remove_metadata` | JPEG・PNG・Office・PDF からメタデータを除いたコピーを作る | 分類 8 語の前後の件数・再観測の結果・出力の相対パス |

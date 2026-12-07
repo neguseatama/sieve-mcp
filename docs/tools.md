@@ -40,13 +40,32 @@ sieve-mcp-server --root DIR [--root DIR ...] --out DIR
 - 入力: `path`（必須）・`name`（出力フォルダの名前・省略可）・`same_value`（省略可・真なら同じ値に同じ記号）。
 - `path` はファイルでもフォルダでもよい。フォルダは Gate の ingest が `.obsidian/`・`.trash/` を読み飛ばす。
 - 出力フォルダは `--out` の下の連番（`0001`、`0002`、…）。`name` を与えたときはその名前（英数字と `.`・`-`・`_`・64 文字まで・既存は `invalid_arguments`）。
-- 応答: `output_dir`（`--out` からの相対）・`items`（`path`・`status`（`flagged` / `clean` / `unobserved`）・理由の語）・`hidden_kinds`（隠れた文字の種類の語ごとの件数: `zero_width_space`・`word_joiner`・`bom_mid_text`・`tag_chars`・`bidi_control`）・`handoff_files`（`handoff/` のファイル名と大きさ）・`record_digest`（`sha256:` つき・同じ中身なら場所が変わっても同じ値）。
+- 応答: `output_dir`（`--out` からの相対）・`items`（`path`・`status`（`flagged` / `clean` / `unobserved`）・理由の語・`redact_spans`（そのファイルの置き換えの件数））・`hidden_kinds`（隠れた文字の種類の語ごとの件数: `zero_width_space`・`word_joiner`・`bom_mid_text`・`tag_chars`・`bidi_control`）・`redactions`（`total`（実行全体の置き換えの件数）と `by_mode`（モードの語ごとの件数・語の昇順。語は Tray の受領書が運ぶ `label` / `same-value`））・`handoff_files`（`handoff/` のファイル名と大きさ）・`record_digest`（`sha256:` つき・同じ中身なら場所が変わっても同じ値）。置き換えた値・元の値の文字は出ない。件数 0 のときも `redactions` と `redact_spans` は出る（`total` は 0・`by_mode` は空）。
 
 ## read_handoff
 
-- 入力: `path`（必須・`--out` の下の `handoff/` の中）・`offset`・`limit`（省略可）。
+- 入力: `path`（必須・`--out` の下の `handoff/` の中）・`offset`・`limit`・`chunk`・`max_tokens`・`diet`（いずれも省略可）。
 - 読めるのは拡張子 `.txt` / `.md` / `.html` / `.csv` の UTF-8 のテキストだけ。`local/` は `read_not_allowed`、受領書の JSON は `unsupported_type`、UTF-8 でない本文も `unsupported_type`。
+- 通常の読みは `offset`・`limit` の区切り（既定の上限は `--max-read-chars`）。
+- 予算の読み: `chunk`（1 から）と `max_tokens`（1 以上）を一緒に指定すると、Notes の分割が切った `chunk` 番目の塊の本文を返す。`chunk` 単独・`max_tokens` 単独・`offset`・`limit` との同時指定は `invalid_arguments`。範囲外の `chunk` も `invalid_arguments`。応答に `chunk`・`chunk_count`・`chunk_tokens`・`oversize` が加わり、`next_offset` は `null`。`--max-read-chars` を超える塊は切らずに `invalid_arguments`。
+- `diet`（真偽・省略可）: 真なら本文に Notes のダイエットを適用してから読む（`offset`・`limit` と `chunk` の両方と併用できる）。`total_chars` は適用後の文字数。ファイルは書き変わらない。
 - 応答: `content`・`total_chars`・`next_offset`（終わりでは `null`）。
+
+## inspect_token_budget
+
+- 入力: `path`（必須・`--out` の下の `handoff/` の中。`read_handoff` と同じ読める範囲の規則）・`max_tokens`（省略可・整数 1 以上）。
+- 応答（キーの昇順）: `path`・`metrics`（`bytes`・`chars`・`lines`・`tokens`。Notes の計測の値。大きさは UTF-8 の保存形）・`diet`（`tokens`・`saved_tokens`・`saved_percent`・`applied`（ダイエットの語ごとの回数・語の昇順）。適用した場合の数値だけ。ファイルは書かない）・`chunks`（`max_tokens` を渡したときだけ: `count`・`oversize_count`・`tokens`（各塊のトークン数）。ファイルの本文そのものの分割）。
+- 本文・見出し・キーワードの文字は出ない。
+
+## analyze_handoff_structure
+
+- 入力: `path`（必須・`handoff/` の中の `.md` / `.txt`。それ以外は `unsupported_type`）。
+- 応答（キーの昇順）:
+- `blocks`: ブロックの種類語ごとの件数（Notes の種類語。件数 0 の語は出ない・語の昇順）。
+- `headings`: `by_level`（見出しの段ごとの件数・段の昇順）・`count`・`max_level`。
+- `sections`: 見出しの行ごとに 1 つ、見出しの前に本文があれば先頭に 1 つ（`preamble: true`・段は 0）。各要素は `index`（1 から）・`level`（見出しの段）・`lines`・`sha256`（その部分の本文の UTF-8 のダイジェスト）・`tokens`（その部分の本文の概算トークン）。部分は見出しの行から次の見出しの行の直前まで（段に関係なく切る）。連結すると元の本文になる。
+- `section_count`: 全体の数。部分の数が 200 を超えるときは `sections` を先頭 200 件で切り、`truncated: true` が加わり、`section_count` は全体の数。
+- 見出しの文字・本文の文字は出ない。
 
 ## observe_hidden_text
 

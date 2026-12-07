@@ -8,15 +8,19 @@ error words, counts, checksums, digests and relative POSIX paths.  The
 hidden text itself, the metadata values, the absolute paths and the
 free strings of the input files never enter a reply - a final guard
 scans every payload for the roots' and the output folder's absolute
-paths and fails closed.
+paths and fails closed.  The two measurement tools of the 0.2.0 round
+answer with numbers and digests alone: no heading, no keyword and no
+body text rides their replies.
 """
 
+import hashlib
 import json
 import os
 import shutil
 import tempfile
 from pathlib import Path
 
+import sieve_notes
 import sieve_tray
 
 from .errors import ToolError
@@ -28,6 +32,14 @@ from .paths import (Spaces, resolve_any, resolve_data, resolve_out,
 # The JSON receipts carry the run's own recorded paths and stay outside
 # the readable set (the tools hand their content to the AI themselves)
 READ_SUFFIXES = (".txt", ".md", ".html", ".csv")
+
+# the structure tool reads the markdown and the plain text forms only
+# (the html and the csv forms carry no block shape it can name)
+STRUCTURE_SUFFIXES = (".md", ".txt")
+
+# the section list of the structure reply stops at two hundred entries:
+# the reply carries the whole count beside the cut list
+SECTION_CAP = 200
 
 
 def _numbered_mapping(outdir: Path, tool: str, pairs: dict) -> None:
@@ -60,6 +72,8 @@ TOOL_NAMES = (
     "verify_record",
     "remove_metadata",
     "create_file_list",
+    "inspect_token_budget",
+    "analyze_handoff_structure",
 )
 
 
@@ -84,6 +98,16 @@ def _opt_int(args, key):
     if value is None:
         return None
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ToolError("invalid_arguments")
+    return value
+
+
+def _opt_int_min1(args, key):
+    """An optional integer of one and above (the booleans never pass)."""
+    value = args.get(key)
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         raise ToolError("invalid_arguments")
     return value
 
@@ -158,6 +182,8 @@ class ToolLayer:
             "verify_record": self.verify_record,
             "remove_metadata": self.remove_metadata,
             "create_file_list": self.create_file_list,
+            "inspect_token_budget": self.inspect_token_budget,
+            "analyze_handoff_structure": self.analyze_handoff_structure,
         }
         handler = handlers.get(name)
         if handler is None:
@@ -232,11 +258,23 @@ class ToolLayer:
         out_rel = outdir.name
         items = []
         hidden = {}
+        red_total = 0
+        red_by_mode = {}
         for it in receipt.get("items") or []:
             entry = {"path": _index_path_of(it), "status": it.get("status")}
-            reason = it.get("not_produced_reason") or it.get("unobserved_reason")
+            reason = (it.get("not_produced_reason")
+                      or it.get("unobserved_reason"))
             if reason:
                 entry["reason"] = reason
+            # the replacement count of this file: the receipt's own
+            # integer and the per-word counts of the modes, joined over
+            # the run at the top of the reply - never a replaced value
+            redact = it.get("redact") or {}
+            spans = redact.get("spans") or 0
+            entry["redact_spans"] = int(spans)
+            red_total += entry["redact_spans"]
+            for word, count in (redact.get("by_mode") or {}).items():
+                red_by_mode[word] = red_by_mode.get(word, 0) + count
             items.append(entry)
             for word, count in (it.get("removed_invisible") or {}).items():
                 hidden[word] = hidden.get(word, 0) + count
@@ -255,6 +293,11 @@ class ToolLayer:
             "output_dir": out_rel,
             "items": items,
             "hidden_kinds": {k: hidden[k] for k in sorted(hidden)},
+            "redactions": {
+                "total": red_total,
+                "by_mode": {k: red_by_mode[k]
+                            for k in sorted(red_by_mode)},
+            },
             "handoff_files": handoff_files,
             "record_digest": receipt.get("digest"),
         }
@@ -262,44 +305,142 @@ class ToolLayer:
     # --- read_handoff ---------------------------------------------------
 
     def read_handoff(self, args) -> dict:
-        _reject_unknown(args, {"path", "offset", "limit"})
+        _reject_unknown(args, {"path", "offset", "limit", "chunk",
+                               "max_tokens", "diet"})
         path_arg = _req_str(args, "path")
         offset = _opt_int(args, "offset")
         limit = _opt_int(args, "limit")
-        # resolve as either kind first, so the handoff rule (the only
-        # readable area) answers before the file-kind check
-        real, rel = resolve_out(path_arg, self.spaces, need="either")
-        if not under_handoff(rel):
-            raise ToolError("read_not_allowed")
-        if _lstat_kind_of(real) != "file":
-            raise ToolError("not_a_regular_file")
-        if real.suffix.lower() not in READ_SUFFIXES:
-            raise ToolError("unsupported_type")
-        size = real.stat().st_size
-        if size > self.spaces.max_file_bytes:
-            raise ToolError("too_large")
-        data = real.read_bytes()
-        try:
-            text = data.decode("utf-8", "strict")
-        except UnicodeDecodeError:
-            raise ToolError("unsupported_type") from None
+        chunk = _opt_int_min1(args, "chunk")
+        max_tokens = _opt_int_min1(args, "max_tokens")
+        diet = _opt_bool(args, "diet") or False
+        # the pairing rules answer before any file is read: the budget
+        # pieces ride the two arguments together, and the pieces and
+        # the slice arguments never mix
+        if (chunk is None) != (max_tokens is None):
+            raise ToolError("invalid_arguments")
+        if chunk is not None and (offset is not None or limit is not None):
+            raise ToolError("invalid_arguments")
+        real, rel, text = self._load_handoff_text(path_arg, READ_SUFFIXES)
+        if diet:
+            # the diet runs over the text in memory only - the file
+            # itself stays byte-identical
+            text = _run_engine(
+                lambda: sieve_notes.diet_text(text)["text"])
+        if chunk is not None:
+            return self._read_chunk(text, rel, chunk, max_tokens)
         total = len(text)
         if offset is not None and offset > total:
             raise ToolError("invalid_arguments")
         start = offset or 0
         cap = limit if limit else self.spaces.max_read_chars
         cap = min(cap, self.spaces.max_read_chars)
-        chunk = text[start:start + cap]
-        end = start + len(chunk)
+        piece = text[start:start + cap]
+        end = start + len(piece)
         next_offset = end if end < total else None
         return {
             "ok": True,
             "tool": "read_handoff",
             "path": rel,
-            "content": chunk,
+            "content": piece,
             "total_chars": total,
             "next_offset": next_offset,
         }
+
+    def _read_chunk(self, text: str, rel: str, chunk: int,
+                    max_tokens: int) -> dict:
+        # one budget piece of the real text: a piece larger than the
+        # read cap is refused, never cut mid-way (a cut would break the
+        # structure the budget split preserves)
+        pieces = _run_engine(lambda: sieve_notes.chunks(text, max_tokens))
+        if chunk > len(pieces):
+            raise ToolError("invalid_arguments")
+        piece = pieces[chunk - 1]
+        content = piece["text"]
+        if len(content) > self.spaces.max_read_chars:
+            raise ToolError("invalid_arguments")
+        return {
+            "ok": True,
+            "tool": "read_handoff",
+            "path": rel,
+            "content": content,
+            "total_chars": len(text),
+            "next_offset": None,
+            "chunk": chunk,
+            "chunk_count": len(pieces),
+            "chunk_tokens": piece["tokens"],
+            "oversize": bool(piece.get("oversize")),
+        }
+
+    def _load_handoff_text(self, path_arg: str, suffixes) -> tuple:
+        """The shared read path of the handoff-side tools: the handoff
+        rule answers first, then the file kind, the suffix set, the
+        size cap and the strict UTF-8 decode.  Returns (real, rel,
+        text)."""
+        real, rel = resolve_out(path_arg, self.spaces, need="either")
+        if not under_handoff(rel):
+            raise ToolError("read_not_allowed")
+        if _lstat_kind_of(real) != "file":
+            raise ToolError("not_a_regular_file")
+        if real.suffix.lower() not in suffixes:
+            raise ToolError("unsupported_type")
+        if real.stat().st_size > self.spaces.max_file_bytes:
+            raise ToolError("too_large")
+        data = real.read_bytes()
+        try:
+            text = data.decode("utf-8", "strict")
+        except UnicodeDecodeError:
+            raise ToolError("unsupported_type") from None
+        return real, rel, text
+
+    # --- inspect_token_budget --------------------------------------------
+
+    def inspect_token_budget(self, args) -> dict:
+        _reject_unknown(args, {"path", "max_tokens"})
+        path_arg = _req_str(args, "path")
+        max_tokens = _opt_int_min1(args, "max_tokens")
+        _real, rel, text = self._load_handoff_text(path_arg, READ_SUFFIXES)
+        # the reply rides numbers only: the size, the estimated tokens,
+        # the diet effect and (with max_tokens) the chunk plan of the
+        # file's own text - no heading, no keyword, no body text
+        budget = {}
+        if max_tokens is not None:
+            pieces = _run_engine(
+                lambda: sieve_notes.chunks(text, max_tokens))
+            budget["chunks"] = {
+                "count": len(pieces),
+                "oversize_count": sum(1 for p in pieces
+                                      if p.get("oversize")),
+                "tokens": [p["tokens"] for p in pieces],
+            }
+        diet_result = _run_engine(lambda: sieve_notes.diet_text(text))
+        budget["diet"] = {
+            "applied": {word: count for word, count
+                        in sorted((diet_result.get("applied") or {})
+                                  .items())},
+            "saved_percent": diet_result["saved_percent"],
+            "saved_tokens": diet_result["saved_tokens"],
+            "tokens": diet_result["after"]["tokens"],
+        }
+        metrics = _run_engine(lambda: sieve_notes.text_metrics(text))
+        budget["metrics"] = {
+            "bytes": metrics["bytes"],
+            "chars": metrics["chars"],
+            "lines": metrics["lines"],
+            "tokens": metrics["tokens"],
+        }
+        budget["ok"] = True
+        budget["path"] = rel
+        budget["tool"] = "inspect_token_budget"
+        return budget
+
+    # --- analyze_handoff_structure ----------------------------------------
+
+    def analyze_handoff_structure(self, args) -> dict:
+        _reject_unknown(args, {"path"})
+        path_arg = _req_str(args, "path")
+        _real, rel, text = self._load_handoff_text(path_arg,
+                                                   STRUCTURE_SUFFIXES)
+        return _run_engine(lambda: structure_of(text, rel))
 
     # --- observe_hidden_text --------------------------------------------
 
@@ -564,6 +705,89 @@ class ToolLayer:
                     for i, (_src, _staged, rel_file)
                     in enumerate(self._manifest_stage_plan(target))}
         return {"0001": rel}
+
+
+def split_sections(text: str) -> list:
+    """The section split the structure tool rides: one part per heading
+    line (the heading line through the line before the next heading, at
+    any level), one preamble part when text precedes the first heading
+    (or the whole text when no heading exists).  The parts join back to
+    the original text byte for byte; no heading text leaves this
+    function."""
+    blocks = sieve_notes.parse_blocks(text, "markdown")
+    heading_rows = [(depth + 1, start_line)
+                    for kind, depth, start_line, _end_line in blocks
+                    if kind == "heading"]
+    return _cut_sections(text, heading_rows)
+
+
+def _cut_sections(text: str, heading_rows) -> list:
+    line_offsets = []
+    offset = 0
+    for line in text.split("\n"):
+        line_offsets.append(offset)
+        offset += len(line) + 1
+    cuts = [(level, line_offsets[start_line - 1])
+            for level, start_line in heading_rows]
+    parts = []
+    if cuts:
+        pre = text[:cuts[0][1]]
+        if pre:
+            parts.append({"level": 0, "preamble": True, "text": pre})
+        for index, (level, start_off) in enumerate(cuts):
+            end_off = (cuts[index + 1][1]
+                       if index + 1 < len(cuts) else len(text))
+            parts.append({"level": level, "preamble": False,
+                          "text": text[start_off:end_off]})
+    elif text:
+        parts.append({"level": 0, "preamble": True, "text": text})
+    return parts
+
+
+def structure_of(text: str, rel: str) -> dict:
+    """The structure reply body (the ``ok``/``tool`` frame included):
+    the block kinds, the headings and the per-section digests only -
+    the section texts stay inside this function."""
+    blocks = sieve_notes.parse_blocks(text, "markdown")
+    block_counts = {}
+    heading_rows = []
+    for kind, depth, start_line, _end_line in blocks:
+        block_counts[kind] = block_counts.get(kind, 0) + 1
+        if kind == "heading":
+            heading_rows.append((depth + 1, start_line))
+    parts = _cut_sections(text, heading_rows)
+    by_level = {}
+    for level, _line in heading_rows:
+        by_level[level] = by_level.get(level, 0) + 1
+    entries = []
+    for index, part in enumerate(parts[:SECTION_CAP], start=1):
+        entry = {
+            "index": index,
+            "level": part["level"],
+            "lines": len(part["text"].splitlines()),
+        }
+        if part["preamble"]:
+            entry["preamble"] = True
+        entry["sha256"] = hashlib.sha256(
+            part["text"].encode("utf-8")).hexdigest()
+        entry["tokens"] = sieve_notes.estimate_tokens(part["text"])
+        entries.append(entry)
+    body = {}
+    body["blocks"] = {k: block_counts[k] for k in sorted(block_counts)}
+    body["headings"] = {
+        "by_level": {str(level): by_level[level]
+                     for level in sorted(by_level)},
+        "count": len(heading_rows),
+        "max_level": max(by_level) if by_level else 0,
+    }
+    body["ok"] = True
+    body["path"] = rel
+    body["section_count"] = len(parts)
+    body["sections"] = entries
+    body["tool"] = "analyze_handoff_structure"
+    if len(parts) > len(entries):
+        body["truncated"] = True
+    return body
 
 
 def _lstat_kind_of(p: Path) -> str:

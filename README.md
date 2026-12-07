@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve-MCP v0.1.1 (sieve-mcp-server)
+# Sieve-MCP v0.2.0 (sieve-mcp-server)
 
 **The MCP server that hands local files to AI tools in a form ready to share**
 
@@ -10,15 +10,18 @@ with the [Sieve Tray](https://github.com/neguseatama/sieve-tray) engines
 installed: when the AI specifies a file or folder inside the folders you
 allow, the reply includes what the material looks like and where the
 shareable copy went — counts, status words, checksums, digests, and
-relative paths. The package installs as `sieve-mcp-server`; the product
-name is Sieve-MCP.
+relative paths. Before anything is read, the measurement tools tell you
+how big the material is (the estimated tokens) and how it can be split,
+without showing a single line of it. The package installs as
+`sieve-mcp-server`; the product name is Sieve-MCP.
 
 ```
 pip install sieve-mcp-server
 ```
 
-The only runtime dependency is `sieve-tray>=2.6.0,<3` (installed
-automatically, no extra needed). Requires Python >= 3.10.
+The runtime dependencies are `sieve-notes>=0.8.0,<1` and
+`sieve-tray>=2.6.0,<3` (installed automatically, no extra needed).
+Requires Python >= 3.10.
 
 ## Configure
 
@@ -55,7 +58,7 @@ exits 0 when everything matches.
 
 ### Claude Desktop (the .mcpb bundle)
 
-Download `sieve-mcp-0.1.1.mcpb` from the release page of the
+Download `sieve-mcp-0.2.0.mcpb` from the release page of the
 repository and drag it into the Claude Desktop window. The installer
 asks for the two folders (the allowed folder and the output folder;
 two different folders, neither containing the other) and writes the
@@ -69,8 +72,10 @@ configuration for you.
 
 | Tool | What it does | What the reply carries |
 | --- | --- | --- |
-| `prepare_for_sharing` | Strips hidden characters and masks sensitive values into a fresh output folder (`handoff/` + `local/`) | Per-item status words, hidden-character kind counts, handoff file names and sizes, the record digest |
-| `read_handoff` | Reads a UTF-8 text from a previous output's `handoff/` in slices | The text slice, the total length, the continuation offset |
+| `prepare_for_sharing` | Strips hidden characters and masks sensitive values into a fresh output folder (`handoff/` + `local/`) | Per-item status words, the replacement counts, hidden-character kind counts, handoff file names and sizes, the record digest |
+| `read_handoff` | Reads a UTF-8 text from a previous output's `handoff/` in slices, in token-budget pieces, or through the text diet | The text slice, the total length, the continuation offset |
+| `inspect_token_budget` | Measures a handoff text before reading it: the size, the estimated tokens, the diet effect, the chunk plan | Numbers only - no text, no headings, no keywords |
+| `analyze_handoff_structure` | Maps the block kinds, the headings and the sections of a handoff markdown or text file | Numbers and digests only - the section texts stay out |
 | `observe_hidden_text` | Observes a file or a folder for hidden text, writing nothing | The check shape (`check_version: 1`): per-file status words and kind counts |
 | `verify_record` | Re-checks a run record against a folder | `match` / `differs` / `not_verifiable` with the closed reason words |
 | `remove_metadata` | Copies a JPEG, PNG, Office or PDF file with its metadata stripped | The eight metadata categories before and after, the re-observation, the output path |
