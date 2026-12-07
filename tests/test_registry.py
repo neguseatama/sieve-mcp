@@ -1,7 +1,7 @@
 """MC-T15 (the ownership line of the README matches the registry
 name), MC-T16 (the server.json file rides the current registry schema
-with one version, not a range) and MC-T17 (the one runtime dependency
-declares an upper bound)."""
+with one version, not a range) and MC-T17 (the two runtime dependencies
+declare upper bounds)."""
 
 import json
 import re
@@ -55,14 +55,16 @@ def test_mct16_server_json_rides_the_registry_shape():
     assert isinstance(doc.get("repository"), dict)
 
 
-def test_mct17_the_dependency_declares_an_upper_bound():
+def test_mct17_the_dependencies_declare_upper_bounds():
     text = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     lines = text.splitlines()
     dep = next(ln for ln in lines
                if ln.strip().startswith("dependencies"))
     # the floor stays 2.6.0 (the first engine set the server needs) and
     # the ceiling stays inside the 2.x line, so a 3.x rewrite never
-    # enters an install of this server unasked
+    # enters an install of this server unasked; the notes floor rides
+    # the 0.8.0 release that carries the text tools the 0.2.0 tools use
     assert '"sieve-tray>=2.6.0,<3"' in dep
-    # the runtime side stays one dependency without extras
-    assert dep.count('"') == 2, dep
+    assert '"sieve-notes>=0.8.0,<1"' in dep
+    # the runtime side stays the two Sieve dependencies without extras
+    assert dep.count('"') == 4, dep

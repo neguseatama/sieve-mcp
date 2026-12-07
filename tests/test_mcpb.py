@@ -81,6 +81,9 @@ def test_mct20_the_bundle_recipe_rides_the_package_version(tmp_path):
     lib = stage / "server" / "lib"
     assert (lib / "sieve_mcp_server").is_dir()
     assert (lib / "sieve_tray.py").is_file()
+    # the notes engine rides the bundle beside the tray engine (the
+    # second runtime dependency lands with the wheel's own chain)
+    assert (lib / "sieve_notes.py").is_file()
     # no compiled part rides the bundle
     compiled = [p.name for p in lib.rglob("*")
                 if p.suffix in (".so", ".pyd")]
