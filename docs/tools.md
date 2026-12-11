@@ -90,6 +90,20 @@ sieve-mcp-server --root DIR [--root DIR ...] --out DIR
 - フォルダの対象は Tray の Gate ingest と同じ走査で `.obsidian/`・`.trash/` を落としてから、Tray の manifest に渡す（一時の staging で実行して消す）。
 - 応答: `output_dir`・`file_count`・`overall_sha256`（木全体のチェックサム・64 文字）・`record_path`。
 
+## pack_handoff
+
+- 入力: `path`（必須・`--root` の中のノート群のフォルダ）・`roots`（必須・`path` からの相対パスの配列・1 つ以上）・`hops`・`direction`（`out` / `in` / `both`）・`component`・`where`・`exclude`・`granularity`（`full` / `sections` / `outline` / `info`）・`template`（エンジン同梱の 11 種の名前）・`asks`（テンプレートの問いへの答え・名前から文字列への対応）・`goal`・`constraints`・`budget_tokens`（1 以上）・`diet`（いずれも省略可。渡したものだけがエンジンに渡る）。
+- `roots` の各項目は、`path` の中にある普通のファイルでなければならず、外の項目・無い項目は `path_not_allowed` / `not_found` / `not_a_regular_file`。`granularity` と `template` の語は、呼び出し時にエンジンの定数と照合される（サーバーは語の写しを持たない）。
+- エンジンの pack を元のノート群に対して実行（読むだけ）し、得られた材料のテキストを、共有コピーと同じ隠れた文字の除去・値の置き換えに通して、新しい連番フォルダの `handoff/pack.md` に書く。`budget_tokens` で分割されたときは `handoff/pack-01.md`、`pack-02.md`、…。`handoff/pack-receipt.json`（受領書）も添う。stage の実行記録は `local/` に入る。
+- 応答: `output_dir`・`notes`（材料に入ったノートの数）・`tokens`（エンジンのノート単位の概算の合計）・`parts`（`path` と `tokens` の配列。未分割のときは材料 1 件）・`inspection`（検品の種類ごとの件数だけ。パスは出さない）・`redactions`（`total` と `by_mode`）・`hidden_kinds`・`handoff_files`・`receipt_digest`（受領書のバイト列の sha256・`sha256:` つき）。ノートの本文・見出し・ノート名の文字は出ない。
+
+## check_reply
+
+- 入力: `output_dir`（必須・`--out` の下の実行フォルダ）・`paths`（省略可・その実行の `handoff/` の中の相対パスの配列）・`reply`（必須・200000 文字まで。超えると `invalid_arguments`）・`min_chars`（省略可・既定 8）。
+- `paths` を省略すると、`handoff/` の中の `pack*.md` が材料になり、無ければすべての `.visible.txt`（相対パスの昇順）。材料は `read_handoff` と同じ読みの規則（`handoff/` の中・拡張子・大きさ・UTF-8）で読まれ、その実行の `handoff/` の外に逃げる指定は `path_not_allowed` または `read_not_allowed`。
+- エンジンの reply check の引用と数式の観測（`exact` / `spacing` / `absent` / `short`）を材料に対して行う。リンクの観測は返さない。
+- 応答: `quotes`・`math`（各要素は `type`（引用のみ）・`start_line`・`end_line`・`chars`・`sha256`（先頭 8 桁）・`level`・`matches`（`path` の昇順・`exact` のとき行つき））と `totals`（`quotes`・`quotes_by_level`・`math`・`math_by_level`）。返答の引用・数式・材料の文字は出ない。同じ入力は同じ応答になり、CRLF は LF と同じ観測になる。
+
 ## --numbered-names（起動時フラグ・既定は無効）
 
 有効にすると、応答に出るファイルの名前が連番（`0001`、`0002`、…）に替わり、元の名前は応答に出ません。

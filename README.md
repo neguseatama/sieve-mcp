@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve-MCP v0.2.0 (sieve-mcp-server)
+# Sieve-MCP v0.3.0 (sieve-mcp-server)
 
 **The MCP server that hands local files to AI tools in a form ready to share**
 
@@ -12,14 +12,16 @@ allow, the reply includes what the material looks like and where the
 shareable copy went — counts, status words, checksums, digests, and
 relative paths. Before anything is read, the measurement tools tell you
 how big the material is (the estimated tokens) and how it can be split,
-without showing a single line of it. The package installs as
-`sieve-mcp-server`; the product name is Sieve-MCP.
+without showing a single line of it. The notes themselves can ride as
+material: pack a selection into a shareable handoff, hand it to the AI,
+and check the reply's quotes and math against it. The package installs
+as `sieve-mcp-server`; the product name is Sieve-MCP.
 
 ```
 pip install sieve-mcp-server
 ```
 
-The runtime dependencies are `sieve-notes>=0.8.0,<1` and
+The runtime dependencies are `sieve-notes>=0.9.0,<1` and
 `sieve-tray>=2.6.0,<3` (installed automatically, no extra needed).
 Requires Python >= 3.10.
 
@@ -58,7 +60,7 @@ exits 0 when everything matches.
 
 ### Claude Desktop (the .mcpb bundle)
 
-Download `sieve-mcp-0.2.0.mcpb` from the release page of the
+Download `sieve-mcp-0.3.0.mcpb` from the release page of the
 repository and drag it into the Claude Desktop window. The installer
 asks for the two folders (the allowed folder and the output folder;
 two different folders, neither containing the other) and writes the
@@ -80,6 +82,8 @@ configuration for you.
 | `verify_record` | Re-checks a run record against a folder | `match` / `differs` / `not_verifiable` with the closed reason words |
 | `remove_metadata` | Copies a JPEG, PNG, Office or PDF file with its metadata stripped | The eight metadata categories before and after, the re-observation, the output path |
 | `create_file_list` | Lists a tree with per-file hashes and the whole-tree checksum | The file count, the overall checksum, the record path |
+| `pack_handoff` | Packs a selection of the vault's notes into a shareable material (`handoff/pack.md`, numbered parts under a token budget) with the pack receipt | The note count, the token estimates, the inspection counts, the hidden-character and masking counts, the handoff file names and sizes, the receipt digest |
+| `check_reply` | Checks a reply text against the material of a previous run | The quote and math rows (line ranges, char counts, digest prefixes, match paths), the level totals - the quoted and the material strings stay out |
 
 ## How the answers stay safe
 
