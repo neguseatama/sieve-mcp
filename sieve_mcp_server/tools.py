@@ -25,8 +25,8 @@ import sieve_tray
 
 from .errors import ToolError
 from .isolation import isolated_stdio
-from .paths import (Spaces, resolve_any, resolve_data, resolve_out,
-                    under_handoff)
+from .paths import (Spaces, _finish, _resolve_absolute, _resolve_relative,
+                    resolve_any, resolve_data, resolve_out, under_handoff)
 
 # the readable texts of the handoff side: the plain document forms only.
 # The JSON receipts carry the run's own recorded paths and stay outside
@@ -40,6 +40,14 @@ STRUCTURE_SUFFIXES = (".md", ".txt")
 # the section list of the structure reply stops at two hundred entries:
 # the reply carries the whole count beside the cut list
 SECTION_CAP = 200
+
+# the reply text of the check tool: the character cap the request
+# names, the closed word answers above it
+REPLY_MAX_CHARS = 200000
+
+# the selection directions of the material pack (the engine's own
+# selection words)
+PACK_DIRECTIONS = ("out", "in", "both")
 
 
 def _numbered_mapping(outdir: Path, tool: str, pairs: dict) -> None:
@@ -74,6 +82,8 @@ TOOL_NAMES = (
     "create_file_list",
     "inspect_token_budget",
     "analyze_handoff_structure",
+    "pack_handoff",
+    "check_reply",
 )
 
 
@@ -121,6 +131,27 @@ def _opt_bool(args, key):
     return value
 
 
+def _opt_str_list(args, key):
+    value = args.get(key)
+    if value is None:
+        return None
+    if not isinstance(value, list) or any(
+            not isinstance(item, str) for item in value):
+        raise ToolError("invalid_arguments")
+    return value
+
+
+def _opt_str_map(args, key):
+    value = args.get(key)
+    if value is None:
+        return None
+    if not isinstance(value, dict) or any(
+            not isinstance(k, str) or not isinstance(v, str)
+            for k, v in value.items()):
+        raise ToolError("invalid_arguments")
+    return value
+
+
 def _reject_unknown(args, allowed) -> None:
     for key in args:
         if key not in allowed:
@@ -163,6 +194,23 @@ def _count_folder_files(target: Path, *, exclude_vault: bool) -> int:
     return len(files)
 
 
+def _sum_gate_receipt(receipt: dict) -> tuple:
+    """The run-level hidden kinds and redaction counts over one gate
+    receipt's items - the same join the sharing reply rides."""
+    hidden = {}
+    red_total = 0
+    red_by_mode = {}
+    for it in receipt.get("items") or []:
+        for word, count in (it.get("removed_invisible") or {}).items():
+            hidden[word] = hidden.get(word, 0) + count
+        redact = it.get("redact") or {}
+        spans = redact.get("spans") or 0
+        red_total += int(spans)
+        for word, count in (redact.get("by_mode") or {}).items():
+            red_by_mode[word] = red_by_mode.get(word, 0) + count
+    return hidden, red_total, red_by_mode
+
+
 class ToolLayer:
     """The six handlers over one validated Spaces object."""
 
@@ -184,6 +232,8 @@ class ToolLayer:
             "create_file_list": self.create_file_list,
             "inspect_token_budget": self.inspect_token_budget,
             "analyze_handoff_structure": self.analyze_handoff_structure,
+            "pack_handoff": self.pack_handoff,
+            "check_reply": self.check_reply,
         }
         handler = handlers.get(name)
         if handler is None:
@@ -441,6 +491,272 @@ class ToolLayer:
         _real, rel, text = self._load_handoff_text(path_arg,
                                                    STRUCTURE_SUFFIXES)
         return _run_engine(lambda: structure_of(text, rel))
+
+    # --- pack_handoff -----------------------------------------------------
+
+    def pack_handoff(self, args) -> dict:
+        """The material of a notes selection: the engine packs the
+        original notes (read-only), the pack text rides the Gate's own
+        strip and masking into a fresh run folder, and the reply carries
+        the counts, the token estimates and the digests alone."""
+        _reject_unknown(args, {"path", "roots", "hops", "direction",
+                               "component", "where", "exclude",
+                               "granularity", "template", "asks", "goal",
+                               "constraints", "budget_tokens", "diet"})
+        path_arg = _req_str(args, "path")
+        vault, _vault_rel = resolve_data(path_arg, self.spaces, need="dir")
+        roots = self._pack_roots(args, vault)
+        options = self._pack_options(args)
+        result = _run_engine(lambda: sieve_notes.pack_vault(
+            vault, roots=roots, **options))
+        if (not isinstance(result, dict) or result.get("error")
+                or not isinstance(result.get("text"), str)):
+            raise ToolError("run_failed")
+        outdir = self.spaces.next_output_dir()
+        return self._pack_payload(result, outdir)
+
+    def _pack_roots(self, args, vault: Path) -> list:
+        """Every selection root must be an existing regular file inside
+        the vault - the closed words answer before the engine runs."""
+        raw = args.get("roots")
+        if not isinstance(raw, list) or not raw:
+            raise ToolError("invalid_arguments")
+        out = []
+        for item in raw:
+            if not isinstance(item, str) or not item:
+                raise ToolError("invalid_arguments")
+            real, base, rel = (
+                _resolve_relative(item, [vault])
+                if not Path(item).is_absolute()
+                else _resolve_absolute(item, [vault]))
+            _finish(real, base, rel, "file")
+            out.append(item)
+        return out
+
+    def _pack_options(self, args) -> dict:
+        """Only the provided selections ride.  The word sets are the
+        engine's own constants, read at call time - no copies here."""
+        options = {}
+        hops = _opt_int(args, "hops")
+        if hops is not None:
+            options["hops"] = hops
+        direction = _opt_str(args, "direction")
+        if direction is not None:
+            if direction not in PACK_DIRECTIONS:
+                raise ToolError("invalid_arguments")
+            options["direction"] = direction
+        component = _opt_bool(args, "component")
+        if component is not None:
+            options["component"] = component
+        where = _opt_str_list(args, "where")
+        if where is not None:
+            options["where"] = where
+        exclude = _opt_str_list(args, "exclude")
+        if exclude is not None:
+            options["exclude"] = exclude
+        granularity = _opt_str(args, "granularity")
+        if granularity is not None:
+            if granularity not in sieve_notes.PACK_GRANULARITIES:
+                raise ToolError("invalid_arguments")
+            options["default_granularity"] = granularity
+        template = _opt_str(args, "template")
+        if template is not None:
+            if template not in sieve_notes.PACK_TEMPLATE_NAMES:
+                raise ToolError("invalid_arguments")
+            options["template"] = template
+        asks = _opt_str_map(args, "asks")
+        if asks is not None:
+            options["values"] = asks
+        goal = _opt_str(args, "goal")
+        if goal is not None:
+            options["goal"] = goal
+        constraints = _opt_str(args, "constraints")
+        if constraints is not None:
+            options["constraints"] = constraints
+        budget = _opt_int_min1(args, "budget_tokens")
+        if budget is not None:
+            options["budget_tokens"] = budget
+        diet = _opt_bool(args, "diet")
+        if diet is not None:
+            options["diet"] = diet
+        return options
+
+    def _pack_payload(self, result: dict, outdir: Path) -> dict:
+        text = result["text"]
+        engine_parts = result.get("parts") or []
+        receipt_obj = result.get("receipt") or {}
+        if engine_parts:
+            pieces = [(p["text"], int(p["tokens"]))
+                      for p in engine_parts]
+        else:
+            tokens = (receipt_obj.get("output") or {}).get("tokens")
+            if isinstance(tokens, bool) or not isinstance(tokens, int):
+                tokens = sieve_notes.estimate_tokens(text)
+            pieces = [(text, tokens)]
+        names = (["pack.md"] if len(pieces) == 1
+                 else ["pack-%02d.md" % (i + 1)
+                       for i in range(len(pieces))])
+        out_rel = outdir.name
+        handoff = outdir / "handoff"
+        handoff.mkdir()
+        local = outdir / "local"
+        local.mkdir()
+        with tempfile.TemporaryDirectory(prefix="sieve-mcp-pack-") as td:
+            stage = Path(td) / "stage"
+            stage.mkdir()
+            for name, (piece, _tokens) in zip(names, pieces):
+                (stage / name).write_text(piece, encoding="utf-8",
+                                          newline="")
+            gate_out = Path(td) / "gate"
+            gate_out.mkdir()
+            gate_receipt = _run_engine(lambda: sieve_tray.run_gate(
+                stage, gate_out, redact_mode="label"))
+            handoff_files = []
+            for name in names:
+                blob = (gate_out / "handoff"
+                        / (name + ".visible.txt")).read_bytes()
+                (handoff / name).write_bytes(blob)
+                handoff_files.append({
+                    "path": "%s/handoff/%s" % (out_rel, name),
+                    "bytes": len(blob)})
+            self._carry_local_records(gate_out, local)
+        receipt_bytes = (json.dumps(receipt_obj, ensure_ascii=False,
+                                    indent=1, sort_keys=True)
+                         + "\n").encode("utf-8")
+        (handoff / "pack-receipt.json").write_bytes(receipt_bytes)
+        handoff_files.append({
+            "path": "%s/handoff/pack-receipt.json" % out_rel,
+            "bytes": len(receipt_bytes)})
+        handoff_files.sort(key=lambda entry: entry["path"])
+        hidden, red_total, red_by_mode = _sum_gate_receipt(gate_receipt)
+        inspection = {}
+        for kind, entry in sorted((result.get("inspection") or {}).items()):
+            count = (entry or {}).get("count")
+            inspection[kind] = int(count) if isinstance(count, int) else 0
+        return {
+            "ok": True,
+            "tool": "pack_handoff",
+            "output_dir": out_rel,
+            "notes": len(result.get("notes") or []),
+            "tokens": int((result.get("totals") or {}).get("tokens", 0)),
+            "parts": [{"path": "%s/handoff/%s" % (out_rel, name),
+                       "tokens": tokens}
+                      for name, (_piece, tokens) in zip(names, pieces)],
+            "inspection": inspection,
+            "redactions": {
+                "total": red_total,
+                "by_mode": {k: red_by_mode[k]
+                            for k in sorted(red_by_mode)},
+            },
+            "hidden_kinds": {k: hidden[k] for k in sorted(hidden)},
+            "handoff_files": handoff_files,
+            "receipt_digest": "sha256:" + hashlib.sha256(
+                receipt_bytes).hexdigest(),
+        }
+
+    @staticmethod
+    def _carry_local_records(gate_out: Path, local: Path) -> None:
+        """The stage run's own records ride the run's local/ folder -
+        the same shape the sharing runs keep."""
+        gate_local = gate_out / "local"
+        if gate_local.is_dir():
+            for src in sorted(gate_local.rglob("*")):
+                if src.is_file() and not src.is_symlink():
+                    dest = local / src.relative_to(gate_local)
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(src, dest)
+        gate_receipt = gate_out / "handoff" / "gate-receipt.json"
+        if gate_receipt.is_file():
+            shutil.copyfile(gate_receipt, local / "gate-receipt.json")
+
+    # --- check_reply ------------------------------------------------------
+
+    def check_reply(self, args) -> dict:
+        """The quote and math observations of one reply text against
+        the material of a previous run - the rows ride the engine's own
+        shapes, the link observations stay out."""
+        _reject_unknown(args, {"output_dir", "paths", "reply",
+                               "min_chars"})
+        output_dir_arg = _req_str(args, "output_dir")
+        reply = _req_str(args, "reply")
+        if len(reply) > REPLY_MAX_CHARS:
+            raise ToolError("invalid_arguments")
+        min_chars = _opt_int(args, "min_chars")
+        run_dir, run_rel = resolve_out(output_dir_arg, self.spaces,
+                                       need="dir")
+        handoff_dir = run_dir / "handoff"
+        paths_arg = args.get("paths")
+        if paths_arg is None:
+            rels = self._default_material_paths(handoff_dir)
+            if not rels:
+                raise ToolError("invalid_arguments")
+        else:
+            if not isinstance(paths_arg, list) or not paths_arg:
+                raise ToolError("invalid_arguments")
+            rels = []
+            for item in paths_arg:
+                if not isinstance(item, str) or not item:
+                    raise ToolError("invalid_arguments")
+                rels.append(item)
+        materials = {}
+        for item in rels:
+            _real, _rel, text = self._load_material_text(
+                run_rel, handoff_dir, item)
+            materials[item] = text
+        options = {"paths": rels, "buffers": materials}
+        if min_chars is not None:
+            options["min_chars"] = min_chars
+        result = _run_engine(lambda: sieve_notes.reply_check(
+            handoff_dir, reply, **options))
+        if not isinstance(result, dict) or "quotes" not in result:
+            raise ToolError("run_failed")
+        totals = result.get("totals") or {}
+        return {
+            "ok": True,
+            "tool": "check_reply",
+            "quotes": result.get("quotes") or [],
+            "math": result.get("math") or [],
+            "totals": {
+                "quotes": int(totals.get("quotes", 0)),
+                "quotes_by_level": {
+                    k: int(v) for k, v in sorted((totals.get(
+                        "quotes_by_level") or {}).items())},
+                "math": int(totals.get("math", 0)),
+                "math_by_level": {
+                    k: int(v) for k, v in sorted((totals.get(
+                        "math_by_level") or {}).items())},
+            },
+        }
+
+    def _load_material_text(self, run_rel: str, handoff_dir: Path,
+                            item: str) -> tuple:
+        """One material file: the shared handoff read rules answer on
+        the joined path, and the file must sit inside THIS run's
+        handoff folder."""
+        if Path(item).is_absolute():
+            real, rel, text = self._load_handoff_text(item, READ_SUFFIXES)
+        else:
+            real, rel, text = self._load_handoff_text(
+                "%s/handoff/%s" % (run_rel, item), READ_SUFFIXES)
+        if not real.resolve().is_relative_to(handoff_dir.resolve()):
+            raise ToolError("path_not_allowed")
+        return real, rel, text
+
+    @staticmethod
+    def _default_material_paths(handoff_dir: Path) -> list:
+        """The default material set: the pack parts first, then every
+        visible text the sharing copies carry - both sorted."""
+        if not handoff_dir.is_dir():
+            return []
+        packs = [p for p in handoff_dir.iterdir()
+                 if p.is_file() and not p.is_symlink()
+                 and p.name.startswith("pack") and p.suffix == ".md"]
+        if packs:
+            return sorted(p.name for p in packs)
+        visibles = [p for p in handoff_dir.rglob("*.visible.txt")
+                    if p.is_file() and not p.is_symlink()]
+        return sorted(p.relative_to(handoff_dir).as_posix()
+                      for p in visibles)
 
     # --- observe_hidden_text --------------------------------------------
 

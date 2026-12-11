@@ -1,5 +1,5 @@
 """The ``--self-check`` auxiliary command: the whole flow in one
-process - the protocol handshake, the tool list, the eight tools over a
+process - the protocol handshake, the tool list, the ten tools over a
 bundled sample, and the standard error forms - with the exit contract
 0 (all matched) / 1 (a difference) / 2 (the check could not run)."""
 
@@ -94,6 +94,9 @@ def _build_fixture(base: Path) -> Path:
                                                        encoding="utf-8")
     (root / ".trash" / "junk.txt").write_text("junk\n", encoding="utf-8")
     (root / "sample.txt").write_text(_HIDDEN_SAMPLE, encoding="utf-8")
+    (root / "note.md").write_text(
+        "# note\n\nfirst body line.\n\nsecond body line.\n",
+        encoding="utf-8")
     (root / "meta.png").write_bytes(_png_with_meta())
     return root
 
@@ -135,7 +138,7 @@ def _run() -> tuple:
                                or [])]
             runner.expect(
                 names == [t["name"] for t in TOOL_DEFS],
-                "tools/list: the tool list does not match the eight tools")
+                "tools/list: the tool list does not match the ten tools")
 
             prepared = runner.request({
                 "jsonrpc": "2.0", "id": 3, "method": "tools/call",
@@ -301,9 +304,55 @@ def _run() -> tuple:
             })
             list_payload = (listed_files.get("result") or {}).get(
                 "structuredContent") or {}
-            runner.expect(list_payload.get("file_count") == 2,
+            runner.expect(list_payload.get("file_count") == 3,
                           "create_file_list: the file count does not match "
                           "the sample (the vault folders are excluded)")
+
+            # the material pack rides the original notes and the reply
+            # check rides the material - the whole handoff flow
+            packed = runner.request({
+                "jsonrpc": "2.0", "id": 16, "method": "tools/call",
+                "params": {"name": "pack_handoff",
+                           "arguments": {"path": ".",
+                                         "roots": ["note.md"]}},
+            })
+            pack_payload = (packed.get("result") or {}).get(
+                "structuredContent") or {}
+            runner.expect(pack_payload.get("ok") is True,
+                          "pack_handoff: the run failed")
+            runner.expect(pack_payload.get("notes") == 1,
+                          "pack_handoff: the note count does not match the "
+                          "sample")
+            pack_files = pack_payload.get("handoff_files") or []
+            pack_rel = None
+            for entry in pack_files:
+                if entry["path"].endswith("/handoff/pack.md"):
+                    pack_rel = entry["path"]
+            runner.expect(pack_rel is not None,
+                          "pack_handoff: the material file is missing")
+            runner.expect(str(pack_payload.get("receipt_digest") or "")
+                          .startswith("sha256:"),
+                          "pack_handoff: the receipt digest is missing")
+
+            checked = runner.request({
+                "jsonrpc": "2.0", "id": 17, "method": "tools/call",
+                "params": {"name": "check_reply",
+                           "arguments": {
+                               "output_dir":
+                                   pack_payload.get("output_dir"),
+                               "reply": "> first body line.\n"}},
+            })
+            check_payload = (checked.get("result") or {}).get(
+                "structuredContent") or {}
+            quotes = check_payload.get("quotes") or []
+            runner.expect(check_payload.get("ok") is True,
+                          "check_reply: the run failed")
+            runner.expect(
+                bool(quotes) and quotes[0].get("level") == "exact",
+                "check_reply: the material quote is not exact")
+            runner.expect(
+                "links" not in check_payload,
+                "check_reply: the link observations must stay out")
             runner.expect(
                 len(str(list_payload.get("overall_sha256") or "")) == 64,
                 "create_file_list: the whole-tree checksum is missing")
