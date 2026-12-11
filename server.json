@@ -1,12 +1,12 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.neguseatama/sieve-mcp",
-  "description": "Hands local files to AI tools in a shareable form: hidden-text check, masking, metadata clean.",
+  "description": "Hands local files and note material to AI tools in a shareable form: checks, masking, clean.",
   "repository": {
     "url": "https://github.com/neguseatama/sieve-mcp",
     "source": "github"
   },
-  "version": "0.2.0",
+  "version": "0.3.0",
   "icons": [
     {
       "src": "https://raw.githubusercontent.com/neguseatama/sieve-mcp/main/icon.png",
@@ -18,7 +18,7 @@
     {
       "registryType": "pypi",
       "identifier": "sieve-mcp-server",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
