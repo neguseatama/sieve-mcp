@@ -92,6 +92,20 @@ _TOOL_DESCRIPTIONS = {
         "into a fresh output folder with per-file hashes and the "
         "whole-tree checksum; the reply carries the count, the "
         "checksum and the record path only.",
+    "pack_handoff":
+        "Pack a selection of notes into a shareable material: the "
+        "engine reads the original notes, the pack text rides the same "
+        "hidden-character strip and value masking as the sharing "
+        "copies, and the run writes handoff/pack.md (numbered parts "
+        "under a token budget) with the pack receipt. The reply "
+        "carries counts, token estimates and digests only - never "
+        "note text, headings or note names.",
+    "check_reply":
+        "Check a reply text against the material of a previous run: "
+        "the quote and math observations (exact, spacing, absent, "
+        "short) ride with line ranges, char counts, digest prefixes "
+        "and match paths only - the quoted and the material strings "
+        "never enter the reply, and the link observations stay out.",
 }
 
 _TOOL_SCHEMAS = {
@@ -207,6 +221,74 @@ _TOOL_SCHEMAS = {
         "required": ["path"],
         "additionalProperties": False,
     },
+    "pack_handoff": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The folder of notes inside a root."},
+            "roots": {"type": "array", "items": {"type": "string"},
+                      "description": "The notes where the selection "
+                                     "starts, relative to path."},
+            "hops": {"type": "integer",
+                     "description": "How many link steps the selection "
+                                    "follows (optional)."},
+            "direction": {"type": "string",
+                          "description": "out, in or both (optional)."},
+            "component": {"type": "boolean",
+                          "description": "Take the whole connected "
+                                         "component (optional)."},
+            "where": {"type": "array", "items": {"type": "string"},
+                      "description": "The engine's selection filters "
+                                     "(optional)."},
+            "exclude": {"type": "array", "items": {"type": "string"},
+                        "description": "The notes to leave out "
+                                       "(optional)."},
+            "granularity": {"type": "string",
+                            "description": "full, sections, outline or "
+                                           "info (optional)."},
+            "template": {"type": "string",
+                         "description": "One of the engine's bundled "
+                                        "task templates (optional)."},
+            "asks": {"type": "object",
+                     "description": "The template's question answers, "
+                                    "name to string (optional)."},
+            "goal": {"type": "string",
+                     "description": "The goal sentence for the template "
+                                    "(optional)."},
+            "constraints": {"type": "string",
+                            "description": "The constraints sentence for "
+                                           "the template (optional)."},
+            "budget_tokens": {"type": "integer",
+                              "description": "The token budget that "
+                                             "splits the material into "
+                                             "numbered parts (optional)."},
+            "diet": {"type": "boolean",
+                     "description": "Apply the engine's text diet at "
+                                    "pack time (optional)."},
+        },
+        "required": ["path", "roots"],
+        "additionalProperties": False,
+    },
+    "check_reply": {
+        "type": "object",
+        "properties": {
+            "output_dir": {"type": "string",
+                           "description": "The output folder of the run "
+                                          "that holds the material."},
+            "paths": {"type": "array", "items": {"type": "string"},
+                      "description": "The material files inside that "
+                                     "run's handoff folder (optional)."},
+            "reply": {"type": "string",
+                      "description": "The reply text to check (200000 "
+                                     "characters at most)."},
+            "min_chars": {"type": "integer",
+                          "description": "The quote length under which a "
+                                         "quote answers short "
+                                         "(optional)."},
+        },
+        "required": ["output_dir", "reply"],
+        "additionalProperties": False,
+    },
 }
 
 TOOL_DEFS = [
@@ -224,6 +306,8 @@ TOOL_DEFS = [
         "create_file_list",
         "inspect_token_budget",
         "analyze_handoff_structure",
+        "pack_handoff",
+        "check_reply",
     )
 ]
 

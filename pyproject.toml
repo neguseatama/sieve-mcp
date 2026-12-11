@@ -15,9 +15,10 @@ requires-python = ">=3.10"
 # they run headless without any extra (the gui extra stays out).  The
 # ceiling keeps a 3.x rewrite of the engines out of an install of this
 # server: the tools ride the 2.x receipt shapes and the 2.x walks.  The
-# notes engine carries the text tools the two measurement tools and the
-# diet reads ride (the 0.8.0 release is the first one that lists them)
-dependencies = ["sieve-notes>=0.8.0,<1", "sieve-tray>=2.6.0,<3"]
+# notes engine carries the text tools the measurement tools, the diet
+# reads, the pack templates and the reply check ride (the 0.9.0 release
+# is the first one that lists the pack and the reply check)
+dependencies = ["sieve-notes>=0.9.0,<1", "sieve-tray>=2.6.0,<3"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

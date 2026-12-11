@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.3.0] - 2026-12-11
+
+### Added
+- **`pack_handoff`**: packs a selection of the vault's notes into a
+  shareable material - the pack text rides the same hidden-character
+  strip and value masking as the sharing copies, lands as
+  `handoff/pack.md` (numbered parts under a token budget) with the pack
+  receipt, and the reply carries the counts, the token estimates, the
+  inspection counts and the receipt digest only.
+- **`check_reply`**: checks a reply text against the material of a
+  previous run - the quote and math observations (`exact`, `spacing`,
+  `absent`, `short`) ride with line ranges, char counts, digest
+  prefixes and match paths only, and the link observations stay out.
+- **Three skills**: `skills/` carries `sieve-share-safely`,
+  `sieve-notes-material` and `sieve-verify-reply` as agent-readable
+  `SKILL.md` files, and `docs/skills.md` says where they live and how
+  to install them.
+
+### Changed
+- The notes dependency floor rides `sieve-notes>=0.9.0,<1` (the pack
+  templates and the reply check), the tray bounds hold, and the tool
+  registry answers ten tools.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added

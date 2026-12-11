@@ -63,8 +63,9 @@ def test_mct17_the_dependencies_declare_upper_bounds():
     # the floor stays 2.6.0 (the first engine set the server needs) and
     # the ceiling stays inside the 2.x line, so a 3.x rewrite never
     # enters an install of this server unasked; the notes floor rides
-    # the 0.8.0 release that carries the text tools the 0.2.0 tools use
+    # the 0.9.0 release that carries the pack templates and the reply
+    # check the material tools use
     assert '"sieve-tray>=2.6.0,<3"' in dep
-    assert '"sieve-notes>=0.8.0,<1"' in dep
+    assert '"sieve-notes>=0.9.0,<1"' in dep
     # the runtime side stays the two Sieve dependencies without extras
     assert dep.count('"') == 4, dep
