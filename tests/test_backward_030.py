@@ -10,6 +10,7 @@ server version and the two new tools ride 0.4.0 alone).
 """
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -56,9 +57,12 @@ def _make_venv(tmp: Path, name: str, packages) -> Path:
 
 
 def _start(py: Path, root: Path, out: Path):
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     return subprocess.Popen(
         [str(py), "-m", "sieve_mcp_server",
          "--root", str(root), "--out", str(out)],
+        cwd=str(out),
+        env=env,
         stdin=subprocess.PIPE, stdout=subprocess.PIPE,
         stderr=subprocess.PIPE)
 
