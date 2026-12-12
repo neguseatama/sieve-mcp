@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.5.0] - 2026-12-12
+
+### Added
+- **Three map tools**: `list_vault_tags`, `list_vault_attachments` and
+  `map_vault_graph` read a note folder's tags, attachments and
+  connections without writing anything - the tag rows, the attachment
+  digests and the graph shapes (the connected components, the cycles,
+  the isolated notes) ride as words, numbers and relative paths, the
+  node and edge lists and the rendered figure stay out, and the tag
+  names ride as they are in every mode.
+- **`export_notes` options**: the folder html form takes `tag_pages`
+  and `date_pages` (one page per tag, one per month from the note
+  dates), and the slides form takes `speaker_notes` - `split` writes a
+  companion `<name>.notes.html` beside the slides file and the reply
+  carries its digest and path.
+
+### Changed
+- The tool registry answers fifteen tools, and `--self-check` walks
+  the map tools and the export options beside the established flow
+  (86 checks).
+- The README states the notes dependency floor the package declares
+  (`sieve-notes>=0.18.0,<1`).
+
 ## [0.4.0] - 2026-12-12
 
 ### Added

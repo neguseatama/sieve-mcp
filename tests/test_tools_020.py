@@ -467,7 +467,7 @@ def test_mct27_the_errors_stay_the_fixed_sentences(root_dir, out_dir):
 
 # --- MC-T28: the registry of the tools ---------------------------------
 
-def test_mct28_the_registry_carries_the_twelve_tools():
+def test_mct28_the_registry_carries_the_fifteen_tools():
     from sieve_mcp_server.protocol import TOOL_DEFS
     names = [t["name"] for t in TOOL_DEFS]
     assert names == ["prepare_for_sharing", "read_handoff",
@@ -475,7 +475,9 @@ def test_mct28_the_registry_carries_the_twelve_tools():
                      "remove_metadata", "create_file_list",
                      "inspect_token_budget", "analyze_handoff_structure",
                      "pack_handoff", "check_reply",
-                     "observe_vault", "export_notes"]
+                     "observe_vault", "export_notes",
+                     "list_vault_tags", "list_vault_attachments",
+                     "map_vault_graph"]
 
 
 def test_mct28_the_new_schemas_are_closed_and_the_old_ones_unmoved():
@@ -493,6 +495,24 @@ def test_mct28_the_new_schemas_are_closed_and_the_old_ones_unmoved():
     assert set(read["properties"]) == {"path", "offset", "limit", "chunk",
                                        "max_tokens", "diet"}
     assert set(read["required"]) == {"path"}
+    tags = by_name["list_vault_tags"]["inputSchema"]
+    assert tags["required"] == ["path"]
+    assert tags["additionalProperties"] is False
+    assert set(tags["properties"]) == {"path", "with_notes"}
+    atts = by_name["list_vault_attachments"]["inputSchema"]
+    assert atts["required"] == ["path"]
+    assert atts["additionalProperties"] is False
+    assert set(atts["properties"]) == {"path"}
+    graph = by_name["map_vault_graph"]["inputSchema"]
+    assert graph["required"] == ["path", "view"]
+    assert graph["additionalProperties"] is False
+    assert set(graph["properties"]) == {"path", "view", "aliases"}
+    export = by_name["export_notes"]["inputSchema"]
+    assert set(export["properties"]) == {"path", "format", "aliases",
+                                         "theme", "math", "embeds",
+                                         "toc", "tag_pages",
+                                         "date_pages",
+                                         "speaker_notes", "name"}
     # the old tool shapes keep their argument sets
     assert set(by_name["prepare_for_sharing"]["inputSchema"]
                ["properties"]) == {"path", "name", "same_value"}

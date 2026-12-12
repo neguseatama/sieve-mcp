@@ -1,12 +1,12 @@
 """The 0.3.0 byte-match: the ten established tools answer the same
 bytes they answered in the published 0.3.0 wheel.
 
-Two servers run side by side over the same fixture root (the 0.4.0
-wheel built from this tree, and the published ``sieve-mcp-server``
-0.3.0 wheel), with the same pinned engine versions, and every compared
+Two servers run side by side over the same fixture root (the wheel
+built from this tree, and the published ``sieve-mcp-server`` 0.3.0
+wheel), with the same pinned engine versions, and every compared
 request line rides both servers: the answer lines must be
 byte-identical.  The initialize answer and the tool list stay out (the
-server version and the two new tools ride 0.4.0 alone).
+server version and the newer tools ride this tree alone).
 """
 
 import json
@@ -112,7 +112,7 @@ def test_the_ten_established_tools_answer_the_030_bytes(tmp_path):
                            "clientInfo": {"name": "t", "version": "0"}}}
         init_new = json.loads(_exchange(server_new, init))
         init_old = json.loads(_exchange(server_old, init))
-        assert init_new["result"]["serverInfo"]["version"] == "0.4.0"
+        assert init_new["result"]["serverInfo"]["version"] == "0.5.0"
         assert init_old["result"]["serverInfo"]["version"] == "0.3.0"
         for server in (server_new, server_old):
             # the initialized notice is a notification: nothing answers
@@ -127,9 +127,9 @@ def test_the_ten_established_tools_answer_the_030_bytes(tmp_path):
                          "method": "tools/list"}))
         names_new = [t["name"] for t in listed_new["result"]["tools"]]
         names_old = [t["name"] for t in listed_old["result"]["tools"]]
-        # the ten established names ride in order, the two new ones
-        # answer 0.4.0 alone
-        assert names_new == names_old + ["observe_vault", "export_notes"]
+        # the ten established names ride in order, the newer tools
+        # answer this tree alone
+        assert names_new[:len(names_old)] == names_old
 
         request_id = 10
         prepared = None

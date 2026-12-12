@@ -113,10 +113,31 @@ sieve-mcp-server --root DIR [--root DIR ...] --out DIR
 
 ## export_notes
 
-- 入力: `path`（必須・`--root` の下のフォルダ、またはその中の 1 ノート）・`format`（必須・`html` / `epub` / `slides`）・`aliases`（省略可）・`theme`（Notes の `EXPORT_THEMES` の語。`epub` では指定すると `invalid_arguments`）・`math`（`raw` / `mathml`）・`embeds`（Notes の `EXPORT_SITE_EMBEDS` の語。`html` に渡る。`slides` はエンジンの流れに embeds の語が無いため渡せない）・`toc`（真偽。`html` に渡る）・`name`（出力フォルダの名前・省略可）。語は呼び出し時に Notes の定数と照合され、使えない組み合わせは `invalid_arguments`。
-- 書き出し先は `--out` の下の連番フォルダの `handoff/`。1 ノートの `html` は `<ノート名>.html`、フォルダの `html` は Notes の `export_vault` の出力一式（フォルダの構造ごと）、`slides` は 1 ノートの `.slides.html`、`epub` は `notes.epub`。`handoff/` の下にある限り、既存の `read_handoff` で読み返せる。
+- 入力: `path`（必須・`--root` の下のフォルダ、またはその中の 1 ノート）・`format`（必須・`html` / `epub` / `slides`）・`aliases`（省略可）・`theme`（Notes の `EXPORT_THEMES` の語。`epub` では指定すると `invalid_arguments`）・`math`（`raw` / `mathml`）・`embeds`（Notes の `EXPORT_SITE_EMBEDS` の語。`html` に渡る。`slides` はエンジンの流れに embeds の語が無いため渡せない）・`toc`（真偽。`html` に渡る）・`tag_pages`（真偽・省略可。フォルダの `html` に渡る）・`date_pages`（真偽・省略可。フォルダの `html` に渡る）・`speaker_notes`（Notes の `EXPORT_SLIDES_SPEAKER_NOTES` の語 `keep` / `hide` / `split`。`slides` に渡る）・`name`（出力フォルダの名前・省略可）。語は呼び出し時に Notes の定数と照合され、使えない組み合わせは `invalid_arguments`（`speaker_notes` を `html` や `epub` に、`tag_pages`・`date_pages` を `html` 以外やノート 1 つに指定した場合を含む）。
+- 書き出し先は `--out` の下の連番フォルダの `handoff/`。1 ノートの `html` は `<ノート名>.html`、フォルダの `html` は Notes の `export_vault` の出力一式（フォルダの構造ごと。`tag_pages` でタグごとの頁、`date_pages` でノートの日付の月ごとの頁が加わる）、`slides` は 1 ノートの `.slides.html`（`speaker_notes` が `split` のときは隣に `<名前>.notes.html` も書かれる）、`epub` は `notes.epub`。`handoff/` の下にある限り、既存の `read_handoff` で読み返せる。
 - 生成物は Notes のエンジンが書いたバイトのまま置かれる。`pack_handoff` が材料テキストに通す隠れた文字の除去と値の置き換えは通さない（その工程は HTML を可視テキストに変え、EPUB を生成せず、応答の `sha256` がエンジンの値と一致しなくなるため）。原本のノート群は書き変わらず、`--root` の中には何も書かない。
-- 応答: `output_dir`（`--out` からの相対）・Notes の返り値の数値と語をそのまま（`chapters`・`links`・`embeds`・`math`・`sha256`・`exit_code` など。エンジンの `path` は実際の `handoff/` の名前に置き換わる。フォルダの `html` ではエンジンの `files` の代わりに応答の `files` が名前と大きさを運ぶ）・`files`（`handoff/` の下の名前と大きさ・名前の昇順）。本文の文字は出ない。
+- 応答: `output_dir`（`--out` からの相対）・Notes の返り値の数値と語をそのまま（`chapters`・`links`・`embeds`・`math`・`sha256`・`exit_code`・`tag_pages`・`date_pages` など。エンジンの `path` は実際の `handoff/` の名前に置き換わる。`speaker_notes` が `split` のときはエンジンの `speaker_notes`（`slides_with_notes` と `notes` の件数）・`notes_path`（隣に書かれた注のファイル名）・`notes_sha256` も運ぶ。フォルダの `html` ではエンジンの `files` の代わりに応答の `files` が名前と大きさを運ぶ）・`files`（`handoff/` の下の名前と大きさ・名前の昇順）。本文の文字は出ない。
+
+## list_vault_tags
+
+- 入力: `path`（必須・`--root` の下のノート群のフォルダ）・`with_notes`（真偽・省略可）。未知の鍵・型の違いは `invalid_arguments`。
+- 観測のみの道具で、何も書かない。ノートの本体は読むだけで、vault は呼び出しの前後でバイト一致する。
+- 応答（キーの昇順）: `path`（問いのフォルダ・root 相対）・`totals`（Notes の `tags_vault` の `totals` のうち数値の鍵をそのまま）・`tags`（1 件ごとに `name`・`notes`・`occurrences`・`inline`・`frontmatter`。件数の多い順）・`with_notes` が真のときだけ `note_tags`（1 件ごとに `path`（問いのフォルダからの相対・`/` 区切り）と `tags`（`name`・`occurrences`・ノート内のタグの昇順））。
+- タグの名前は、`--numbered-names` を付けても置き換えない（道具の目的のため）。本文・見出しの文字は出ない。`tags` と `note_tags` は 200 件で切り、超えるときは `truncated: true` が加わる（`totals` は全体の数）。
+
+## list_vault_attachments
+
+- 入力: `path`（必須・`--root` の下のノート群のフォルダ）。未知の鍵・型の違いは `invalid_arguments`。
+- 観測のみの道具で、何も書かない。vault は呼び出しの前後でバイト一致する。
+- 応答（キーの昇順）: `path`（問いのフォルダ・root 相対）・`totals`（Notes の `attachments_vault` の `totals` の数値の鍵をそのまま: `attachments`・`referenced`・`unreferenced`・`bytes`・`duplicate_groups`・`duplicate_files`）・`attachments`（1 件ごとに `path`（問いのフォルダからの相対・`/` 区切り）・`bytes`・`sha256`・`referenced_by`（参照したノートの数）・`state`（`referenced` / `unreferenced`））・`duplicates`（同じバイトの添付のグループの、エンジンの形のまま・パスの配列の配列）。
+- 本文・見出しの文字は出ない。`attachments` と `duplicates` は 200 件で切り、超えるときは `truncated: true` が加わる（`totals` は全体の数）。
+
+## map_vault_graph
+
+- 入力: `path`（必須・`--root` の下のノート群のフォルダ）・`view`（必須・`links` / `folders` / `tree`。語は Notes の `GRAPH_VIEWS` と呼び出し時に照合され、サーバーは語の写しを持たない）・`aliases`（真偽・省略可）。未知の鍵・型の違い・範囲外の語は `invalid_arguments`。
+- 観測のみの道具で、何も書かない。vault は呼び出しの前後でバイト一致する。
+- 応答（キーの昇順）: `path`（問いのフォルダ・root 相対）・`view`（問いの語）・`totals`（Notes の `graph_vault` の `totals` の数値の鍵をそのまま: `nodes`・`edges`・`links_outside_scope`、`links` のときはさらに `components`・`cycles`・`isolated`）・`view` が `links` のときだけ `components`（1 件ごとに `id`（`c1`、`c2`、…）・`size`・`paths`（問いのフォルダからの相対パス・`/` 区切り））・`cycles`（同じ形）・`isolated`（つながりの無いノートのパスの配列）。`folders`・`tree` では `components`・`cycles`・`isolated` は出ない（エンジンが計算しないため）。
+- ノートの一覧（`nodes`）・辺の一覧（`edges`）・描画のテキスト（SVG など）は運ばない。本文・見出しの文字は出ない。`components`・`cycles`・`isolated` は 200 件で切り、超えるときは `truncated: true` が加わる（`totals` は全体の数）。グラフのノード数の上限は `--max-files` と同じ値で、超えるノート群は `run_failed`。
 
 ## --numbered-names（起動時フラグ・既定は無効）
 
@@ -124,8 +145,8 @@ sieve-mcp-server --root DIR [--root DIR ...] --out DIR
 
 - `prepare_for_sharing` は Gate の `include_paths=False` の流れに乗ります: `handoff/` のコピーが `0001.visible.txt` の形になり、受領書の項目は `path` の代わりに `index` を運び、応答の `items[].path` は同じ 4 桁です。`remove_metadata` は clean の `no_paths=True` の流れに乗ります: コピーが `0001.png` の形になり、応答の `items[].path` は 4 桁・`output` は番号付きのコピー名です。`create_file_list` は `local/staging` への写しを `0001.txt` の形で作ってから manifest に渡します（応答の形は変わりません）。
 - 対応表（4 桁 → 元の相対パス）は、実行ごとの `local/names.json` にだけ書きます（`handoff/` には書かない）。`local/` は `read_handoff` の対象外です。
-- `observe_hidden_text` と `observe_vault` は何も書かない道具のため、対応表は書かれません。番号はその応答の中だけの対で、呼び出しごとに 1 から振り直します。`observe_vault` は `findings` の `note` と `paths` を、問いのフォルダの中のパスの昇順に振った 4 桁に替えます。
-- `export_notes` は handoff の生成物の名前を `0001.html` の形（最後の拡張子を残し、フォルダの構造は平らに並べ替え、`notes.epub` の固定名はそのまま）に替え、対応表（4 桁 → 生成物の相対パス）を実行の `local/names.json` にだけ書きます。応答の `files` と `manifest` の `path` も番号の形です。
+- `observe_hidden_text`・`observe_vault`・`list_vault_tags`・`list_vault_attachments`・`map_vault_graph` は何も書かない道具のため、対応表は書かれません。番号はその応答の中だけの対で、呼び出しごとに 1 から振り直します。`observe_vault` は `findings` の `note` と `paths` を、問いのフォルダの中のパスの昇順に振った 4 桁に替えます。3 つの地図の道具は、応答が運ぶパス（`note_tags` の `path`・`attachments` と `duplicates` のパス・`components` と `cycles` の `paths` と `isolated`）を同じ規則で連番に替えます。タグの名前は置き換えません。
+- `export_notes` は handoff の生成物の名前を `0001.html` の形（最後の拡張子を残し、フォルダの構造は平らに並べ替え、`notes.epub` の固定名はそのまま）に替え、対応表（4 桁 → 生成物の相対パス）を実行の `local/names.json` にだけ書きます。応答の `files` と `manifest` の `path` も番号の形です。`speaker_notes` が `split` のときは、隣に書かれた `<名前>.notes.html` も番号の形になり、応答の `notes_path` も番号で運びます。
 - `verify_record` の理由の `path` も、番号の流れで作られた記録なら番号の形です（木全体の理由は固定の `.`）。フラグを無効のまま作られた記録は、記録に残った名前をそのまま運びます。
 - 誤りの応答は固定文（8 語）で、フラグの有無で変わらず、ファイル名を含みません。
 - 番号の並びは、各エンジンが乗る走査の整列順（決定的）です。

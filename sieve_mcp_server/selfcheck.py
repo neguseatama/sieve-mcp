@@ -1,8 +1,9 @@
 """The ``--self-check`` auxiliary command: the whole flow in one
-process - the protocol handshake, the tool list, the twelve tools over
-a bundled sample, and the standard error forms - with the exit contract
+process - the protocol handshake, the tool list, the fifteen tools over
+bundled samples, and the standard error forms - with the exit contract
 0 (all matched) / 1 (a difference) / 2 (the check could not run)."""
 
+import hashlib
 import json
 import os
 import stat
@@ -101,6 +102,290 @@ def _build_fixture(base: Path) -> Path:
     return root
 
 
+def _build_notes_fixture(base: Path) -> Path:
+    """The sample the map tools and the export options ride: the tag
+    vault (one frontmatter tag, one inline pair), the link vault (one
+    resolved link, two content-identical notes, one unreferenced
+    attachment) and one speaker-notes deck."""
+    root = base / "notes"
+    vt = root / "vt"
+    vt.mkdir(parents=True)
+    (vt / "a.md").write_text("# 甲\n\n#idea #x/y\n", encoding="utf-8")
+    (vt / "b.md").write_text("---\ntags: [idea]\n---\n\n# 乙\n",
+                             encoding="utf-8")
+    (vt / "c.md").write_text("# 丙\n", encoding="utf-8")
+    nv = root / "nv"
+    (nv / "ideas").mkdir(parents=True)
+    (nv / "figures").mkdir(parents=True)
+    (nv / "index.md").write_text(
+        "# 索引\n\n[[計画書]] と [[プラン#先頭]] と [[plan]] と "
+        "[[無い]]\n", encoding="utf-8")
+    (nv / "ideas" / "plan.md").write_text(
+        "---\naliases: [計画書, プラン]\ntags: [t]\n---\n\n# 計画\n\n"
+        "本文\n", encoding="utf-8")
+    for name in ("dup1.md", "dup2.md"):
+        (nv / name).write_text("# 重複\n\n本文\n", encoding="utf-8")
+    (nv / "figures" / "u.png").write_bytes(b"x")
+    (root / "deck.md").write_text(
+        "---\ntitle: 発表\n---\n\n"
+        "# 発表\n\n導入。\n\n> [!speaker] 話すこと\n"
+        "> 最初に挨拶する。\n\n---\n\n"
+        "## 背景\n\n- 一\n\n> [!speaker]\n> 二つ目の枚の注。\n\n---\n\n"
+        "## まとめ\n\n結論。\n", encoding="utf-8")
+    return root
+
+
+def _tree_digest(base: Path) -> str:
+    """One digest over every regular file of a fixture tree - the
+    byte-identity check of the write-free tools."""
+    digest = hashlib.sha256()
+    for p in sorted(base.rglob("*")):
+        if p.is_file() and not p.is_symlink():
+            digest.update(
+                p.relative_to(base).as_posix().encode("utf-8"))
+            digest.update(p.read_bytes())
+    return digest.hexdigest()
+
+
+def _run_map_checks(runner) -> None:
+    """The map tools and the export options over the notes sample: the
+    measured values, the closed words and the byte-identity of the
+    write-free reads."""
+    root = runner.spaces.roots[0]
+    before = _tree_digest(root)
+
+    listed = runner.request({
+        "jsonrpc": "2.0", "id": 30, "method": "tools/call",
+        "params": {"name": "list_vault_tags",
+                   "arguments": {"path": "vt", "with_notes": True}},
+    })
+    lt = (listed.get("result") or {}).get("structuredContent") or {}
+    runner.expect(
+        list(lt.keys()) == ["note_tags", "path", "tags", "totals"],
+        "list_vault_tags: the reply keys do not ride in the ascending "
+        "order")
+    runner.expect(
+        (lt.get("totals") or {}).get("notes") == 3
+        and (lt.get("totals") or {}).get("tags_distinct") == 2
+        and (lt.get("totals") or {}).get("tag_occurrences") == 3,
+        "list_vault_tags: the totals do not match the sample")
+    tags = lt.get("tags") or []
+    runner.expect(
+        len(tags) == 2 and tags[0].get("name") == "idea"
+        and tags[0].get("occurrences") == 2
+        and tags[0].get("frontmatter") == 1
+        and tags[1].get("name") == "x/y",
+        "list_vault_tags: the tag rows do not match the sample")
+    note_tags = lt.get("note_tags") or []
+    runner.expect(
+        len(note_tags) == 3 and note_tags[0].get("path") == "a.md"
+        and [t.get("name") for t in (note_tags[0].get("tags") or [])]
+        == ["idea", "x/y"]
+        and note_tags[2].get("tags") == [],
+        "list_vault_tags: the per-note table does not match the sample")
+    runner.expect(
+        "甲" not in json.dumps(lt, ensure_ascii=False),
+        "list_vault_tags: the note text leaked into the reply")
+
+    without_notes = runner.request({
+        "jsonrpc": "2.0", "id": 31, "method": "tools/call",
+        "params": {"name": "list_vault_tags", "arguments": {"path": "vt"}},
+    })
+    lt2 = (without_notes.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(
+        "note_tags" not in lt2
+        and (lt2.get("totals") or {}).get("tags_distinct") == 2,
+        "list_vault_tags: the per-note table rides without the ask")
+
+    listed_att = runner.request({
+        "jsonrpc": "2.0", "id": 32, "method": "tools/call",
+        "params": {"name": "list_vault_attachments",
+                   "arguments": {"path": "nv"}},
+    })
+    la = (listed_att.get("result") or {}).get("structuredContent") or {}
+    runner.expect(
+        (la.get("totals") or {}) == {"attachments": 1, "bytes": 1,
+                                     "duplicate_files": 0,
+                                     "duplicate_groups": 0,
+                                     "referenced": 0, "unreferenced": 1},
+        "list_vault_attachments: the totals do not match the sample")
+    atts = la.get("attachments") or []
+    runner.expect(
+        len(atts) == 1 and atts[0].get("path") == "figures/u.png"
+        and atts[0].get("bytes") == 1
+        and atts[0].get("referenced_by") == 0
+        and atts[0].get("state") == "unreferenced",
+        "list_vault_attachments: the attachment row does not match the "
+        "sample")
+    runner.expect(
+        len(str(atts[0].get("sha256") or "")) == 64
+        and la.get("duplicates") == [],
+        "list_vault_attachments: the digest or the duplicates do not "
+        "match the sample")
+
+    graphed = runner.request({
+        "jsonrpc": "2.0", "id": 33, "method": "tools/call",
+        "params": {"name": "map_vault_graph",
+                   "arguments": {"path": "nv", "view": "links"}},
+    })
+    mg = (graphed.get("result") or {}).get("structuredContent") or {}
+    runner.expect(
+        list(mg.keys()) == ["components", "cycles", "isolated", "path",
+                            "totals", "view"],
+        "map_vault_graph: the reply keys do not ride in the ascending "
+        "order")
+    runner.expect(
+        (mg.get("totals") or {}) == {"components": 3, "cycles": 0,
+                                     "edges": 1, "isolated": 2,
+                                     "links_outside_scope": 0, "nodes": 4},
+        "map_vault_graph: the totals do not match the sample")
+    comps = mg.get("components") or []
+    runner.expect(
+        len(comps) == 3 and comps[0].get("id") == "c1"
+        and comps[0].get("size") == 2
+        and comps[0].get("paths") == ["ideas/plan.md", "index.md"],
+        "map_vault_graph: the components do not match the sample")
+    runner.expect(
+        mg.get("isolated") == ["dup1.md", "dup2.md"]
+        and mg.get("cycles") == [],
+        "map_vault_graph: the isolated list or the cycles do not match "
+        "the sample")
+    runner.expect(
+        "nodes" not in mg and "edges" not in mg
+        and "output_text" not in mg,
+        "map_vault_graph: the node or the edge lists ride the reply")
+    runner.expect(
+        "索引" not in json.dumps(mg, ensure_ascii=False)
+        and "計画" not in json.dumps(mg, ensure_ascii=False),
+        "map_vault_graph: the note text leaked into the reply")
+
+    folder_view = runner.request({
+        "jsonrpc": "2.0", "id": 34, "method": "tools/call",
+        "params": {"name": "map_vault_graph",
+                   "arguments": {"path": "nv", "view": "folders"}},
+    })
+    mf = (folder_view.get("result") or {}).get("structuredContent") or {}
+    runner.expect(
+        "components" not in mf and "cycles" not in mf
+        and "isolated" not in mf
+        and set((mf.get("totals") or {}))
+        == {"nodes", "edges", "links_outside_scope"},
+        "map_vault_graph: the folder view carries the links-only keys")
+
+    refused_view = runner.request({
+        "jsonrpc": "2.0", "id": 35, "method": "tools/call",
+        "params": {"name": "map_vault_graph",
+                   "arguments": {"path": "nv", "view": "bogus"}},
+    })
+    runner.expect(
+        ((refused_view.get("result") or {}).get("structuredContent")
+         or {}).get("code") == "invalid_arguments",
+        "map_vault_graph: the unknown view word does not answer with "
+        "the closed word")
+
+    refused_key = runner.request({
+        "jsonrpc": "2.0", "id": 36, "method": "tools/call",
+        "params": {"name": "list_vault_tags",
+                   "arguments": {"path": "vt", "unknown_key": True}},
+    })
+    runner.expect(
+        ((refused_key.get("result") or {}).get("structuredContent")
+         or {}).get("code") == "invalid_arguments",
+        "the map tools do not refuse the unknown key with the closed "
+        "word")
+
+    exported_tags = runner.request({
+        "jsonrpc": "2.0", "id": 37, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "vt", "format": "html",
+                                 "tag_pages": True}},
+    })
+    et = (exported_tags.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(
+        et.get("ok") is True and et.get("tag_pages") == 2,
+        "export_notes: the tag pages do not ride the folder export")
+    runner.expect(
+        "tags/index.html" in [f.get("name")
+                              for f in (et.get("files") or [])],
+        "export_notes: the tag pages do not land in the file list")
+
+    refused_single = runner.request({
+        "jsonrpc": "2.0", "id": 38, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "vt/a.md", "format": "html",
+                                 "tag_pages": True}},
+    })
+    runner.expect(
+        ((refused_single.get("result") or {}).get("structuredContent")
+         or {}).get("code") == "invalid_arguments",
+        "export_notes: the tag pages on the single note do not answer "
+        "with the closed word")
+
+    exported_split = runner.request({
+        "jsonrpc": "2.0", "id": 39, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "deck.md", "format": "slides",
+                                 "speaker_notes": "split"}},
+    })
+    es = (exported_split.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(
+        es.get("ok") is True and es.get("slides") == 3
+        and (es.get("speaker_notes") or {}).get("notes") == 2
+        and es.get("notes_path") == "deck.notes.html",
+        "export_notes: the split speaker notes do not ride the reply")
+    runner.expect(
+        len(str(es.get("notes_sha256") or "")) == 64
+        and "deck.notes.html" in [f.get("name")
+                                  for f in (es.get("files") or [])],
+        "export_notes: the companion notes file does not ride the file "
+        "list")
+
+    exported_hide = runner.request({
+        "jsonrpc": "2.0", "id": 40, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "deck.md", "format": "slides",
+                                 "speaker_notes": "hide"}},
+    })
+    eh = (exported_hide.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(
+        eh.get("ok") is True and "notes_path" not in eh
+        and "notes_sha256" not in eh,
+        "export_notes: the hide word keeps the companion file out of "
+        "the reply")
+
+    refused_speaker = runner.request({
+        "jsonrpc": "2.0", "id": 41, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "vt", "format": "html",
+                                 "speaker_notes": "split"}},
+    })
+    runner.expect(
+        ((refused_speaker.get("result") or {}).get("structuredContent")
+         or {}).get("code") == "invalid_arguments",
+        "export_notes: the speaker notes on the html form do not answer "
+        "with the closed word")
+
+    refused_word = runner.request({
+        "jsonrpc": "2.0", "id": 42, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "deck.md", "format": "slides",
+                                 "speaker_notes": "bogus"}},
+    })
+    runner.expect(
+        ((refused_word.get("result") or {}).get("structuredContent")
+         or {}).get("code") == "invalid_arguments",
+        "export_notes: the unknown speaker-notes word does not answer "
+        "with the closed word")
+
+    runner.expect(
+        _tree_digest(root) == before,
+        "the map tools and the exports changed the vault")
+
+
 def _run() -> tuple:
     runner = None
     try:
@@ -138,7 +423,8 @@ def _run() -> tuple:
                                or [])]
             runner.expect(
                 names == [t["name"] for t in TOOL_DEFS],
-                "tools/list: the tool list does not match the ten tools")
+                "tools/list: the tool list does not match the fifteen "
+                "tools")
 
             prepared = runner.request({
                 "jsonrpc": "2.0", "id": 3, "method": "tools/call",
@@ -507,7 +793,21 @@ def _run() -> tuple:
 
             if runner.problems:
                 raise _Difference(runner.problems)
-            return runner.checks, first_dir
+
+            # the map tools and the export options ride their own
+            # sample root, so the established checks above keep theirs
+            notes_root = _build_notes_fixture(base)
+            notes_out = base / "notes-out"
+            notes_out.mkdir()
+            notes_runner = _Runner(
+                Spaces([str(notes_root)], str(notes_out)))
+            try:
+                _run_map_checks(notes_runner)
+            finally:
+                notes_runner.close()
+            if notes_runner.problems:
+                raise _Difference(notes_runner.problems)
+            return runner.checks + notes_runner.checks, first_dir
     finally:
         if runner is not None:
             runner.close()

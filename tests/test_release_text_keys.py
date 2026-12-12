@@ -1,6 +1,6 @@
 """The release text and the shipped code agree: the wheel unpacks and
-its registry answers twelve tools, and every tool, argument, reply key
-and word the CHANGELOG's newest section and the two tool chapters of
+its registry answers fifteen tools, and every tool, argument, reply key
+and word the CHANGELOG's newest section and the five tool chapters of
 the docs name exists in the shipped registry, the argument schemas,
 the live replies or the engine's own vocabulary."""
 
@@ -15,9 +15,12 @@ import pytest
 
 from helpers import REPO_ROOT, build_vault_fixture, layer_for
 
-NEW_TOOLS = ("observe_vault", "export_notes")
+NEW_TOOLS = ("observe_vault", "export_notes",
+             "list_vault_tags", "list_vault_attachments",
+             "map_vault_graph")
 CLI_FLAGS = {"--root", "--out", "--numbered-names", "--self-check",
-             "--print-config"}
+             "--print-config", "--max-read-chars", "--max-file-bytes",
+             "--max-files"}
 NAME_PATTERNS = (
     re.compile(r"^\d{4}(\.[A-Za-z0-9]+)*$"),     # the numbered forms
     re.compile(r"^[A-Za-z0-9]+\.(md|html|txt|csv|png|epub)$"),
@@ -26,7 +29,9 @@ FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                "raw", "mathml", "html", "epub", "slides", "ja",
                "0001", "0002", "0001.html", "0001.slides.html",
                "pack.md", "pack-receipt.json", "/", ".slides.html",
-               "<ノート名>.html", "sieve-notes>=0.18.0,<1", "truncated"}
+               "<ノート名>.html", "<名前>.notes.html", "<name>.notes.html",
+               "sieve-notes>=0.18.0,<1", "truncated",
+               "c1", "c2"}
 
 
 def _unpacked_wheel(tmp: Path) -> Path:
@@ -84,6 +89,22 @@ def _live_reply_keys(tmp: Path) -> set:
                                      "format": "slides"}))
     walk(layer.call("export_notes", {"path": "va2/ideas/plan.md",
                                      "format": "html", "math": "mathml"}))
+    walk(layer.call("export_notes", {"path": "va2", "format": "html",
+                                     "tag_pages": True}))
+    walk(layer.call("export_notes", {"path": "va2/ideas/plan.md",
+                                     "format": "slides",
+                                     "speaker_notes": "split"}))
+    walk(layer.call("export_notes", {"path": "va2/ideas/plan.md",
+                                     "format": "slides",
+                                     "speaker_notes": "hide"}))
+    walk(layer.call("list_vault_tags", {"path": "va2",
+                                        "with_notes": True}))
+    walk(layer.call("list_vault_tags", {"path": "va2"}))
+    walk(layer.call("list_vault_attachments", {"path": "va2"}))
+    walk(layer.call("map_vault_graph", {"path": "va2",
+                                        "view": "links"}))
+    walk(layer.call("map_vault_graph", {"path": "va2",
+                                        "view": "folders"}))
     return keys
 
 
@@ -105,23 +126,29 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     from sieve_mcp_server.errors import MESSAGES
     unpacked = _unpacked_wheel(tmp_path)
     registry = _registry_of(unpacked)
-    assert registry["names"][-2:] == list(NEW_TOOLS)
+    assert registry["names"][-5:] == list(NEW_TOOLS)
     schemas = registry["schemas"]
     live_keys = _live_reply_keys(tmp_path)
     engine_words = set(sieve_notes.DIAGNOSE_CHECKS) \
         | set(sieve_notes.EXPORT_THEMES) \
         | set(sieve_notes.EXPORT_SITE_EMBEDS) \
-        | set(sieve_notes.EXPORT_SLIDES_SPEAKER_NOTES)
+        | set(sieve_notes.EXPORT_SLIDES_SPEAKER_NOTES) \
+        | set(getattr(sieve_notes, "GRAPH_VIEWS", ()))
     engine_named = {name for name in (
         "index_vault", "diagnose_vault", "export_html", "export_epub",
-        "export_slides", "export_vault", "EXPORT_THEMES",
-        "EXPORT_SITE_EMBEDS", "DIAGNOSE_CHECKS")
+        "export_slides", "export_vault", "tags_vault",
+        "attachments_vault", "graph_vault", "EXPORT_THEMES",
+        "EXPORT_SITE_EMBEDS", "DIAGNOSE_CHECKS",
+        "EXPORT_SLIDES_SPEAKER_NOTES", "GRAPH_VIEWS")
         if getattr(sieve_notes, name, None) is not None}
     text = _section_text(tmp_path)
     tokens = set(re.findall(r"`([^`]+)`", text))
-    assert {"observe_vault", "export_notes"} <= tokens
+    # the newest section names the newest additions (the observe_vault
+    # chapter rides the check beside them)
+    assert {"export_notes", "list_vault_tags",
+            "list_vault_attachments", "map_vault_graph"} <= tokens
     # the other way around: the chapters of the docs name every
-    # argument the shipped schemas carry for the two new tools
+    # argument the shipped schemas carry for the new tools
     for name in NEW_TOOLS:
         for arg in schemas[name]["properties"]:
             assert arg in tokens, (name, arg)

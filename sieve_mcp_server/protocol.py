@@ -117,9 +117,27 @@ _TOOL_DESCRIPTIONS = {
         "Export a note folder or one note as html, epub or slides "
         "into a fresh output folder's handoff/: the exports land as "
         "the engine wrote them and the html exports read back through "
-        "read_handoff.  The reply carries the engine's return numbers "
-        "and words, the output folder and the handoff file names with "
-        "sizes only - no note text.",
+        "read_handoff.  The folder html form can add the tag and the "
+        "date pages, the slides form can split the speaker notes into "
+        "a companion file.  The reply carries the engine's return "
+        "numbers and words, the output folder and the handoff file "
+        "names with sizes only - no note text.",
+    "list_vault_tags":
+        "Map the tags of a note folder without writing anything: the "
+        "tag names with their note, occurrence and per-kind counts ride "
+        "as words and numbers, and the per-note tag table rides only "
+        "when it is asked for - no note text, no headings.",
+    "list_vault_attachments":
+        "Map the attachments of a note folder without writing "
+        "anything: which files the notes reference, which ride alone "
+        "and which share the same bytes - relative paths, sizes, "
+        "digests, reference counts and state words only.",
+    "map_vault_graph":
+        "Map the connections of a note folder without writing "
+        "anything: the totals, the connected components, the cycles "
+        "and the isolated notes of one view (links, folders or tree) "
+        "ride as numbers and relative paths - the node and the edge "
+        "lists and the rendered figure stay out.",
 }
 
 _TOOL_SCHEMAS = {
@@ -341,10 +359,59 @@ _TOOL_SCHEMAS = {
             "toc": {"type": "boolean",
                     "description": "Add the table of contents - the "
                                    "html forms only (optional)."},
+            "tag_pages": {"type": "boolean",
+                          "description": "Add one page per tag - the "
+                                         "html folder form only "
+                                         "(optional)."},
+            "date_pages": {"type": "boolean",
+                           "description": "Add one page per month from "
+                                          "the note dates - the html "
+                                          "folder form only (optional)."},
+            "speaker_notes": {"type": "string",
+                              "description": "keep, hide or split - the "
+                                             "slides form only; split "
+                                             "writes a companion notes "
+                                             "file (optional)."},
             "name": {"type": "string",
                      "description": "The output folder name (optional)."},
         },
         "required": ["path", "format"],
+        "additionalProperties": False,
+    },
+    "list_vault_tags": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The note folder inside a root."},
+            "with_notes": {"type": "boolean",
+                           "description": "Add the per-note tag table "
+                                          "(optional)."},
+        },
+        "required": ["path"],
+        "additionalProperties": False,
+    },
+    "list_vault_attachments": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The note folder inside a root."},
+        },
+        "required": ["path"],
+        "additionalProperties": False,
+    },
+    "map_vault_graph": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The note folder inside a root."},
+            "view": {"type": "string",
+                     "description": "links, folders or tree - the "
+                                    "engine's own view words."},
+            "aliases": {"type": "boolean",
+                        "description": "Resolve the alias names too "
+                                       "(optional)."},
+        },
+        "required": ["path", "view"],
         "additionalProperties": False,
     },
 }
@@ -368,6 +435,9 @@ TOOL_DEFS = [
         "check_reply",
         "observe_vault",
         "export_notes",
+        "list_vault_tags",
+        "list_vault_attachments",
+        "map_vault_graph",
     )
 ]
 

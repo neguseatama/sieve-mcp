@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve-MCP v0.4.0 (sieve-mcp-server)
+# Sieve-MCP v0.5.0 (sieve-mcp-server)
 
 **The MCP server that hands local files to AI tools in a form ready to share**
 
@@ -21,7 +21,7 @@ as `sieve-mcp-server`; the product name is Sieve-MCP.
 pip install sieve-mcp-server
 ```
 
-The runtime dependencies are `sieve-notes>=0.9.0,<1` and
+The runtime dependencies are `sieve-notes>=0.18.0,<1` and
 `sieve-tray>=2.6.0,<3` (installed automatically, no extra needed).
 Requires Python >= 3.10.
 
@@ -60,7 +60,7 @@ exits 0 when everything matches.
 
 ### Claude Desktop (the .mcpb bundle)
 
-Download `sieve-mcp-0.4.0.mcpb` from the release page of the
+Download `sieve-mcp-0.5.0.mcpb` from the release page of the
 repository and drag it into the Claude Desktop window. The installer
 asks for the two folders (the allowed folder and the output folder;
 two different folders, neither containing the other) and writes the
@@ -85,7 +85,10 @@ configuration for you.
 | `pack_handoff` | Packs a selection of the vault's notes into a shareable material (`handoff/pack.md`, numbered parts under a token budget) with the pack receipt | The note count, the token estimates, the inspection counts, the hidden-character and masking counts, the handoff file names and sizes, the receipt digest |
 | `check_reply` | Checks a reply text against the material of a previous run | The quote and math rows (line ranges, char counts, digest prefixes, match paths), the level totals - the quoted and the material strings stay out |
 | `observe_vault` | Observes a note folder without writing anything: the index totals, the link states, the diagnose counts and the findings | Numbers, words and relative paths only - the finding notes, lines and kinds, the duplicate groups with the member paths and the content checksum, no link names or note text |
-| `export_notes` | Exports a note folder or one note as html, epub or slides into a run folder's `handoff/`, as the engine wrote it | The engine's return numbers and words, the output folder, the handoff file names and sizes - the note text stays out |
+| `export_notes` | Exports a note folder or one note as html, epub or slides into a run folder's `handoff/`, as the engine wrote it (the folder html can add the tag and the date pages, the slides form can split the speaker notes into a companion file) | The engine's return numbers and words, the output folder, the handoff file names and sizes - the note text stays out |
+| `list_vault_tags` | Maps the tags of a note folder without writing anything, with the per-note tag table on request | The tag names with their note, occurrence and per-kind counts, the totals - no note text |
+| `list_vault_attachments` | Maps the attachments of a note folder without writing anything: referenced, unreferenced, byte-identical | Relative paths, sizes, sha256 digests, reference counts, state words, the duplicate groups |
+| `map_vault_graph` | Maps the connections of a note folder without writing anything (the links, folders or tree view) | The totals, the connected components, the cycles, the isolated notes - the node and edge lists and the rendered figure stay out |
 
 ## How the answers stay safe
 
