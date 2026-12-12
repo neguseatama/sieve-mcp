@@ -16,9 +16,10 @@ requires-python = ">=3.10"
 # ceiling keeps a 3.x rewrite of the engines out of an install of this
 # server: the tools ride the 2.x receipt shapes and the 2.x walks.  The
 # notes engine carries the text tools the measurement tools, the diet
-# reads, the pack templates and the reply check ride (the 0.9.0 release
-# is the first one that lists the pack and the reply check)
-dependencies = ["sieve-notes>=0.9.0,<1", "sieve-tray>=2.6.0,<3"]
+# reads, the pack templates, the reply check, the vault observation and
+# the readable exports ride (the 0.18.0 release is the first one that
+# lists the themes, the diagnose checks and the epub export)
+dependencies = ["sieve-notes>=0.18.0,<1", "sieve-tray>=2.6.0,<3"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

@@ -106,6 +106,20 @@ _TOOL_DESCRIPTIONS = {
         "short) ride with line ranges, char counts, digest prefixes "
         "and match paths only - the quoted and the material strings "
         "never enter the reply, and the link observations stay out.",
+    "observe_vault":
+        "Observe a note folder without writing anything: the index "
+        "totals, the link states, the diagnose counts (the engine's "
+        "closed check words, read at call time) and the per-note "
+        "findings ride as numbers, words and relative paths only - "
+        "the duplicate groups carry the member paths and the content "
+        "checksum, no link name, no heading and no note text.",
+    "export_notes":
+        "Export a note folder or one note as html, epub or slides "
+        "into a fresh output folder's handoff/: the exports land as "
+        "the engine wrote them and the html exports read back through "
+        "read_handoff.  The reply carries the engine's return numbers "
+        "and words, the output folder and the handoff file names with "
+        "sizes only - no note text.",
 }
 
 _TOOL_SCHEMAS = {
@@ -289,6 +303,50 @@ _TOOL_SCHEMAS = {
         "required": ["output_dir", "reply"],
         "additionalProperties": False,
     },
+    "observe_vault": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The note folder inside a root."},
+            "aliases": {"type": "boolean",
+                        "description": "Resolve the alias names too "
+                                       "(optional)."},
+            "checks": {"type": "array", "items": {"type": "string"},
+                       "description": "The engine's diagnose checks: "
+                                      "markdown, attachments, "
+                                      "duplicates (optional)."},
+        },
+        "required": ["path"],
+        "additionalProperties": False,
+    },
+    "export_notes": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The note folder, or one note "
+                                    "inside it, inside a root."},
+            "format": {"type": "string",
+                       "description": "html, epub or slides."},
+            "aliases": {"type": "boolean",
+                        "description": "Resolve the alias names too "
+                                       "(optional)."},
+            "theme": {"type": "string",
+                      "description": "default, dark or print - not on "
+                                     "the epub form (optional)."},
+            "math": {"type": "string",
+                     "description": "raw or mathml (optional)."},
+            "embeds": {"type": "string",
+                       "description": "keep or expand - the html forms "
+                                      "(optional)."},
+            "toc": {"type": "boolean",
+                    "description": "Add the table of contents - the "
+                                   "html forms only (optional)."},
+            "name": {"type": "string",
+                     "description": "The output folder name (optional)."},
+        },
+        "required": ["path", "format"],
+        "additionalProperties": False,
+    },
 }
 
 TOOL_DEFS = [
@@ -308,6 +366,8 @@ TOOL_DEFS = [
         "analyze_handoff_structure",
         "pack_handoff",
         "check_reply",
+        "observe_vault",
+        "export_notes",
     )
 ]
 

@@ -180,6 +180,30 @@ def build_fixture(root: Path) -> None:
     (root / ".git" / "config").write_text("[core]\n", encoding="utf-8")
 
 
+VA2_DUP_CHECKSUM = ("bc56daf89ba5ed17535de675852f9b2099dbc5d39119b97bbd"
+                    "86ad7ff6f6cc9b")
+
+
+def build_vault_fixture(root: Path) -> None:
+    """The note vault the vault observation and the readable export
+    ride: the index with four links (two of them alias names, one with
+    a missing fragment, one missing), one alias-carrying note in a
+    subfolder, two content-identical notes, one unreferenced
+    attachment."""
+    (root / "va2" / "ideas").mkdir(parents=True)
+    (root / "va2" / "figures").mkdir(parents=True)
+    (root / "va2" / "index.md").write_text(
+        "# 索引\n\n[[計画書]] と [[プラン#先頭]] と [[plan]] と "
+        "[[無い]]\n", encoding="utf-8")
+    (root / "va2" / "ideas" / "plan.md").write_text(
+        "---\naliases: [計画書, プラン]\ntags: [t]\n---\n\n# 計画\n\n"
+        "本文\n", encoding="utf-8")
+    for name in ("dup1.md", "dup2.md"):
+        (root / "va2" / name).write_text("# 重複\n\n本文\n",
+                                         encoding="utf-8")
+    (root / "va2" / "figures" / "u.png").write_bytes(b"x")
+
+
 class ServerProc:
     """A raw byte-level server process: no text mode, no newline
     translation, explicit UTF-8 everywhere."""

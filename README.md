@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve-MCP v0.3.0 (sieve-mcp-server)
+# Sieve-MCP v0.4.0 (sieve-mcp-server)
 
 **The MCP server that hands local files to AI tools in a form ready to share**
 
@@ -60,7 +60,7 @@ exits 0 when everything matches.
 
 ### Claude Desktop (the .mcpb bundle)
 
-Download `sieve-mcp-0.3.0.mcpb` from the release page of the
+Download `sieve-mcp-0.4.0.mcpb` from the release page of the
 repository and drag it into the Claude Desktop window. The installer
 asks for the two folders (the allowed folder and the output folder;
 two different folders, neither containing the other) and writes the
@@ -84,6 +84,8 @@ configuration for you.
 | `create_file_list` | Lists a tree with per-file hashes and the whole-tree checksum | The file count, the overall checksum, the record path |
 | `pack_handoff` | Packs a selection of the vault's notes into a shareable material (`handoff/pack.md`, numbered parts under a token budget) with the pack receipt | The note count, the token estimates, the inspection counts, the hidden-character and masking counts, the handoff file names and sizes, the receipt digest |
 | `check_reply` | Checks a reply text against the material of a previous run | The quote and math rows (line ranges, char counts, digest prefixes, match paths), the level totals - the quoted and the material strings stay out |
+| `observe_vault` | Observes a note folder without writing anything: the index totals, the link states, the diagnose counts and the findings | Numbers, words and relative paths only - the finding notes, lines and kinds, the duplicate groups with the member paths and the content checksum, no link names or note text |
+| `export_notes` | Exports a note folder or one note as html, epub or slides into a run folder's `handoff/`, as the engine wrote it | The engine's return numbers and words, the output folder, the handoff file names and sizes - the note text stays out |
 
 ## How the answers stay safe
 

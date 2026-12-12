@@ -104,13 +104,28 @@ sieve-mcp-server --root DIR [--root DIR ...] --out DIR
 - エンジンの reply check の引用と数式の観測（`exact` / `spacing` / `absent` / `short`）を材料に対して行う。リンクの観測は返さない。
 - 応答: `quotes`・`math`（各要素は `type`（引用のみ）・`start_line`・`end_line`・`chars`・`sha256`（先頭 8 桁）・`level`・`matches`（`path` の昇順・`exact` のとき行つき））と `totals`（`quotes`・`quotes_by_level`・`math`・`math_by_level`）。返答の引用・数式・材料の文字は出ない。同じ入力は同じ応答になり、CRLF は LF と同じ観測になる。
 
+## observe_vault
+
+- 入力: `path`（必須・`--root` の下のノート群のフォルダ）・`aliases`（省略可・真なら別名も解決する）・`checks`（省略可・文字列の配列。語は `markdown` / `attachments` / `duplicates` の閉じた集合で、呼び出し時に Notes の定数と照合される（サーバーは語の写しを持たない）。それ以外の語・未知の鍵・型の違いは `invalid_arguments`）。
+- 観測のみの道具で、何も書かない。ノートの本体は読むだけで、vault は呼び出しの前後でバイト一致する。
+- 応答（キーの昇順）: `path`（問いのフォルダ・root 相対）・`totals`（Notes の `index_vault` の `totals` のうち数値の鍵をそのまま）・`link_states`（同じく `totals` の `link_states`）・`counts`（Notes の `diagnose_vault` の `counts`。件数 0 の語も含む）・`findings`（1 件ごとに `note`・`line`・`kind`。`kind` が `duplicate_note_content` のときだけ `paths`（重複グループのメンバーのパス）と `name`（内容のチェックサム）が加わる）。リンクの名前・本文・見出しの文字は出ない。`findings` は 200 件で切り、超えるときは `truncated: true` が加わる（`counts` は全体の数）。
+- 応答のパスの向き: `path` は root 相対、`findings` の `note` と `paths` は問いのフォルダからの相対（`/` 区切り）。
+
+## export_notes
+
+- 入力: `path`（必須・`--root` の下のフォルダ、またはその中の 1 ノート）・`format`（必須・`html` / `epub` / `slides`）・`aliases`（省略可）・`theme`（Notes の `EXPORT_THEMES` の語。`epub` では指定すると `invalid_arguments`）・`math`（`raw` / `mathml`）・`embeds`（Notes の `EXPORT_SITE_EMBEDS` の語。`html` に渡る。`slides` はエンジンの流れに embeds の語が無いため渡せない）・`toc`（真偽。`html` に渡る）・`name`（出力フォルダの名前・省略可）。語は呼び出し時に Notes の定数と照合され、使えない組み合わせは `invalid_arguments`。
+- 書き出し先は `--out` の下の連番フォルダの `handoff/`。1 ノートの `html` は `<ノート名>.html`、フォルダの `html` は Notes の `export_vault` の出力一式（フォルダの構造ごと）、`slides` は 1 ノートの `.slides.html`、`epub` は `notes.epub`。`handoff/` の下にある限り、既存の `read_handoff` で読み返せる。
+- 生成物は Notes のエンジンが書いたバイトのまま置かれる。`pack_handoff` が材料テキストに通す隠れた文字の除去と値の置き換えは通さない（その工程は HTML を可視テキストに変え、EPUB を生成せず、応答の `sha256` がエンジンの値と一致しなくなるため）。原本のノート群は書き変わらず、`--root` の中には何も書かない。
+- 応答: `output_dir`（`--out` からの相対）・Notes の返り値の数値と語をそのまま（`chapters`・`links`・`embeds`・`math`・`sha256`・`exit_code` など。エンジンの `path` は実際の `handoff/` の名前に置き換わる。フォルダの `html` ではエンジンの `files` の代わりに応答の `files` が名前と大きさを運ぶ）・`files`（`handoff/` の下の名前と大きさ・名前の昇順）。本文の文字は出ない。
+
 ## --numbered-names（起動時フラグ・既定は無効）
 
 有効にすると、応答に出るファイルの名前が連番（`0001`、`0002`、…）に替わり、元の名前は応答に出ません。
 
 - `prepare_for_sharing` は Gate の `include_paths=False` の流れに乗ります: `handoff/` のコピーが `0001.visible.txt` の形になり、受領書の項目は `path` の代わりに `index` を運び、応答の `items[].path` は同じ 4 桁です。`remove_metadata` は clean の `no_paths=True` の流れに乗ります: コピーが `0001.png` の形になり、応答の `items[].path` は 4 桁・`output` は番号付きのコピー名です。`create_file_list` は `local/staging` への写しを `0001.txt` の形で作ってから manifest に渡します（応答の形は変わりません）。
 - 対応表（4 桁 → 元の相対パス）は、実行ごとの `local/names.json` にだけ書きます（`handoff/` には書かない）。`local/` は `read_handoff` の対象外です。
-- `observe_hidden_text` は何も書かない道具のため、対応表は書かれません。番号はその応答の中だけの対で、呼び出しごとに 1 から振り直します。
+- `observe_hidden_text` と `observe_vault` は何も書かない道具のため、対応表は書かれません。番号はその応答の中だけの対で、呼び出しごとに 1 から振り直します。`observe_vault` は `findings` の `note` と `paths` を、問いのフォルダの中のパスの昇順に振った 4 桁に替えます。
+- `export_notes` は handoff の生成物の名前を `0001.html` の形（最後の拡張子を残し、フォルダの構造は平らに並べ替え、`notes.epub` の固定名はそのまま）に替え、対応表（4 桁 → 生成物の相対パス）を実行の `local/names.json` にだけ書きます。応答の `files` と `manifest` の `path` も番号の形です。
 - `verify_record` の理由の `path` も、番号の流れで作られた記録なら番号の形です（木全体の理由は固定の `.`）。フラグを無効のまま作られた記録は、記録に残った名前をそのまま運びます。
 - 誤りの応答は固定文（8 語）で、フラグの有無で変わらず、ファイル名を含みません。
 - 番号の並びは、各エンジンが乗る走査の整列順（決定的）です。

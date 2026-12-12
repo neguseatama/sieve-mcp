@@ -1,4 +1,4 @@
 """Sieve-MCP: the MCP server that hands local files to AI tools in a
 shareable form, over the sieve-tray engines."""
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
