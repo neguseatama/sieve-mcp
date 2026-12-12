@@ -1,4 +1,4 @@
-"""The twelve tool handlers.
+"""The fifteen tool handlers.
 
 Every handler takes the arguments object, returns the response payload
 (a plain dict - the protocol layer sends it as ``structuredContent`` and
@@ -13,7 +13,11 @@ answer with numbers and digests alone: no heading, no keyword and no
 body text rides their replies.  The two vault tools of the 0.4.0 round
 ride the same rule: the observation carries numbers, words and relative
 paths, the export carries the engine's return values and the handoff
-file names alone.
+file names alone.  The three map tools of the 0.5.0 round answer with
+the engine's own numbers, words and relative paths alone: the tag and
+attachment shapes rebuild every row to the closed keys, the graph
+carries neither the node nor the edge lists nor the rendered figure,
+and the tag names ride as they are in every mode.
 """
 
 import hashlib
@@ -56,6 +60,10 @@ PACK_DIRECTIONS = ("out", "in", "both")
 # the reply carries the whole counts beside the cut list
 OBSERVE_FINDINGS_CAP = 200
 
+# the replies of the map tools stop at two hundred rows per carried
+# list: the reply carries the whole totals beside the cut lists
+MAP_REPLY_CAP = 200
+
 # the export formats of the export tool (the three engine forms the
 # reply names) and the math words (the engine takes them as plain
 # strings, the closed pair rides here)
@@ -90,6 +98,16 @@ def _index_path_of(item: dict):
         return "%04d" % index
     return item.get("path")
 
+
+def _map_numbers(paths) -> dict:
+    """The per-reply numbering of the map tools: one counter over the
+    sorted paths the reply carries (deterministic, the sorted order),
+    the four-digit forms only.  The write-free tools keep no mapping
+    table, like the observation."""
+    seen = {p for p in paths if isinstance(p, str)}
+    return {p: "%04d" % (i + 1) for i, p in enumerate(sorted(seen))}
+
+
 TOOL_NAMES = (
     "prepare_for_sharing",
     "read_handoff",
@@ -103,6 +121,9 @@ TOOL_NAMES = (
     "check_reply",
     "observe_vault",
     "export_notes",
+    "list_vault_tags",
+    "list_vault_attachments",
+    "map_vault_graph",
 )
 
 
@@ -255,6 +276,9 @@ class ToolLayer:
             "check_reply": self.check_reply,
             "observe_vault": self.observe_vault,
             "export_notes": self.export_notes,
+            "list_vault_tags": self.list_vault_tags,
+            "list_vault_attachments": self.list_vault_attachments,
+            "map_vault_graph": self.map_vault_graph,
         }
         handler = handlers.get(name)
         if handler is None:
@@ -898,7 +922,9 @@ class ToolLayer:
         return numbers and words, the output folder and the handoff
         file names with sizes alone."""
         _reject_unknown(args, {"path", "format", "aliases", "theme",
-                               "math", "embeds", "toc", "name"})
+                               "math", "embeds", "toc", "name",
+                               "tag_pages", "date_pages",
+                               "speaker_notes"})
         path_arg = _req_str(args, "path")
         fmt = _req_str(args, "format")
         if fmt not in EXPORT_FORMATS:
@@ -915,15 +941,30 @@ class ToolLayer:
                 and embeds not in sieve_notes.EXPORT_SITE_EMBEDS:
             raise ToolError("invalid_arguments")
         toc = _opt_bool(args, "toc")
+        tag_pages = _opt_bool(args, "tag_pages")
+        date_pages = _opt_bool(args, "date_pages")
+        speaker_notes = _opt_str(args, "speaker_notes")
+        if speaker_notes is not None:
+            # the speaker-notes word rides the engine's own constant,
+            # read at call time - no copy here
+            if speaker_notes not in sieve_notes.EXPORT_SLIDES_SPEAKER_NOTES:
+                raise ToolError("invalid_arguments")
         # the combinations the engine cannot honor answer before any
         # run: the epub takes no theme word, the slides form takes no
         # embeds word (the engine's slides lane carries none), the toc
-        # rides the html forms alone
+        # rides the html forms alone, the tag and the date pages ride
+        # the html folder form, and the speaker notes ride the slides
+        # form alone
         if theme is not None and fmt == "epub":
             raise ToolError("invalid_arguments")
         if embeds is not None and fmt == "slides":
             raise ToolError("invalid_arguments")
         if toc is not None and fmt != "html":
+            raise ToolError("invalid_arguments")
+        if speaker_notes is not None and fmt != "slides":
+            raise ToolError("invalid_arguments")
+        if (tag_pages is not None or date_pages is not None) \
+                and fmt != "html":
             raise ToolError("invalid_arguments")
         name = _opt_str(args, "name")
         target, rel = resolve_data(path_arg, self.spaces)
@@ -937,6 +978,10 @@ class ToolLayer:
                     > self.spaces.max_files:
                 raise ToolError("too_large")
         else:
+            if tag_pages is not None or date_pages is not None:
+                # the tag and the date pages are folder pages - the
+                # single-note export takes none of them
+                raise ToolError("invalid_arguments")
             if target.stat().st_size > self.spaces.max_file_bytes:
                 raise ToolError("too_large")
         outdir = self.spaces.next_output_dir(name)
@@ -944,7 +989,9 @@ class ToolLayer:
             stage = Path(td) / "stage"
             stage.mkdir()
             result = self._export_engine_run(target, fmt, stage, aliases,
-                                             theme, math, embeds, toc)
+                                             theme, math, embeds, toc,
+                                             tag_pages, date_pages,
+                                             speaker_notes)
             handoff = outdir / "handoff"
             handoff.mkdir()
             renames = self._export_place(stage, handoff)
@@ -962,11 +1009,12 @@ class ToolLayer:
                 **self._export_carried(result, renames), "files": files}
 
     def _export_engine_run(self, target: Path, fmt: str, stage: Path,
-                           aliases: bool, theme, math, embeds,
-                           toc) -> dict:
+                           aliases: bool, theme, math, embeds, toc,
+                           tag_pages, date_pages, speaker_notes) -> dict:
         """One engine export into the stage folder: a folder rides the
         vault forms, one note rides the note forms (the note's own
-        folder is the vault, so the produced name is the note's)."""
+        folder is the vault, so the produced name is the note's).
+        Only the provided options ride."""
         if target.is_dir():
             vault = target
             if fmt == "html":
@@ -979,6 +1027,10 @@ class ToolLayer:
                     options["embeds"] = embeds
                 if toc is not None:
                     options["toc"] = toc
+                if tag_pages is not None:
+                    options["tag_pages"] = tag_pages
+                if date_pages is not None:
+                    options["date_pages"] = date_pages
                 return _run_engine(lambda: sieve_notes.export_vault(
                     vault, stage, aliases=aliases, **options))
             options = {}
@@ -1006,6 +1058,8 @@ class ToolLayer:
                 options["theme"] = theme
             if math is not None:
                 options["math"] = math
+            if speaker_notes is not None:
+                options["speaker_notes"] = speaker_notes
             return _run_engine(lambda: sieve_notes.export_slides(
                 vault, note_rel, stage, aliases=aliases, **options))
         options = {}
@@ -1042,15 +1096,16 @@ class ToolLayer:
 
     def _export_carried(self, result: dict, renames: dict) -> dict:
         """The engine's return values ride as they are: the numbers and
-        the words, the output path rewritten to the final handoff name,
-        the engine's own file list left out (the reply's files object
-        carries the names and the sizes), the manifest's paths under
-        the numbered names."""
+        the words, the output paths rewritten to the final handoff
+        names (the slides file and, with the split speaker notes, the
+        notes file), the engine's own file list left out (the reply's
+        files object carries the names and the sizes), the manifest's
+        paths under the numbered names."""
         carried = {}
         for key, value in result.items():
             if key == "files":
                 continue
-            if key == "path" and isinstance(value, str):
+            if key in ("path", "notes_path") and isinstance(value, str):
                 value = renames.get(value, value)
             carried[key] = value
         if self.numbered and isinstance(carried.get("manifest"), list):
@@ -1070,6 +1125,179 @@ class ToolLayer:
                     fixed.append(row)
             carried["manifest"] = fixed
         return carried
+
+    # --- list_vault_tags --------------------------------------------------
+
+    def list_vault_tags(self, args) -> dict:
+        """The tag map: the engine's tag aggregation over a note folder
+        - the reply rebuilds every row to the closed keys (name, counts
+        and the per-kind splits) and rides the tag names as they are in
+        every mode (the tool's purpose).  The per-note table rides only
+        when the caller asks for it, and the observation writes
+        nothing."""
+        _reject_unknown(args, {"path", "with_notes"})
+        path_arg = _req_str(args, "path")
+        with_notes = _opt_bool(args, "with_notes") or False
+        target, rel = resolve_data(path_arg, self.spaces, need="dir")
+        if _count_folder_files(target,
+                               exclude_vault=True) > self.spaces.max_files:
+            raise ToolError("too_large")
+        result = _run_engine(lambda: sieve_notes.tags_vault(
+            target, with_notes=with_notes))
+        if not isinstance(result, dict) or "error" in result:
+            raise ToolError("run_failed")
+        totals = self._numeric_totals(result)
+        tags_raw = result.get("tags") or []
+        tags = []
+        for row in tags_raw[:MAP_REPLY_CAP]:
+            tags.append({"name": row.get("name"),
+                         "notes": row.get("notes"),
+                         "occurrences": row.get("occurrences"),
+                         "inline": row.get("inline"),
+                         "frontmatter": row.get("frontmatter")})
+        note_tags_raw = result.get("note_tags") or []
+        cut = len(tags_raw) > MAP_REPLY_CAP \
+            or len(note_tags_raw) > MAP_REPLY_CAP
+        if with_notes:
+            numbers = (_map_numbers(row.get("path")
+                                    for row in note_tags_raw)
+                       if self.numbered else None)
+            note_tags = []
+            for row in note_tags_raw[:MAP_REPLY_CAP]:
+                note_tags.append({
+                    "path": self._observe_note(row.get("path"), numbers),
+                    "tags": [{"name": t.get("name"),
+                              "occurrences": t.get("occurrences")}
+                             for t in (row.get("tags") or [])
+                             [:MAP_REPLY_CAP]],
+                })
+            payload = {"note_tags": note_tags, "path": rel, "tags": tags,
+                       "totals": totals}
+        else:
+            payload = {"path": rel, "tags": tags, "totals": totals}
+        if cut:
+            payload["truncated"] = True
+        return payload
+
+    # --- list_vault_attachments -------------------------------------------
+
+    def list_vault_attachments(self, args) -> dict:
+        """The attachment map: which files the notes reference, which
+        ride alone, and which share the same bytes - the reply rebuilds
+        every attachment row to the closed keys and carries the
+        duplicate groups in the engine's own shape.  The observation
+        writes nothing."""
+        _reject_unknown(args, {"path"})
+        path_arg = _req_str(args, "path")
+        target, rel = resolve_data(path_arg, self.spaces, need="dir")
+        if _count_folder_files(target,
+                               exclude_vault=True) > self.spaces.max_files:
+            raise ToolError("too_large")
+        caps = {"max_file_bytes": self.spaces.max_file_bytes,
+                "max_files": self.spaces.max_files}
+        result = _run_engine(lambda: sieve_notes.attachments_vault(
+            target, **caps))
+        if not isinstance(result, dict) or "error" in result:
+            raise ToolError("run_failed")
+        totals = self._numeric_totals(result)
+        att_raw = result.get("attachments") or []
+        dup_raw = result.get("duplicates") or []
+        cut = len(att_raw) > MAP_REPLY_CAP or len(dup_raw) > MAP_REPLY_CAP
+        numbers = (_map_numbers(
+            [row.get("path") for row in att_raw]
+            + [p for group in dup_raw for p in group])
+            if self.numbered else None)
+        attachments = []
+        for row in att_raw[:MAP_REPLY_CAP]:
+            attachments.append({
+                "path": self._observe_note(row.get("path"), numbers),
+                "bytes": row.get("bytes"),
+                "sha256": row.get("sha256"),
+                "referenced_by": row.get("referenced_by"),
+                "state": row.get("state"),
+            })
+        duplicates = [[self._observe_note(p, numbers) for p in group]
+                      for group in dup_raw[:MAP_REPLY_CAP]]
+        payload = {"attachments": attachments, "duplicates": duplicates,
+                   "path": rel, "totals": totals}
+        if cut:
+            payload["truncated"] = True
+        return payload
+
+    # --- map_vault_graph ----------------------------------------------------
+
+    def map_vault_graph(self, args) -> dict:
+        """The link map: the shape of the folder's connections without
+        the lists that draw them - the totals, the connected
+        components, the cycles and the isolated notes ride, the node
+        and the edge lists and the rendered figure stay inside this
+        function.  The view word rides the engine's own constant, read
+        at call time - no copy here."""
+        _reject_unknown(args, {"path", "view", "aliases"})
+        path_arg = _req_str(args, "path")
+        view = _req_str(args, "view")
+        if view not in sieve_notes.GRAPH_VIEWS:
+            raise ToolError("invalid_arguments")
+        aliases = _opt_bool(args, "aliases") or False
+        target, rel = resolve_data(path_arg, self.spaces, need="dir")
+        if _count_folder_files(target,
+                               exclude_vault=True) > self.spaces.max_files:
+            raise ToolError("too_large")
+        # the node cap rides the server's own per-run file count: the
+        # graph lists can then reach the reply cap and the reply cuts
+        # them with the whole totals beside
+        result = _run_engine(lambda: sieve_notes.graph_vault(
+            target, view=view, fmt="json", aliases=aliases,
+            max_nodes=self.spaces.max_files))
+        if not isinstance(result, dict) or "error" in result:
+            raise ToolError("run_failed")
+        totals = self._numeric_totals(result)
+        comp_raw = result.get("components") or []
+        cycles_raw = result.get("cycles") or []
+        iso_raw = result.get("isolated") or []
+        cut = (len(comp_raw) > MAP_REPLY_CAP
+               or len(cycles_raw) > MAP_REPLY_CAP
+               or len(iso_raw) > MAP_REPLY_CAP)
+        numbers = (_map_numbers(
+            [p for row in comp_raw for p in (row.get("paths") or [])]
+            + [p for row in cycles_raw for p in (row.get("paths") or [])]
+            + list(iso_raw))
+            if self.numbered else None)
+        # the reply keys ride in the ascending order, so the links-only
+        # shapes come before the path, the totals and the view word
+        payload = {}
+        if "components" in result:
+            payload["components"] = [
+                {"id": row.get("id"), "size": row.get("size"),
+                 "paths": [self._observe_note(p, numbers)
+                           for p in (row.get("paths") or [])
+                           [:MAP_REPLY_CAP]]}
+                for row in comp_raw[:MAP_REPLY_CAP]]
+        if "cycles" in result:
+            payload["cycles"] = [
+                {"id": row.get("id"), "size": row.get("size"),
+                 "paths": [self._observe_note(p, numbers)
+                           for p in (row.get("paths") or [])
+                           [:MAP_REPLY_CAP]]}
+                for row in cycles_raw[:MAP_REPLY_CAP]]
+        if "isolated" in result:
+            payload["isolated"] = [self._observe_note(p, numbers)
+                                   for p in iso_raw[:MAP_REPLY_CAP]]
+        payload["path"] = rel
+        payload["totals"] = totals
+        payload["view"] = view
+        if cut:
+            payload["truncated"] = True
+        return payload
+
+    @staticmethod
+    def _numeric_totals(result: dict) -> dict:
+        """The numeric keys of the engine's totals, in the ascending
+        key order - the nested objects (the link states and the skip
+        reasons) stay out of the map replies."""
+        totals_src = result.get("totals") or {}
+        return {key: value for key, value in sorted(totals_src.items())
+                if isinstance(value, int) and not isinstance(value, bool)}
 
     # --- observe_hidden_text --------------------------------------------
 
