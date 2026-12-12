@@ -39,8 +39,11 @@ classifiers = [
 
 [project.optional-dependencies]
 # the official protocol SDK rides the tests only - the server itself
-# speaks the line-delimited JSON protocol with the standard library
-test = ["pytest>=8.0", "mcp>=2.3.0"]
+# speaks the line-delimited JSON protocol with the standard library.
+# setuptools rides the tests too: the release-text suite builds the
+# sdist with the declared build backend, and the 3.12 environments no
+# longer preinstall it
+test = ["pytest>=8.0", "mcp>=2.3.0", "setuptools>=61"]
 
 [project.urls]
 Homepage = "https://github.com/neguseatama/sieve-mcp"
