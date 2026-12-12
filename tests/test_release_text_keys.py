@@ -1,6 +1,6 @@
 """The release text and the shipped code agree: the wheel unpacks and
-its registry answers fifteen tools, and every tool, argument, reply key
-and word the CHANGELOG's newest section and the five tool chapters of
+its registry answers sixteen tools, and every tool, argument, reply key
+and word the CHANGELOG's newest section and the six tool chapters of
 the docs name exists in the shipped registry, the argument schemas,
 the live replies or the engine's own vocabulary."""
 
@@ -13,11 +13,12 @@ from pathlib import Path
 
 import pytest
 
-from helpers import REPO_ROOT, build_vault_fixture, layer_for
+from helpers import REPO_ROOT, build_submissions_fixture, \
+    build_vault_fixture, layer_for
 
 NEW_TOOLS = ("observe_vault", "export_notes",
              "list_vault_tags", "list_vault_attachments",
-             "map_vault_graph")
+             "map_vault_graph", "compare_submissions")
 CLI_FLAGS = {"--root", "--out", "--numbered-names", "--self-check",
              "--print-config", "--max-read-chars", "--max-file-bytes",
              "--max-files"}
@@ -30,8 +31,13 @@ FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                "0001", "0002", "0001.html", "0001.slides.html",
                "pack.md", "pack-receipt.json", "/", ".slides.html",
                "<ノート名>.html", "<名前>.notes.html", "<name>.notes.html",
-               "sieve-notes>=0.18.0,<1", "truncated",
-               "c1", "c2"}
+               "sieve-notes>=0.18.0,<1", "sieve-tray>=2.6.0,<3",
+               "truncated",
+               "c1", "c2",
+               "cohort-receipt.json", "cohort-report.html",
+               "handoff/cohort-receipt.json", "local/cohort-report.html",
+               "RED", "YELLOW", "GREEN", "sha256:", "en", "lang",
+               "ValueError", "run_cohort"}
 
 
 def _unpacked_wheel(tmp: Path) -> Path:
@@ -47,6 +53,28 @@ def _unpacked_wheel(tmp: Path) -> Path:
     with zipfile.ZipFile(wheels[0]) as zf:
         zf.extractall(unpacked)
     return unpacked
+
+
+def _unpacked_sdist(tmp: Path) -> Path:
+    """The sdist the release ships: built with the declared build
+    backend, unpacked, and its package sources imported the same way
+    the wheel's are - both artifacts answer the same registry."""
+    import tarfile
+    out = tmp / "sdist"
+    out.mkdir()
+    subprocess.run(
+        [sys.executable, "-c",
+         "from setuptools import build_meta;"
+         "build_meta.build_sdist(r'%s')" % out],
+        cwd=str(REPO_ROOT), capture_output=True, check=True, timeout=600)
+    archives = list(out.glob("*.tar.gz"))
+    assert len(archives) == 1
+    unpacked = tmp / "sdist-unpacked"
+    with tarfile.open(archives[0]) as tf:
+        tf.extractall(unpacked)
+    members = list(unpacked.iterdir())
+    assert len(members) == 1 and members[0].is_dir()
+    return members[0]
 
 
 def _registry_of(unpacked: Path) -> dict:
@@ -65,6 +93,7 @@ def _live_reply_keys(tmp: Path) -> set:
     root = tmp / "vault-root"
     root.mkdir()
     build_vault_fixture(root)
+    build_submissions_fixture(root)
     out = tmp / "vault-out"
     out.mkdir()
     layer = layer_for(root, out)
@@ -105,6 +134,8 @@ def _live_reply_keys(tmp: Path) -> set:
                                         "view": "links"}))
     walk(layer.call("map_vault_graph", {"path": "va2",
                                         "view": "folders"}))
+    walk(layer.call("compare_submissions",
+                    {"path": "cs", "exclude_quotes": True}))
     return keys
 
 
@@ -123,10 +154,16 @@ def _section_text(head: Path) -> str:
 
 def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     import sieve_notes
+    import sieve_tray
     from sieve_mcp_server.errors import MESSAGES
     unpacked = _unpacked_wheel(tmp_path)
     registry = _registry_of(unpacked)
-    assert registry["names"][-5:] == list(NEW_TOOLS)
+    # the sdist answers the same registry the wheel answers: the two
+    # artifacts carry the same package sources
+    sdist_registry = _registry_of(_unpacked_sdist(tmp_path))
+    assert sdist_registry["names"] == registry["names"]
+    assert sdist_registry["schemas"] == registry["schemas"]
+    assert registry["names"][-6:] == list(NEW_TOOLS)
     schemas = registry["schemas"]
     live_keys = _live_reply_keys(tmp_path)
     engine_words = set(sieve_notes.DIAGNOSE_CHECKS) \
@@ -139,14 +176,15 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
         "export_slides", "export_vault", "tags_vault",
         "attachments_vault", "graph_vault", "EXPORT_THEMES",
         "EXPORT_SITE_EMBEDS", "DIAGNOSE_CHECKS",
-        "EXPORT_SLIDES_SPEAKER_NOTES", "GRAPH_VIEWS")
-        if getattr(sieve_notes, name, None) is not None}
+        "EXPORT_SLIDES_SPEAKER_NOTES", "GRAPH_VIEWS",
+        "run_cohort")
+        if getattr(sieve_notes, name, None) is not None
+        or getattr(sieve_tray, name, None) is not None}
     text = _section_text(tmp_path)
     tokens = set(re.findall(r"`([^`]+)`", text))
     # the newest section names the newest additions (the observe_vault
     # chapter rides the check beside them)
-    assert {"export_notes", "list_vault_tags",
-            "list_vault_attachments", "map_vault_graph"} <= tokens
+    assert {"compare_submissions", "run_cohort"} <= tokens
     # the other way around: the chapters of the docs name every
     # argument the shipped schemas carry for the new tools
     for name in NEW_TOOLS:

@@ -248,6 +248,31 @@ def build_deck_fixture(root: Path) -> None:
         "## まとめ\n\n結論。\n", encoding="utf-8")
 
 
+def build_submissions_fixture(root: Path) -> None:
+    """The submissions folder the cohort tool rides: two plain texts
+    that share almost the whole text (one carries an extra tail) and
+    one unrelated text - the measured one RED pair.  newline='\n'
+    pins the sample's bytes on every host: the receipt records the
+    input hashes of the raw bytes, and the write_text default would
+    translate the line feeds on Windows."""
+    cs = root / "cs"
+    cs.mkdir(parents=True)
+    (cs / "a.txt").write_text(
+        "The quick brown fox jumps over the lazy dog. Sieve engines "
+        "are deterministic and observe rather than judge. This "
+        "sentence is shared by two submissions for testing purposes "
+        "only.\n", encoding="utf-8", newline="\n")
+    (cs / "b.txt").write_text(
+        "The quick brown fox jumps over the lazy dog. Sieve engines "
+        "are deterministic and observe rather than judge. This "
+        "sentence is shared by two submissions for testing purposes "
+        "only. Extra tail.\n", encoding="utf-8", newline="\n")
+    (cs / "c.txt").write_text(
+        "Completely different content about gardens, tomatoes, and "
+        "the slow patience of summer evenings, with nothing in "
+        "common.\n", encoding="utf-8", newline="\n")
+
+
 class ServerProc:
     """A raw byte-level server process: no text mode, no newline
     translation, explicit UTF-8 everywhere."""

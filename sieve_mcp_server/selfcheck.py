@@ -1,5 +1,5 @@
 """The ``--self-check`` auxiliary command: the whole flow in one
-process - the protocol handshake, the tool list, the fifteen tools over
+process - the protocol handshake, the tool list, the sixteen tools over
 bundled samples, and the standard error forms - with the exit contract
 0 (all matched) / 1 (a difference) / 2 (the check could not run)."""
 
@@ -386,6 +386,152 @@ def _run_map_checks(runner) -> None:
         "the map tools and the exports changed the vault")
 
 
+def _build_submissions_fixture(base: Path) -> Path:
+    """The sample the cohort tool rides: three plain text submissions
+    - two of them share almost the whole text, one is unrelated."""
+    root = base / "submissions"
+    cs = root / "cs"
+    cs.mkdir(parents=True)
+    (cs / "a.txt").write_text(
+        "The quick brown fox jumps over the lazy dog. Sieve engines are "
+        "deterministic and observe rather than judge. This sentence is "
+        "shared by two submissions for testing purposes only.\n",
+        encoding="utf-8")
+    (cs / "b.txt").write_text(
+        "The quick brown fox jumps over the lazy dog. Sieve engines are "
+        "deterministic and observe rather than judge. This sentence is "
+        "shared by two submissions for testing purposes only. "
+        "Extra tail.\n",
+        encoding="utf-8")
+    (cs / "c.txt").write_text(
+        "Completely different content about gardens, tomatoes, and the "
+        "slow patience of summer evenings, with nothing in common.\n",
+        encoding="utf-8")
+    return root
+
+
+def _run_cohort_checks(runner) -> None:
+    """The cohort tool over the submissions sample: the measured
+    summary and the one resembling pair, the closed words, the body
+    text staying out, the unreadable report side and the byte-identity
+    of the input folder."""
+    root = runner.spaces.roots[0]
+    before = _tree_digest(root)
+
+    compared = runner.request({
+        "jsonrpc": "2.0", "id": 50, "method": "tools/call",
+        "params": {"name": "compare_submissions",
+                   "arguments": {"path": "cs"}},
+    })
+    cs_payload = (compared.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(
+        list(cs_payload.keys()) == ["digest", "handoff_files", "ok",
+                                    "output_dir", "pairs", "summary",
+                                    "tool"],
+        "compare_submissions: the reply keys do not ride in the "
+        "ascending order")
+    runner.expect(cs_payload.get("tool") == "compare_submissions",
+                  "compare_submissions: the tool name is missing")
+    summary = cs_payload.get("summary") or {}
+    runner.expect(
+        summary.get("items") == 3 and summary.get("compared") == 3
+        and summary.get("not_compared") == 0
+        and summary.get("not_compared_by_reason") == {}
+        and summary.get("referee") == {"RED": 1, "YELLOW": 0,
+                                       "GREEN": 2, "total": 3}
+        and summary.get("scope") == {"pairs": 0, "short_circuited": 0}
+        and summary.get("generic") == {"pairs": 0}
+        and summary.get("flagged") == 1,
+        "compare_submissions: the summary does not match the sample")
+    pairs = cs_payload.get("pairs") or []
+    runner.expect(
+        len(pairs) == 1 and pairs[0].get("a") == "a.txt"
+        and pairs[0].get("b") == "b.txt"
+        and (pairs[0].get("referee") or {}).get("class") == "RED"
+        and (pairs[0].get("referee") or {}).get("mask") == "0110"
+        and (pairs[0].get("spans") or {}).get("count") == 1
+        and (pairs[0].get("spans") or {}).get("total_length") == 177,
+        "compare_submissions: the pair rows do not match the sample")
+    runner.expect(
+        str(cs_payload.get("digest") or "").startswith("sha256:"),
+        "compare_submissions: the digest is missing")
+    files = cs_payload.get("handoff_files") or []
+    runner.expect(
+        [f.get("path") for f in files]
+        == ["%s/handoff/cohort-receipt.json" % cs_payload.get("output_dir")],
+        "compare_submissions: the handoff list does not name the "
+        "receipt alone")
+    runner.expect(
+        "quick brown fox" not in json.dumps(cs_payload,
+                                           ensure_ascii=False),
+        "compare_submissions: the body text leaked into the reply")
+
+    # the report side never reads back, the receipt is no text form
+    refused_report = runner.request({
+        "jsonrpc": "2.0", "id": 51, "method": "tools/call",
+        "params": {"name": "read_handoff",
+                   "arguments": {"path": "%s/local/cohort-report.html"
+                                 % cs_payload.get("output_dir")}},
+    })
+    runner.expect(
+        ((refused_report.get("result") or {}).get("structuredContent")
+         or {}).get("code") == "read_not_allowed",
+        "compare_submissions: the local report answers the readable "
+        "word")
+    refused_receipt = runner.request({
+        "jsonrpc": "2.0", "id": 52, "method": "tools/call",
+        "params": {"name": "read_handoff",
+                   "arguments": {"path": "%s/handoff/cohort-receipt.json"
+                                 % cs_payload.get("output_dir")}},
+    })
+    runner.expect(
+        ((refused_receipt.get("result") or {}).get("structuredContent")
+         or {}).get("code") == "unsupported_type",
+        "compare_submissions: the receipt json answers the readable "
+        "word")
+
+    # the same input answers the same summary and pairs
+    again = runner.request({
+        "jsonrpc": "2.0", "id": 53, "method": "tools/call",
+        "params": {"name": "compare_submissions",
+                   "arguments": {"path": "cs"}},
+    })
+    again_payload = (again.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(
+        again_payload.get("summary") == cs_payload.get("summary")
+        and again_payload.get("pairs") == cs_payload.get("pairs"),
+        "compare_submissions: the same input does not repeat the "
+        "summary and the pairs")
+
+    refused_key = runner.request({
+        "jsonrpc": "2.0", "id": 54, "method": "tools/call",
+        "params": {"name": "compare_submissions",
+                   "arguments": {"path": "cs", "lang": "ja"}},
+    })
+    runner.expect(
+        ((refused_key.get("result") or {}).get("structuredContent")
+         or {}).get("code") == "invalid_arguments",
+        "compare_submissions: the unknown key does not answer with the "
+        "closed word")
+
+    missing = runner.request({
+        "jsonrpc": "2.0", "id": 55, "method": "tools/call",
+        "params": {"name": "compare_submissions",
+                   "arguments": {"path": "no-such-folder"}},
+    })
+    runner.expect(
+        ((missing.get("result") or {}).get("structuredContent")
+         or {}).get("code") == "not_found",
+        "compare_submissions: the missing folder does not answer with "
+        "the closed word")
+
+    runner.expect(
+        _tree_digest(root) == before,
+        "compare_submissions: the input folder changed")
+
+
 def _run() -> tuple:
     runner = None
     try:
@@ -423,7 +569,7 @@ def _run() -> tuple:
                                or [])]
             runner.expect(
                 names == [t["name"] for t in TOOL_DEFS],
-                "tools/list: the tool list does not match the fifteen "
+                "tools/list: the tool list does not match the sixteen "
                 "tools")
 
             prepared = runner.request({
@@ -807,7 +953,22 @@ def _run() -> tuple:
                 notes_runner.close()
             if notes_runner.problems:
                 raise _Difference(notes_runner.problems)
-            return runner.checks + notes_runner.checks, first_dir
+
+            # the cohort tool rides its own sample root, so the
+            # established checks above keep theirs
+            submissions_root = _build_submissions_fixture(base)
+            submissions_out = base / "submissions-out"
+            submissions_out.mkdir()
+            submissions_runner = _Runner(
+                Spaces([str(submissions_root)], str(submissions_out)))
+            try:
+                _run_cohort_checks(submissions_runner)
+            finally:
+                submissions_runner.close()
+            if submissions_runner.problems:
+                raise _Difference(submissions_runner.problems)
+            return (runner.checks + notes_runner.checks
+                    + submissions_runner.checks, first_dir)
     finally:
         if runner is not None:
             runner.close()

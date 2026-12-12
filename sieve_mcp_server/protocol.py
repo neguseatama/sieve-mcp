@@ -138,6 +138,13 @@ _TOOL_DESCRIPTIONS = {
         "and the isolated notes of one view (links, folders or tree) "
         "ride as numbers and relative paths - the node and the edge "
         "lists and the rendered figure stay out.",
+    "compare_submissions":
+        "Compare the documents, the code and the text files of one "
+        "folder side by side: which pairs resemble each other rides as "
+        "the engine's own words, numbers and relative paths only - the "
+        "body text and the excerpts stay out of the reply, and the "
+        "human report lands in the run's local/ folder, which no "
+        "readable tool opens.",
 }
 
 _TOOL_SCHEMAS = {
@@ -414,6 +421,27 @@ _TOOL_SCHEMAS = {
         "required": ["path", "view"],
         "additionalProperties": False,
     },
+    "compare_submissions": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The folder of submissions inside "
+                                    "a root."},
+            "exclude_quotes": {"type": "boolean",
+                               "description": "Leave the quoted "
+                                              "passages out of the "
+                                              "comparison (optional)."},
+            "exclude_bibliography": {"type": "boolean",
+                                     "description": "Leave the "
+                                                    "bibliography out of "
+                                                    "the comparison "
+                                                    "(optional)."},
+            "name": {"type": "string",
+                     "description": "The output folder name (optional)."},
+        },
+        "required": ["path"],
+        "additionalProperties": False,
+    },
 }
 
 TOOL_DEFS = [
@@ -438,6 +466,7 @@ TOOL_DEFS = [
         "list_vault_tags",
         "list_vault_attachments",
         "map_vault_graph",
+        "compare_submissions",
     )
 ]
 

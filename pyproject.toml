@@ -18,7 +18,11 @@ requires-python = ">=3.10"
 # notes engine carries the text tools the measurement tools, the diet
 # reads, the pack templates, the reply check, the vault observation and
 # the readable exports ride (the 0.18.0 release is the first one that
-# lists the themes, the diagnose checks and the epub export)
+# lists the themes, the diagnose checks and the epub export).  The
+# cohort of the submissions comparison rides the Tray's run_cohort,
+# which the 2.6.0 wheel already carries with the signature the tool
+# calls (verified across every released 2.x wheel, the receipt shape
+# and the reply values match from that floor to the newest release)
 dependencies = ["sieve-notes>=0.18.0,<1", "sieve-tray>=2.6.0,<3"]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -35,8 +39,11 @@ classifiers = [
 
 [project.optional-dependencies]
 # the official protocol SDK rides the tests only - the server itself
-# speaks the line-delimited JSON protocol with the standard library
-test = ["pytest>=8.0", "mcp>=2.3.0"]
+# speaks the line-delimited JSON protocol with the standard library.
+# setuptools rides the tests too: the release-text suite builds the
+# sdist with the declared build backend, and the 3.12 environments no
+# longer preinstall it
+test = ["pytest>=8.0", "mcp>=2.3.0", "setuptools>=61"]
 
 [project.urls]
 Homepage = "https://github.com/neguseatama/sieve-mcp"

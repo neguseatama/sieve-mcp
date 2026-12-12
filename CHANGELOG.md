@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.6.0] - 2026-12-12
+
+### Added
+- **`compare_submissions`**: compares the documents, the code and the
+  text files of one folder side by side, over the Tray's `run_cohort`
+  - which pairs resemble each other rides as the receipt's summary,
+  the pair rows (the referee classes, the masks, the span counts), the
+  digest and the handoff file names alone; the body text and the
+  excerpts stay out of the reply, and the human report lands in the
+  run's `local/` folder, which no readable tool opens.
+- **`compare_submissions` options**: `exclude_quotes` and
+  `exclude_bibliography` ride the engine's own measurement exclusions,
+  `name` names the run folder, and the receipt writes to the run
+  folder's `handoff/cohort-receipt.json`; the pairs stop at 200 with
+  the whole summary beside them, and `--numbered-names` rides the
+  engine's no-paths flow (the receipt carries the indexes, the
+  mapping table lands under the run's `local/` alone).
+
+### Changed
+- The tool registry answers sixteen tools, and `--self-check` walks
+  the cohort tool over its own submissions sample beside the
+  established flow (99 checks).
+- The dependency floor stays `sieve-tray>=2.6.0,<3`: the wheel probe
+  found `run_cohort` with the signature the tool calls in every
+  released 2.x wheel, so no floor raise was needed.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added
