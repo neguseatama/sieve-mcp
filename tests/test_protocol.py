@@ -66,7 +66,8 @@ def test_mct01_sdk_client_full_flow(root_dir, out_dir):
                                  "remove_metadata", "create_file_list",
                                  "inspect_token_budget",
                                  "analyze_handoff_structure",
-                                 "pack_handoff", "check_reply"]
+                                 "pack_handoff", "check_reply",
+                                 "observe_vault", "export_notes"]
                 for t in listed.tools:
                     assert t.description
                     assert t.input_schema["type"] == "object"
