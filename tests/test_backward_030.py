@@ -112,7 +112,7 @@ def test_the_ten_established_tools_answer_the_030_bytes(tmp_path):
                            "clientInfo": {"name": "t", "version": "0"}}}
         init_new = json.loads(_exchange(server_new, init))
         init_old = json.loads(_exchange(server_old, init))
-        assert init_new["result"]["serverInfo"]["version"] == "0.5.0"
+        assert init_new["result"]["serverInfo"]["version"] == "0.6.0"
         assert init_old["result"]["serverInfo"]["version"] == "0.3.0"
         for server in (server_new, server_old):
             # the initialized notice is a notification: nothing answers
