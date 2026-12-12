@@ -1,0 +1,137 @@
+"""The release text and the shipped code agree: the wheel unpacks and
+its registry answers twelve tools, and every tool, argument, reply key
+and word the CHANGELOG's newest section and the two tool chapters of
+the docs name exists in the shipped registry, the argument schemas,
+the live replies or the engine's own vocabulary."""
+
+import json
+import re
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+import pytest
+
+from helpers import REPO_ROOT, build_vault_fixture, layer_for
+
+NEW_TOOLS = ("observe_vault", "export_notes")
+CLI_FLAGS = {"--root", "--out", "--numbered-names", "--self-check",
+             "--print-config"}
+NAME_PATTERNS = (
+    re.compile(r"^\d{4}(\.[A-Za-z0-9]+)*$"),     # the numbered forms
+    re.compile(r"^[A-Za-z0-9]+\.(md|html|txt|csv|png|epub)$"),
+)
+FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
+               "raw", "mathml", "html", "epub", "slides", "ja",
+               "0001", "0002", "0001.html", "0001.slides.html",
+               "pack.md", "pack-receipt.json", "/", ".slides.html",
+               "<ノート名>.html", "sieve-notes>=0.18.0,<1", "truncated"}
+
+
+def _unpacked_wheel(tmp: Path) -> Path:
+    dist = tmp / "dist"
+    dist.mkdir()
+    subprocess.run(
+        [sys.executable, "-m", "pip", "wheel", str(REPO_ROOT),
+         "--no-deps", "-w", str(dist)],
+        capture_output=True, check=True, timeout=600)
+    wheels = list(dist.glob("*.whl"))
+    assert len(wheels) == 1
+    unpacked = tmp / "unpacked"
+    with zipfile.ZipFile(wheels[0]) as zf:
+        zf.extractall(unpacked)
+    return unpacked
+
+
+def _registry_of(unpacked: Path) -> dict:
+    code = ("import json, sieve_mcp_server.protocol as p;"
+            "print(json.dumps({"
+            "'names': [t['name'] for t in p.TOOL_DEFS],"
+            "'schemas': p._TOOL_SCHEMAS}))")
+    env = dict(PYTHONPATH=str(unpacked))
+    out = subprocess.run([sys.executable, "-c", code], env=env,
+                         capture_output=True, check=True,
+                         timeout=120).stdout.decode("utf-8")
+    return json.loads(out)
+
+
+def _live_reply_keys(tmp: Path) -> set:
+    root = tmp / "vault-root"
+    root.mkdir()
+    build_vault_fixture(root)
+    out = tmp / "vault-out"
+    out.mkdir()
+    layer = layer_for(root, out)
+    keys = set()
+
+    def walk(value):
+        if isinstance(value, dict):
+            for k, v in value.items():
+                keys.add(k)
+                walk(v)
+        elif isinstance(value, list):
+            for item in value:
+                walk(item)
+
+    walk(layer.call("observe_vault",
+                    {"path": "va2", "aliases": True,
+                     "checks": ["attachments", "duplicates"]}))
+    walk(layer.call("observe_vault", {"path": "va2"}))
+    walk(layer.call("export_notes", {"path": "va2", "format": "epub"}))
+    walk(layer.call("export_notes", {"path": "va2", "format": "html"}))
+    walk(layer.call("export_notes", {"path": "va2/ideas/plan.md",
+                                     "format": "slides"}))
+    walk(layer.call("export_notes", {"path": "va2/ideas/plan.md",
+                                     "format": "html", "math": "mathml"}))
+    return keys
+
+
+def _section_text(head: Path) -> str:
+    changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    newest = changelog.split("\n## ", 2)[1]
+    tools_md = (REPO_ROOT / "docs" / "tools.md").read_text(
+        encoding="utf-8")
+    chapters = []
+    for name in NEW_TOOLS:
+        chapter = tools_md.split("## %s\n" % name, 1)[1]
+        chapter = chapter.split("\n## ", 1)[0]
+        chapters.append(chapter)
+    return newest + "\n".join(chapters)
+
+
+def test_the_release_text_names_what_the_wheel_ships(tmp_path):
+    import sieve_notes
+    from sieve_mcp_server.errors import MESSAGES
+    unpacked = _unpacked_wheel(tmp_path)
+    registry = _registry_of(unpacked)
+    assert registry["names"][-2:] == list(NEW_TOOLS)
+    schemas = registry["schemas"]
+    live_keys = _live_reply_keys(tmp_path)
+    engine_words = set(sieve_notes.DIAGNOSE_CHECKS) \
+        | set(sieve_notes.EXPORT_THEMES) \
+        | set(sieve_notes.EXPORT_SITE_EMBEDS) \
+        | set(sieve_notes.EXPORT_SLIDES_SPEAKER_NOTES)
+    engine_named = {name for name in (
+        "index_vault", "diagnose_vault", "export_html", "export_epub",
+        "export_slides", "export_vault", "EXPORT_THEMES",
+        "EXPORT_SITE_EMBEDS", "DIAGNOSE_CHECKS")
+        if getattr(sieve_notes, name, None) is not None}
+    text = _section_text(tmp_path)
+    tokens = set(re.findall(r"`([^`]+)`", text))
+    assert {"observe_vault", "export_notes"} <= tokens
+    unknown = []
+    for token in sorted(tokens):
+        # the docs may spell a key with its value (`truncated: true`)
+        token = token.replace(": true", "")
+        if (token in registry["names"]
+                or token in CLI_FLAGS or token in FIXED_WORDS
+                or token in engine_words or token in engine_named
+                or token in MESSAGES
+                or token in live_keys
+                or any(p.fullmatch(token) for p in NAME_PATTERNS)
+                or any(token in schema.get("properties", {})
+                       for schema in schemas.values())):
+            continue
+        unknown.append(token)
+    assert not unknown, unknown

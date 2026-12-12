@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.4.0] - 2026-12-12
+
+### Added
+- **`observe_vault`**: observes a note folder without writing
+  anything - the index totals, the link states, the diagnose counts
+  (the engine's closed check words, read at call time) and the
+  per-note findings ride as numbers, words and relative paths only,
+  the findings stop at 200 with the whole counts beside them, and no
+  link name, heading or note text enters the reply.
+- **`export_notes`**: exports a note folder or one note as html, epub
+  or slides into a fresh run folder's `handoff/` as the engine wrote
+  it - the exports keep the engine's own bytes (the reply's `sha256`
+  repeats the engine's digest), the html exports read back through
+  `read_handoff`, and the reply carries the engine's return numbers
+  and words, the output folder and the handoff file names with sizes
+  only.
+
+### Changed
+- The notes dependency floor rides `sieve-notes>=0.18.0,<1` (the
+  export themes, the diagnose checks and the epub export), and the
+  tool registry answers twelve tools.
+
 ## [0.3.0] - 2026-12-11
 
 ### Added

@@ -1,6 +1,6 @@
 """The ``--self-check`` auxiliary command: the whole flow in one
-process - the protocol handshake, the tool list, the ten tools over a
-bundled sample, and the standard error forms - with the exit contract
+process - the protocol handshake, the tool list, the twelve tools over
+a bundled sample, and the standard error forms - with the exit contract
 0 (all matched) / 1 (a difference) / 2 (the check could not run)."""
 
 import json
@@ -356,6 +356,119 @@ def _run() -> tuple:
             runner.expect(
                 len(str(list_payload.get("overall_sha256") or "")) == 64,
                 "create_file_list: the whole-tree checksum is missing")
+
+            # the vault observation reads the sample note and writes
+            # nothing, the export writes the engine's own html into a
+            # run folder and the read-back answers through read_handoff
+            before_observation = (root / "note.md").read_bytes()
+            observed_vault = runner.request({
+                "jsonrpc": "2.0", "id": 18, "method": "tools/call",
+                "params": {"name": "observe_vault",
+                           "arguments": {"path": ".",
+                                         "checks": ["duplicates"]}},
+            })
+            ov = (observed_vault.get("result") or {}).get(
+                "structuredContent") or {}
+            runner.expect(list(ov.keys()) == sorted(ov.keys())
+                          and set(ov.keys()) == {"counts", "findings",
+                                                 "link_states", "path",
+                                                 "totals"},
+                          "observe_vault: the reply keys do not ride in "
+                          "the ascending order")
+            runner.expect((ov.get("counts") or {}).get("orphan_note") == 1,
+                          "observe_vault: the orphan count does not match "
+                          "the sample")
+            runner.expect(
+                "duplicate_note_content" in (ov.get("counts") or {}),
+                "observe_vault: the zero-count words leave the counts")
+            ov_findings = ov.get("findings") or []
+            runner.expect(
+                bool(ov_findings)
+                and all(("note" in f and "line" in f and "kind" in f)
+                        for f in ov_findings),
+                "observe_vault: the finding rows miss their keys")
+            runner.expect(
+                "first body line" not in json.dumps(ov, ensure_ascii=False),
+                "observe_vault: the note text leaked into the reply")
+            runner.expect(
+                (root / "note.md").read_bytes() == before_observation,
+                "observe_vault: the vault file changed")
+
+            exported = runner.request({
+                "jsonrpc": "2.0", "id": 19, "method": "tools/call",
+                "params": {"name": "export_notes",
+                           "arguments": {"path": "note.md",
+                                         "format": "html"}},
+            })
+            ex = (exported.get("result") or {}).get(
+                "structuredContent") or {}
+            runner.expect(ex.get("ok") is True,
+                          "export_notes: the html run failed")
+            runner.expect(
+                (ex.get("exit_code") == 0
+                 and [f.get("name") for f in (ex.get("files") or [])]
+                 == ["note.html"]),
+                "export_notes: the html file list does not match the "
+                "sample")
+            runner.expect(
+                "first body line" not in json.dumps(ex, ensure_ascii=False),
+                "export_notes: the note text leaked into the reply")
+            read_back = runner.request({
+                "jsonrpc": "2.0", "id": 20, "method": "tools/call",
+                "params": {"name": "read_handoff",
+                           "arguments": {"path": "%s/handoff/note.html"
+                                         % ex.get("output_dir")}},
+            })
+            read_back_payload = (read_back.get("result") or {}).get(
+                "structuredContent") or {}
+            runner.expect(read_back_payload.get("ok") is True,
+                          "export_notes: the exported html does not read "
+                          "back through read_handoff")
+            exported_epub = runner.request({
+                "jsonrpc": "2.0", "id": 21, "method": "tools/call",
+                "params": {"name": "export_notes",
+                           "arguments": {"path": ".", "format": "epub"}},
+            })
+            ex_epub = (exported_epub.get("result") or {}).get(
+                "structuredContent") or {}
+            runner.expect(
+                ex_epub.get("ok") is True
+                and (ex_epub.get("chapters") or 0) >= 1,
+                "export_notes: the epub run does not carry the chapters")
+            runner.expect(
+                len(str(ex_epub.get("sha256") or "")) == 64,
+                "export_notes: the epub digest is missing")
+            runner.expect(
+                [f.get("name") for f in (ex_epub.get("files") or [])]
+                == ["notes.epub"],
+                "export_notes: the epub file name does not match the "
+                "fixed output name")
+            refused_export = runner.request({
+                "jsonrpc": "2.0", "id": 22, "method": "tools/call",
+                "params": {"name": "export_notes",
+                           "arguments": {"path": ".", "format": "pdf"}},
+            })
+            refused_export_payload = (refused_export.get("result") or {}).get(
+                "structuredContent") or {}
+            runner.expect(
+                refused_export_payload.get("code") == "invalid_arguments",
+                "export_notes: the unknown format does not answer with "
+                "the closed word")
+            refused_theme = runner.request({
+                "jsonrpc": "2.0", "id": 23, "method": "tools/call",
+                "params": {"name": "export_notes",
+                           "arguments": {"path": ".", "format": "epub",
+                                         "theme": "dark"}},
+            })
+            refused_theme_payload = (refused_theme.get("result") or {}).get(
+                "structuredContent") or {}
+            runner.expect(
+                refused_theme_payload.get("code") == "invalid_arguments",
+                "export_notes: the theme word on the epub form does not "
+                "answer with the closed word")
+            runner.expect(
+                (root / "note.md").read_bytes() == before_observation,
+                "export_notes: the vault file changed")
 
             pinged = runner.request(
                 {"jsonrpc": "2.0", "id": 9, "method": "ping"})

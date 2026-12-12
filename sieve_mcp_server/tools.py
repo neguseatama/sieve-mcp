@@ -1,4 +1,4 @@
-"""The six tool handlers.
+"""The twelve tool handlers.
 
 Every handler takes the arguments object, returns the response payload
 (a plain dict - the protocol layer sends it as ``structuredContent`` and
@@ -10,7 +10,10 @@ free strings of the input files never enter a reply - a final guard
 scans every payload for the roots' and the output folder's absolute
 paths and fails closed.  The two measurement tools of the 0.2.0 round
 answer with numbers and digests alone: no heading, no keyword and no
-body text rides their replies.
+body text rides their replies.  The two vault tools of the 0.4.0 round
+ride the same rule: the observation carries numbers, words and relative
+paths, the export carries the engine's return values and the handoff
+file names alone.
 """
 
 import hashlib
@@ -49,6 +52,20 @@ REPLY_MAX_CHARS = 200000
 # selection words)
 PACK_DIRECTIONS = ("out", "in", "both")
 
+# the reply of the vault observation stops at two hundred findings:
+# the reply carries the whole counts beside the cut list
+OBSERVE_FINDINGS_CAP = 200
+
+# the export formats of the export tool (the three engine forms the
+# reply names) and the math words (the engine takes them as plain
+# strings, the closed pair rides here)
+EXPORT_FORMATS = ("html", "epub", "slides")
+EXPORT_MATH_WORDS = ("raw", "mathml")
+
+# the export output names the engines fix themselves: they carry no
+# original name, so the numbered names leave them as they are
+EXPORT_FIXED_OUTPUT_NAMES = ("notes.epub",)
+
 
 def _numbered_mapping(outdir: Path, tool: str, pairs: dict) -> None:
     """The numbered-names mapping (the four-digit form to the original
@@ -84,6 +101,8 @@ TOOL_NAMES = (
     "analyze_handoff_structure",
     "pack_handoff",
     "check_reply",
+    "observe_vault",
+    "export_notes",
 )
 
 
@@ -234,6 +253,8 @@ class ToolLayer:
             "analyze_handoff_structure": self.analyze_handoff_structure,
             "pack_handoff": self.pack_handoff,
             "check_reply": self.check_reply,
+            "observe_vault": self.observe_vault,
+            "export_notes": self.export_notes,
         }
         handler = handlers.get(name)
         if handler is None:
@@ -757,6 +778,298 @@ class ToolLayer:
                     if p.is_file() and not p.is_symlink()]
         return sorted(p.relative_to(handoff_dir).as_posix()
                       for p in visibles)
+
+    # --- observe_vault ----------------------------------------------------
+
+    def observe_vault(self, args) -> dict:
+        """The vault observation: the index and the diagnose run over a
+        note folder, the reply rides their numbers, words and relative
+        paths alone - no link name, no heading and no note text ever
+        enters it.  The observation writes nothing (the write-free
+        tools keep no mapping table, like the hidden-text one)."""
+        _reject_unknown(args, {"path", "aliases", "checks"})
+        path_arg = _req_str(args, "path")
+        aliases = _opt_bool(args, "aliases") or False
+        checks = _opt_str_list(args, "checks")
+        if checks is not None:
+            # the check words ride the engine's own constant, read at
+            # call time - no copy here
+            allowed = sieve_notes.DIAGNOSE_CHECKS
+            for word in checks:
+                if word not in allowed:
+                    raise ToolError("invalid_arguments")
+        target, rel = resolve_data(path_arg, self.spaces, need="dir")
+        if _count_folder_files(target,
+                               exclude_vault=True) > self.spaces.max_files:
+            raise ToolError("too_large")
+        caps = {"max_file_bytes": self.spaces.max_file_bytes,
+                "max_files": self.spaces.max_files}
+        index = _run_engine(lambda: sieve_notes.index_vault(
+            target, aliases=aliases, **caps))
+        diagnose = _run_engine(lambda: sieve_notes.diagnose_vault(
+            target, aliases=aliases,
+            checks=tuple(checks) if checks is not None else (), **caps))
+        if not isinstance(index, dict) or not isinstance(diagnose, dict) \
+                or "error" in index or "error" in diagnose:
+            raise ToolError("run_failed")
+        totals_src = index.get("totals") or {}
+        # the numeric keys of the index totals ride as they are, the
+        # link states and the counts ride as their own objects
+        totals = {key: value
+                  for key, value in sorted(totals_src.items())
+                  if isinstance(value, int) and not isinstance(value, bool)}
+        counts = {key: value
+                  for key, value in sorted((diagnose.get("counts")
+                                            or {}).items())}
+        link_states = {key: value
+                       for key, value in sorted((totals_src.get(
+                           "link_states") or {}).items())}
+        findings_raw = diagnose.get("findings") or []
+        numbers = (self._observe_numbers(index, findings_raw)
+                   if self.numbered else None)
+        findings = []
+        for row in findings_raw[:OBSERVE_FINDINGS_CAP]:
+            entry = {"kind": row.get("kind"), "line": row.get("line")}
+            if row.get("kind") == "duplicate_note_content":
+                # the duplicate groups name their members and their
+                # content checksum - the one finding shape that may
+                entry["name"] = row.get("name")
+                entry["note"] = self._observe_note(row.get("note"), numbers)
+                entry["paths"] = [self._observe_note(p, numbers)
+                                  for p in (row.get("paths") or [])]
+            else:
+                # the link findings' own name field (the link text)
+                # stays out - the reply carries the note, the line and
+                # the kind word alone
+                entry["note"] = self._observe_note(row.get("note"), numbers)
+            findings.append(entry)
+        payload = {
+            "counts": counts,
+            "findings": findings,
+            "link_states": link_states,
+            "path": rel,
+            "totals": totals,
+        }
+        if len(findings_raw) > OBSERVE_FINDINGS_CAP:
+            payload["truncated"] = True
+        return payload
+
+    @staticmethod
+    def _observe_numbers(index: dict, findings_raw: list) -> dict:
+        """The per-call numbering of the vault observation: one counter
+        over the sorted union of the indexed notes and every path the
+        findings name (deterministic, the walk's sorted order)."""
+        paths = set()
+        for row in index.get("notes") or []:
+            p = row.get("path")
+            if isinstance(p, str):
+                paths.add(p)
+        for row in findings_raw:
+            p = row.get("note")
+            if isinstance(p, str):
+                paths.add(p)
+            for q in (row.get("paths") or []):
+                if isinstance(q, str):
+                    paths.add(q)
+        return {p: "%04d" % (i + 1) for i, p in enumerate(sorted(paths))}
+
+    def _observe_note(self, value, numbers):
+        """One path of the observation reply: as it is, or the
+        four-digit form when the numbered names ride (a path outside
+        the numbering fails closed)."""
+        if not isinstance(value, str):
+            raise ToolError("run_failed")
+        if numbers is None:
+            return value
+        form = numbers.get(value)
+        if form is None:
+            raise ToolError("run_failed")
+        return form
+
+    # --- export_notes -----------------------------------------------------
+
+    def export_notes(self, args) -> dict:
+        """The readable export: the Notes engine renders a note folder
+        or one note as html, epub or slides into a fresh run folder's
+        handoff/.  The exports land as the engine wrote them - the
+        strip and the masking of the material pack do not ride (they
+        would turn the html into visible text, drop the epub and break
+        the sha256 the reply carries).  The reply carries the engine's
+        return numbers and words, the output folder and the handoff
+        file names with sizes alone."""
+        _reject_unknown(args, {"path", "format", "aliases", "theme",
+                               "math", "embeds", "toc", "name"})
+        path_arg = _req_str(args, "path")
+        fmt = _req_str(args, "format")
+        if fmt not in EXPORT_FORMATS:
+            raise ToolError("invalid_arguments")
+        aliases = _opt_bool(args, "aliases") or False
+        theme = _opt_str(args, "theme")
+        if theme is not None and theme not in sieve_notes.EXPORT_THEMES:
+            raise ToolError("invalid_arguments")
+        math = _opt_str(args, "math")
+        if math is not None and math not in EXPORT_MATH_WORDS:
+            raise ToolError("invalid_arguments")
+        embeds = _opt_str(args, "embeds")
+        if embeds is not None \
+                and embeds not in sieve_notes.EXPORT_SITE_EMBEDS:
+            raise ToolError("invalid_arguments")
+        toc = _opt_bool(args, "toc")
+        # the combinations the engine cannot honor answer before any
+        # run: the epub takes no theme word, the slides form takes no
+        # embeds word (the engine's slides lane carries none), the toc
+        # rides the html forms alone
+        if theme is not None and fmt == "epub":
+            raise ToolError("invalid_arguments")
+        if embeds is not None and fmt == "slides":
+            raise ToolError("invalid_arguments")
+        if toc is not None and fmt != "html":
+            raise ToolError("invalid_arguments")
+        name = _opt_str(args, "name")
+        target, rel = resolve_data(path_arg, self.spaces)
+        if target.is_dir():
+            if fmt == "slides":
+                # the slides export renders one note - a folder rides
+                # the html or the epub form
+                raise ToolError("invalid_arguments")
+            if _count_folder_files(target,
+                                   exclude_vault=True) \
+                    > self.spaces.max_files:
+                raise ToolError("too_large")
+        else:
+            if target.stat().st_size > self.spaces.max_file_bytes:
+                raise ToolError("too_large")
+        outdir = self.spaces.next_output_dir(name)
+        with tempfile.TemporaryDirectory(prefix="sieve-mcp-export-") as td:
+            stage = Path(td) / "stage"
+            stage.mkdir()
+            result = self._export_engine_run(target, fmt, stage, aliases,
+                                             theme, math, embeds, toc)
+            handoff = outdir / "handoff"
+            handoff.mkdir()
+            renames = self._export_place(stage, handoff)
+        if self.numbered:
+            _numbered_mapping(outdir, "export_notes",
+                              {v: k for k, v in renames.items()})
+        files = []
+        for p in sorted(handoff.rglob("*")):
+            if p.is_file() and not p.is_symlink():
+                files.append({"name": p.relative_to(handoff).as_posix(),
+                              "bytes": p.stat().st_size})
+        files.sort(key=lambda e: e["name"])
+        return {"ok": True, "tool": "export_notes",
+                "output_dir": outdir.name,
+                **self._export_carried(result, renames), "files": files}
+
+    def _export_engine_run(self, target: Path, fmt: str, stage: Path,
+                           aliases: bool, theme, math, embeds,
+                           toc) -> dict:
+        """One engine export into the stage folder: a folder rides the
+        vault forms, one note rides the note forms (the note's own
+        folder is the vault, so the produced name is the note's)."""
+        if target.is_dir():
+            vault = target
+            if fmt == "html":
+                options = {}
+                if theme is not None:
+                    options["theme"] = theme
+                if math is not None:
+                    options["math"] = math
+                if embeds is not None:
+                    options["embeds"] = embeds
+                if toc is not None:
+                    options["toc"] = toc
+                return _run_engine(lambda: sieve_notes.export_vault(
+                    vault, stage, aliases=aliases, **options))
+            options = {}
+            if math is not None:
+                options["math"] = math
+            return _run_engine(lambda: sieve_notes.export_epub(
+                vault, stage / "notes.epub", aliases=aliases, **options))
+        vault = target.parent
+        note_rel = target.name
+        if fmt == "html":
+            options = {}
+            if theme is not None:
+                options["theme"] = theme
+            if math is not None:
+                options["math"] = math
+            if embeds is not None:
+                options["embeds"] = embeds
+            if toc is not None:
+                options["toc"] = toc
+            return _run_engine(lambda: sieve_notes.export_html(
+                vault, note_rel, stage, aliases=aliases, **options))
+        if fmt == "slides":
+            options = {}
+            if theme is not None:
+                options["theme"] = theme
+            if math is not None:
+                options["math"] = math
+            return _run_engine(lambda: sieve_notes.export_slides(
+                vault, note_rel, stage, aliases=aliases, **options))
+        options = {}
+        if math is not None:
+            options["math"] = math
+        return _run_engine(lambda: sieve_notes.export_epub(
+            vault, stage / "notes.epub", aliases=aliases, **options))
+
+    def _export_place(self, stage: Path, handoff: Path) -> dict:
+        """Place the stage's produced files into the run's handoff/
+        folder: as the engine wrote them, or under the numbered names
+        (one counter over the produced files' sorted order, the last
+        suffix kept, the fixed names left alone).  Returns the produced
+        name to the final handoff name."""
+        produced = []
+        for p in sorted(stage.rglob("*")):
+            if p.is_file() and not p.is_symlink():
+                produced.append(p.relative_to(stage).as_posix())
+        renames = {}
+        counter = 0
+        for rel_name in produced:
+            if rel_name in EXPORT_FIXED_OUTPUT_NAMES:
+                final = rel_name
+            elif self.numbered:
+                counter += 1
+                final = "%04d%s" % (counter, Path(rel_name).suffix.lower())
+                renames[rel_name] = final
+            else:
+                final = rel_name
+            dest = handoff / final
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(stage / rel_name, dest)
+        return renames
+
+    def _export_carried(self, result: dict, renames: dict) -> dict:
+        """The engine's return values ride as they are: the numbers and
+        the words, the output path rewritten to the final handoff name,
+        the engine's own file list left out (the reply's files object
+        carries the names and the sizes), the manifest's paths under
+        the numbered names."""
+        carried = {}
+        for key, value in result.items():
+            if key == "files":
+                continue
+            if key == "path" and isinstance(value, str):
+                value = renames.get(value, value)
+            carried[key] = value
+        if self.numbered and isinstance(carried.get("manifest"), list):
+            fixed = []
+            for row in carried["manifest"]:
+                if isinstance(row, dict) and isinstance(row.get("path"),
+                                                        str):
+                    p = row["path"]
+                    if p not in renames \
+                            and p not in EXPORT_FIXED_OUTPUT_NAMES:
+                        raise ToolError("run_failed")
+                    entry = {}
+                    for k, v in row.items():
+                        entry[k] = renames.get(v, v) if k == "path" else v
+                    fixed.append(entry)
+                else:
+                    fixed.append(row)
+            carried["manifest"] = fixed
+        return carried
 
     # --- observe_hidden_text --------------------------------------------
 

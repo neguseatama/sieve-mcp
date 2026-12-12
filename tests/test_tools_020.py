@@ -465,16 +465,17 @@ def test_mct27_the_errors_stay_the_fixed_sentences(root_dir, out_dir):
         assert e.value.message == MESSAGES[code], name
 
 
-# --- MC-T28: the registry of the ten tools -----------------------------
+# --- MC-T28: the registry of the tools ---------------------------------
 
-def test_mct28_the_registry_carries_the_ten_tools():
+def test_mct28_the_registry_carries_the_twelve_tools():
     from sieve_mcp_server.protocol import TOOL_DEFS
     names = [t["name"] for t in TOOL_DEFS]
     assert names == ["prepare_for_sharing", "read_handoff",
                      "observe_hidden_text", "verify_record",
                      "remove_metadata", "create_file_list",
                      "inspect_token_budget", "analyze_handoff_structure",
-                     "pack_handoff", "check_reply"]
+                     "pack_handoff", "check_reply",
+                     "observe_vault", "export_notes"]
 
 
 def test_mct28_the_new_schemas_are_closed_and_the_old_ones_unmoved():
