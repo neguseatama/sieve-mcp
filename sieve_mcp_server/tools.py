@@ -1,4 +1,4 @@
-"""The fifteen tool handlers.
+"""The sixteen tool handlers.
 
 Every handler takes the arguments object, returns the response payload
 (a plain dict - the protocol layer sends it as ``structuredContent`` and
@@ -17,7 +17,11 @@ file names alone.  The three map tools of the 0.5.0 round answer with
 the engine's own numbers, words and relative paths alone: the tag and
 attachment shapes rebuild every row to the closed keys, the graph
 carries neither the node nor the edge lists nor the rendered figure,
-and the tag names ride as they are in every mode.
+and the tag names ride as they are in every mode.  The cohort tool of
+the 0.6.0 round answers with the receipt's summary, the pair rows
+rebuilt to the closed keys, the digest and the handoff file names
+alone: the body text and the excerpts stay out, and the human report
+lands in the run's local/ folder, which no readable tool opens.
 """
 
 import hashlib
@@ -63,6 +67,10 @@ OBSERVE_FINDINGS_CAP = 200
 # the replies of the map tools stop at two hundred rows per carried
 # list: the reply carries the whole totals beside the cut lists
 MAP_REPLY_CAP = 200
+
+# the cohort reply stops at two hundred pairs: the receipt's summary
+# carries the whole numbers beside the cut list
+COHORT_PAIRS_CAP = 200
 
 # the export formats of the export tool (the three engine forms the
 # reply names) and the math words (the engine takes them as plain
@@ -124,6 +132,7 @@ TOOL_NAMES = (
     "list_vault_tags",
     "list_vault_attachments",
     "map_vault_graph",
+    "compare_submissions",
 )
 
 
@@ -279,6 +288,7 @@ class ToolLayer:
             "list_vault_tags": self.list_vault_tags,
             "list_vault_attachments": self.list_vault_attachments,
             "map_vault_graph": self.map_vault_graph,
+            "compare_submissions": self.compare_submissions,
         }
         handler = handlers.get(name)
         if handler is None:
@@ -1298,6 +1308,105 @@ class ToolLayer:
         totals_src = result.get("totals") or {}
         return {key: value for key, value in sorted(totals_src.items())
                 if isinstance(value, int) and not isinstance(value, bool)}
+
+    # --- compare_submissions ---------------------------------------------
+
+    def compare_submissions(self, args) -> dict:
+        """The submission comparison: the Tray cohort over one folder -
+        which pairs of documents, code files and text files resemble
+        each other, answered without the body text.  The reply carries
+        the receipt's summary, the pair rows rebuilt to the closed
+        keys, the digest and the handoff file names with sizes alone;
+        the engine's human report lands in the run's local/ folder,
+        which no readable tool opens.  The engine's own language rides
+        the server's call (English), not a tool argument."""
+        _reject_unknown(args, {"path", "exclude_quotes",
+                               "exclude_bibliography", "name"})
+        path_arg = _req_str(args, "path")
+        exclude_quotes = _opt_bool(args, "exclude_quotes") or False
+        exclude_bibliography = (_opt_bool(args, "exclude_bibliography")
+                                or False)
+        name = _opt_str(args, "name")
+        target, rel = resolve_data(path_arg, self.spaces, need="dir")
+        # the cohort's walk keeps seeing the vault folders (the engine's
+        # own scope), so the file count runs over the whole folder
+        if _count_folder_files(target,
+                               exclude_vault=False) > self.spaces.max_files:
+            raise ToolError("too_large")
+        outdir = self.spaces.next_output_dir(name)
+        # the numbered names ride the engine's no-paths flow: the
+        # receipt carries the indexes, the reply carries the four-digit
+        # forms, the mapping repeats the engine's own walk below
+        include_paths = not self.numbered
+        receipt = _run_engine(
+            lambda: sieve_tray.run_cohort(
+                target, outdir, exclude_quotes=exclude_quotes,
+                exclude_bibliography=exclude_bibliography,
+                include_paths=include_paths, lang="en"))
+        if not isinstance(receipt, dict) or "error" in receipt:
+            raise ToolError("run_failed")
+        if self.numbered:
+            _numbered_mapping(outdir, "compare_submissions",
+                              self._cohort_pairs(target))
+        return self._cohort_payload(receipt, outdir)
+
+    @staticmethod
+    def _cohort_pairs(target: Path) -> dict:
+        # the same walk and the same sorted order the cohort rides, so
+        # the reply's four-digit forms and the receipt's indexes match
+        # the original paths one to one
+        rels = sieve_tray._gate_walk(target)
+        return {"%04d" % (i + 1): walk_rel
+                for i, walk_rel in enumerate(rels)}
+
+    @staticmethod
+    def _cohort_endpoint(value):
+        """One pair endpoint of the reply: the engine's index (the
+        no-paths flow) rides the four-digit form, the recorded path as
+        it is."""
+        if isinstance(value, int) and not isinstance(value, bool):
+            return "%04d" % value
+        return value
+
+    def _cohort_payload(self, receipt: dict, outdir: Path) -> dict:
+        pairs_src = receipt.get("pairs") or []
+        pairs = []
+        for row in pairs_src[:COHORT_PAIRS_CAP]:
+            referee = row.get("referee") or {}
+            spans = row.get("spans") or {}
+            entry = {
+                "a": self._cohort_endpoint(row.get("a")),
+                "b": self._cohort_endpoint(row.get("b")),
+                "referee": {"class": referee.get("class"),
+                            "mask": referee.get("mask")},
+                "spans": {"count": spans.get("count"),
+                          "total_length": spans.get("total_length")},
+            }
+            for word in ("scope", "generic"):
+                if word in row:
+                    entry[word] = row[word]
+            pairs.append(entry)
+        handoff_files = []
+        handoff_dir = outdir / "handoff"
+        if handoff_dir.is_dir():
+            for p in sorted(handoff_dir.iterdir(), key=lambda q: q.name):
+                if p.is_file() and not p.is_symlink():
+                    handoff_files.append({
+                        "path": "%s/handoff/%s" % (outdir.name, p.name),
+                        "bytes": p.stat().st_size,
+                    })
+        payload = {
+            "digest": receipt.get("digest"),
+            "handoff_files": handoff_files,
+            "ok": True,
+            "output_dir": outdir.name,
+            "pairs": pairs,
+            "summary": receipt.get("summary") or {},
+            "tool": "compare_submissions",
+        }
+        if len(pairs_src) > COHORT_PAIRS_CAP:
+            payload["truncated"] = True
+        return payload
 
     # --- observe_hidden_text --------------------------------------------
 

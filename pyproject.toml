@@ -18,7 +18,11 @@ requires-python = ">=3.10"
 # notes engine carries the text tools the measurement tools, the diet
 # reads, the pack templates, the reply check, the vault observation and
 # the readable exports ride (the 0.18.0 release is the first one that
-# lists the themes, the diagnose checks and the epub export)
+# lists the themes, the diagnose checks and the epub export).  The
+# cohort of the submissions comparison rides the Tray's run_cohort,
+# which the 2.6.0 wheel already carries with the signature the tool
+# calls (verified across every released 2.x wheel, the receipt shape
+# and the reply values match from that floor to the newest release)
 dependencies = ["sieve-notes>=0.18.0,<1", "sieve-tray>=2.6.0,<3"]
 classifiers = [
     "Development Status :: 3 - Alpha",

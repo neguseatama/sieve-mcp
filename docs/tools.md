@@ -139,6 +139,14 @@ sieve-mcp-server --root DIR [--root DIR ...] --out DIR
 - 応答（キーの昇順）: `path`（問いのフォルダ・root 相対）・`view`（問いの語）・`totals`（Notes の `graph_vault` の `totals` の数値の鍵をそのまま: `nodes`・`edges`・`links_outside_scope`、`links` のときはさらに `components`・`cycles`・`isolated`）・`view` が `links` のときだけ `components`（1 件ごとに `id`（`c1`、`c2`、…）・`size`・`paths`（問いのフォルダからの相対パス・`/` 区切り））・`cycles`（同じ形）・`isolated`（つながりの無いノートのパスの配列）。`folders`・`tree` では `components`・`cycles`・`isolated` は出ない（エンジンが計算しないため）。
 - ノートの一覧（`nodes`）・辺の一覧（`edges`）・描画のテキスト（SVG など）は運ばない。本文・見出しの文字は出ない。`components`・`cycles`・`isolated` は 200 件で切り、超えるときは `truncated: true` が加わる（`totals` は全体の数）。グラフのノード数の上限は `--max-files` と同じ値で、超えるノート群は `run_failed`。
 
+## compare_submissions
+
+- 入力: `path`（必須・`--root` の下のフォルダ。ファイルは `not_a_regular_file`）・`exclude_quotes`（真偽・省略可）・`exclude_bibliography`（真偽・省略可）・`name`（出力フォルダの名前・省略可）。未知の鍵・型の違いは `invalid_arguments`。
+- Tray の cohort（`run_cohort`）を呼ぶ。フォルダの中の文書・ソースコード・テキストを総当たりで比べ、どの組が似ているかを、本文を出さずに返す。書き出し先は `--out` の下の連番フォルダの `handoff/cohort-receipt.json`（受領書）。人が読む HTML の頁（本文の抜粋つき）は同じフォルダの `local/cohort-report.html` だけに置かれ、`local/` は `read_handoff` の対象外なので AI からは読めない。`handoff/` の受領書の JSON は既存の規則どおり `unsupported_type`。
+- フォルダのファイル数の上限は `--max-files` と同じ値で、超えるときは `too_large`。`lang` は道具の引数ではなく、サーバーが既定の `en` で呼ぶ。エンジンが `ValueError` を投げるとき（出力先と入力が包含関係など）は、既存の道具と同じ固定語 `run_failed`（例外の文面・パスは出ない）。
+- 応答（キーの昇順）: `output_dir`（`--out` からの相対）・`summary`（受領書の `summary` をそのまま: `items`・`compared`・`not_compared`・`not_compared_by_reason`・`referee`（`RED`・`YELLOW`・`GREEN`・`total`）・`scope`・`generic`・`flagged`）・`pairs`（1 件ごとに `a`・`b`（問いのフォルダからの相対パス・`/` 区切り）・`referee`（`class`・`mask`）・`spans`（`count`・`total_length`）。受領書の組に `scope`・`generic` の鍵があるときはその値をそのまま運ぶ）・`digest`（受領書の `digest`・`sha256:` つき。エンジンの版の情報を含むため、版が違えば変わる）・`handoff_files`（`handoff/` のファイル名と大きさ）。
+- 本文・抜粋・見出しの文字は出ない。`pairs` は 200 件で切り、超えるときは `truncated: true` が加わる（`summary` は全体の数）。同じ入力は同じ `summary`・`pairs` になり、問いのフォルダは呼び出しの前後でバイト一致する。
+
 ## --numbered-names（起動時フラグ・既定は無効）
 
 有効にすると、応答に出るファイルの名前が連番（`0001`、`0002`、…）に替わり、元の名前は応答に出ません。
@@ -147,6 +155,7 @@ sieve-mcp-server --root DIR [--root DIR ...] --out DIR
 - 対応表（4 桁 → 元の相対パス）は、実行ごとの `local/names.json` にだけ書きます（`handoff/` には書かない）。`local/` は `read_handoff` の対象外です。
 - `observe_hidden_text`・`observe_vault`・`list_vault_tags`・`list_vault_attachments`・`map_vault_graph` は何も書かない道具のため、対応表は書かれません。番号はその応答の中だけの対で、呼び出しごとに 1 から振り直します。`observe_vault` は `findings` の `note` と `paths` を、問いのフォルダの中のパスの昇順に振った 4 桁に替えます。3 つの地図の道具は、応答が運ぶパス（`note_tags` の `path`・`attachments` と `duplicates` のパス・`components` と `cycles` の `paths` と `isolated`）を同じ規則で連番に替えます。タグの名前は置き換えません。
 - `export_notes` は handoff の生成物の名前を `0001.html` の形（最後の拡張子を残し、フォルダの構造は平らに並べ替え、`notes.epub` の固定名はそのまま）に替え、対応表（4 桁 → 生成物の相対パス）を実行の `local/names.json` にだけ書きます。応答の `files` と `manifest` の `path` も番号の形です。`speaker_notes` が `split` のときは、隣に書かれた `<名前>.notes.html` も番号の形になり、応答の `notes_path` も番号で運びます。
+- `compare_submissions` はエンジンの `include_paths=False` の流れに乗ります: 受領書の項目は `path` の代わりに `index` を運び、応答の `pairs` の `a`・`b` は同じ 4 桁です。対応表（4 桁 → 元の相対パス）は、実行ごとの `local/names.json` にだけ書きます（エンジンと同じ走査の整列順）。受領書の JSON はもともと `read_handoff` の対象外です。
 - `verify_record` の理由の `path` も、番号の流れで作られた記録なら番号の形です（木全体の理由は固定の `.`）。フラグを無効のまま作られた記録は、記録に残った名前をそのまま運びます。
 - 誤りの応答は固定文（8 語）で、フラグの有無で変わらず、ファイル名を含みません。
 - 番号の並びは、各エンジンが乗る走査の整列順（決定的）です。

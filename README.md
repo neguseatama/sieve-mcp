@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve-MCP v0.5.0 (sieve-mcp-server)
+# Sieve-MCP v0.6.0 (sieve-mcp-server)
 
 **The MCP server that hands local files to AI tools in a form ready to share**
 
@@ -89,6 +89,7 @@ configuration for you.
 | `list_vault_tags` | Maps the tags of a note folder without writing anything, with the per-note tag table on request | The tag names with their note, occurrence and per-kind counts, the totals - no note text |
 | `list_vault_attachments` | Maps the attachments of a note folder without writing anything: referenced, unreferenced, byte-identical | Relative paths, sizes, sha256 digests, reference counts, state words, the duplicate groups |
 | `map_vault_graph` | Maps the connections of a note folder without writing anything (the links, folders or tree view) | The totals, the connected components, the cycles, the isolated notes - the node and edge lists and the rendered figure stay out |
+| `compare_submissions` | Compares the documents, the code and the text files of one folder side by side and reports which pairs resemble each other | The receipt's summary, the pair rows (the classes, the masks, the span counts), the digest, the handoff file names and sizes - the body text and the excerpts stay out, the human report never reads back |
 
 ## How the answers stay safe
 
