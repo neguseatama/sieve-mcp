@@ -120,6 +120,11 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     text = _section_text(tmp_path)
     tokens = set(re.findall(r"`([^`]+)`", text))
     assert {"observe_vault", "export_notes"} <= tokens
+    # the other way around: the chapters of the docs name every
+    # argument the shipped schemas carry for the two new tools
+    for name in NEW_TOOLS:
+        for arg in schemas[name]["properties"]:
+            assert arg in tokens, (name, arg)
     unknown = []
     for token in sorted(tokens):
         # the docs may spell a key with its value (`truncated: true`)
