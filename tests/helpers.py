@@ -204,6 +204,50 @@ def build_vault_fixture(root: Path) -> None:
     (root / "va2" / "figures" / "u.png").write_bytes(b"x")
 
 
+def build_tags_fixture(root: Path) -> None:
+    """The tag vault the tag map rides: one inline tag pair on the
+    first note, the same tag in the second note's frontmatter, one
+    note without tags (the headings stay out of every reply)."""
+    vt = root / "vt"
+    vt.mkdir(parents=True)
+    (vt / "a.md").write_text("# 甲\n\n#idea #x/y\n", encoding="utf-8")
+    (vt / "b.md").write_text("---\ntags: [idea]\n---\n\n# 乙\n",
+                             encoding="utf-8")
+    (vt / "c.md").write_text("# 丙\n", encoding="utf-8")
+
+
+def build_daily_fixture(root: Path) -> None:
+    """The dated vault the date pages ride: two daily notes (one with
+    a frontmatter date of the next month), two dated notes (one
+    timestamp, one impossible date), one note without a date."""
+    dv = root / "dv"
+    (dv / "daily").mkdir(parents=True)
+    (dv / "notes").mkdir(parents=True)
+    (dv / "daily" / "2026-11-28.md").write_text("# 日記A\n",
+                                                encoding="utf-8")
+    (dv / "daily" / "2026-12-01.md").write_text(
+        "---\ndate: 2026-12-02\n---\n\n# 日記B\n", encoding="utf-8")
+    (dv / "notes" / "x.md").write_text(
+        "---\ndate: \"2026-11-28T09:30\"\n---\n\n# X\n", encoding="utf-8")
+    (dv / "notes" / "bad.md").write_text(
+        "---\ndate: 2026-02-30\n---\n\n# bad\n", encoding="utf-8")
+    (dv / "c.md").write_text("# C\n", encoding="utf-8")
+
+
+def build_deck_fixture(root: Path) -> None:
+    """The speaker-notes deck the slides options ride: three slides
+    separated by horizontal rules, the speaker callouts on the first
+    two."""
+    dk = root / "dk"
+    dk.mkdir(parents=True)
+    (dk / "deck.md").write_text(
+        "---\ntitle: 発表\n---\n\n"
+        "# 発表\n\n導入。\n\n> [!speaker] 話すこと\n"
+        "> 最初に挨拶する。\n\n---\n\n"
+        "## 背景\n\n- 一\n\n> [!speaker]\n> 二つ目の枚の注。\n\n---\n\n"
+        "## まとめ\n\n結論。\n", encoding="utf-8")
+
+
 class ServerProc:
     """A raw byte-level server process: no text mode, no newline
     translation, explicit UTF-8 everywhere."""
