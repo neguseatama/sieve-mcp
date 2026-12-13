@@ -63,8 +63,10 @@ MEASURED_SERIES_ROWS = [
      "room": "-0.011777", "room_change": "-0.037492"},
 ]
 
-# the answer words of the sample recordings: no reply may carry them
-ANSWER_MARKS = ("seven", "three", "five", "blue", "apple", "green")
+# the answer words of the sample recordings (green stays as a guard
+# word): no reply may carry them
+ANSWER_MARKS = ("seven", "three", "five", "blue", "apple", "green",
+                "red", "banana", "pear")
 # the original file names of the sample: the numbered mode keeps them out
 FILE_NAMES = ("obs.json", "obs2.json", "refA.json", "refB.json")
 
@@ -251,7 +253,7 @@ def test_pob070_the_series_answers_the_measured_rows(probe_dir,
     assert result["declared"] == "A"
     rows = result["rows"]
     assert len(rows) == 2
-    assert rows[0]["label"] == "O" and rows[1]["label"] == "O2"
+    assert rows[0]["label"] == "obs" and rows[1]["label"] == "obs2"
     assert rows[1]["collected_on"] == "2026-12-01"
     for row, measured in zip(rows, MEASURED_SERIES_ROWS):
         assert row["distance"] == measured["distance"]
@@ -295,7 +297,10 @@ def test_pob070_the_answers_stay_out_of_every_reply(probe_dir, out_dir):
         raw = json.dumps(layer.call("probe_observe", args),
                          ensure_ascii=False)
         for mark in ANSWER_MARKS:
-            assert mark not in raw, (args["analysis"], mark)
+            # the JSON string form: an answer word can only ride a
+            # reply as a string of its own (the bare letters would
+            # meet declared, which every compare reply carries)
+            assert json.dumps(mark) not in raw, (args["analysis"], mark)
 
 
 def test_pob070_the_observations_keep_their_bytes(probe_dir, out_dir):
@@ -497,7 +502,7 @@ def test_pob070_the_numbered_series_keeps_the_names_and_labels_out(
     raw = json.dumps(reply, ensure_ascii=False)
     for original in FILE_NAMES:
         assert original not in raw, original
-    assert raw.count('"O"') == 0 and '"O2"' not in raw
+    assert raw.count('"obs"') == 0 and '"obs2"' not in raw
     rows = reply["result"]["rows"]
     assert rows[0]["file"] == "0001" and rows[0]["label"] == "0001"
     assert rows[1]["file"] == "0002" and rows[1]["label"] == "0002"
@@ -570,10 +575,11 @@ def test_pob070_the_wire_answers_the_measured_values(tmp_path):
         assert payload["result"]["margin"]["word"] == \
             "declared_separated"
         # the content text repeats the structured payload as one JSON
-        # string - the same secrecy rides both sides
+        # string - the same secrecy rides both sides, in the JSON
+        # string form (the bare letters would meet declared)
         raw_line = json.dumps(answer, ensure_ascii=False)
         for mark in ANSWER_MARKS:
-            assert mark not in raw_line, mark
+            assert json.dumps(mark) not in raw_line, mark
 
         server.send({"jsonrpc": "2.0", "id": 5, "method": "tools/call",
                      "params": {"name": "read_handoff",

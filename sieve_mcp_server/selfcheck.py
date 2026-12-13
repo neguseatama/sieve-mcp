@@ -576,66 +576,73 @@ def _run_cohort_checks(runner) -> None:
 
 
 # the answer words of the probe sample: three cells, ten one-word
-# answers per file, the observation following the declared reference A
-# with one wobble, the second observation switching to the other
-# reference's pattern with one answer A and B never show
+# answers per file, the first observation following the declared
+# reference A with one wobble in each cell, the second observation
+# following the other reference's pattern (the first cell in its own
+# order, one wobble in each of the other two, one pear of its own),
+# A and B never show as answers
 _PROBE_ANSWERS = {
     "obs": {
-        "p01": ["seven", "seven", "seven", "seven", "three", "seven",
+        "p01": ["seven", "seven", "seven", "seven", "seven", "three",
                 "three", "three", "five", "five"],
-        "p02": ["seven", "seven", "seven", "seven", "seven", "seven",
-                "three", "three", "three", "three"],
-        "p03": ["blue", "blue", "blue", "blue", "blue", "blue",
-                "apple", "apple", "apple", "apple"],
+        "p02": ["blue", "blue", "blue", "blue", "blue", "blue",
+                "red", "red", "red", "red"],
+        "p03": ["apple", "apple", "apple", "apple", "apple", "apple",
+                "banana", "banana", "banana", "banana"],
     },
     "obs2": {
-        "p01": ["seven", "seven", "three", "three", "three", "three",
-                "three", "three", "five", "five"],
-        "p02": ["seven", "seven", "seven", "seven", "three", "seven",
-                "three", "three", "three", "three"],
-        "p03": ["blue", "blue", "apple", "blue", "apple", "apple",
-                "apple", "apple", "green", "apple"],
+        "p01": ["three", "three", "three", "three", "three", "three",
+                "seven", "seven", "five", "five"],
+        "p02": ["red", "red", "red", "red", "red", "blue", "blue",
+                "blue", "blue", "blue"],
+        "p03": ["banana", "banana", "banana", "banana", "banana",
+                "banana", "apple", "apple", "apple", "pear"],
     },
     "refA": {
         "p01": ["seven", "seven", "seven", "seven", "seven", "seven",
                 "three", "three", "five", "five"],
-        "p02": ["seven", "seven", "seven", "seven", "seven", "seven",
-                "three", "seven", "three", "three"],
-        "p03": ["blue", "blue", "blue", "blue", "apple", "blue",
-                "apple", "apple", "apple", "apple"],
+        "p02": ["blue", "blue", "blue", "blue", "blue", "blue", "blue",
+                "red", "red", "red"],
+        "p03": ["apple", "apple", "apple", "apple", "apple", "banana",
+                "banana", "banana", "banana", "banana"],
     },
     "refB": {
-        "p01": ["seven", "seven", "three", "three", "three", "three",
-                "three", "three", "five", "five"],
-        "p02": ["seven", "seven", "seven", "seven", "three", "three",
-                "three", "three", "three", "three"],
-        "p03": ["blue", "blue", "apple", "blue", "apple", "apple",
-                "apple", "apple", "apple", "apple"],
+        "p01": ["three", "three", "three", "three", "three", "three",
+                "seven", "seven", "five", "five"],
+        "p02": ["red", "red", "red", "red", "red", "red", "blue",
+                "blue", "blue", "blue"],
+        "p03": ["banana", "banana", "banana", "banana", "banana",
+                "banana", "banana", "apple", "apple", "apple"],
     },
 }
-_PROBE_ANSWER_WORDS = ("seven", "three", "five", "blue", "apple", "green")
+_PROBE_ANSWER_WORDS = ("seven", "three", "five", "blue", "apple",
+                       "green", "red", "banana", "pear")
 
 
 def _build_probe_fixture(base: Path) -> Path:
     """The sample the distribution observation rides: four recordings
-    under probe/, ten answers per cell."""
+    under probe/, ten answers per cell, in the sample's fixed JSON
+    layout (one-space indent, no trailing newline)."""
     root = base / "probe-root"
     probe = root / "probe"
     probe.mkdir(parents=True)
-    labels = {"obs": "O", "obs2": "O2", "refA": "A", "refB": "B"}
+    collected = {"obs2": "2026-12-01"}
     for name, cells in _PROBE_ANSWERS.items():
         samples = []
         for cell in ("p01", "p02", "p03"):
             for index, answer in enumerate(cells[cell]):
                 samples.append({"cell": cell, "sample": index,
                                 "answer": answer})
+        meta = {"label": name}
+        if name in collected:
+            meta["collected_on"] = collected[name]
         document = {
             "probe_obs_version": 1,
-            "meta": {"label": labels[name], "collected_on": "2026-12-01"},
+            "meta": meta,
             "samples": samples,
         }
         (probe / ("%s.json" % name)).write_text(
-            json.dumps(document, ensure_ascii=True, indent=2) + "\n",
+            json.dumps(document, ensure_ascii=True, indent=1),
             encoding="utf-8", newline="\n")
     return root
 
@@ -786,11 +793,14 @@ def _run_probe_checks(runner) -> None:
         "probe_observe: the series rows do not match the sample")
 
     # the answer words stay out of every reply, the wrong keys answer
-    # with the closed word, and the recordings keep their bytes
+    # with the closed word, and the recordings keep their bytes; the
+    # words scan in the JSON string form (the bare letters would meet
+    # declared, which every compare reply carries)
     for payload in (reply, too_few_payload, measured_payload,
                     coverage_payload, series_payload):
+        raw = json.dumps(payload, ensure_ascii=False)
         runner.expect(
-            not any(word in json.dumps(payload, ensure_ascii=False)
+            not any(json.dumps(word) in raw
                     for word in _PROBE_ANSWER_WORDS),
             "probe_observe: an answer word leaked into a reply")
     wrong = runner.request({
