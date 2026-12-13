@@ -113,10 +113,10 @@ sieve-mcp-server --root DIR [--root DIR ...] --out DIR
 
 ## export_notes
 
-- 入力: `path`（必須・`--root` の下のフォルダ、またはその中の 1 ノート）・`format`（必須・`html` / `epub` / `slides`）・`aliases`（省略可）・`theme`（Notes の `EXPORT_THEMES` の語。`epub` では指定すると `invalid_arguments`）・`math`（`raw` / `mathml`）・`embeds`（Notes の `EXPORT_SITE_EMBEDS` の語。`html` に渡る。`slides` はエンジンの流れに embeds の語が無いため渡せない）・`toc`（真偽。`html` に渡る）・`tag_pages`（真偽・省略可。フォルダの `html` に渡る）・`date_pages`（真偽・省略可。フォルダの `html` に渡る）・`speaker_notes`（Notes の `EXPORT_SLIDES_SPEAKER_NOTES` の語 `keep` / `hide` / `split`。`slides` に渡る）・`name`（出力フォルダの名前・省略可）。語は呼び出し時に Notes の定数と照合され、使えない組み合わせは `invalid_arguments`（`speaker_notes` を `html` や `epub` に、`tag_pages`・`date_pages` を `html` 以外やノート 1 つに指定した場合を含む）。
+- 入力: `path`（必須・`--root` の下のフォルダ、またはその中の 1 ノート）・`format`（必須・`html` / `epub` / `slides`）・`aliases`（省略可）・`theme`（Notes の `EXPORT_THEMES` の語。`epub` では指定すると `invalid_arguments`）・`math`（`raw` / `mathml`）・`embeds`（Notes の `EXPORT_SITE_EMBEDS` の語。`html` に渡る。`slides` はエンジンの流れに embeds の語が無いため渡せない）・`toc`（真偽。`html` に渡る）・`tag_pages`（真偽・省略可。フォルダの `html` に渡る）・`date_pages`（真偽・省略可。フォルダの `html` に渡る）・`speaker_notes`（Notes の `EXPORT_SLIDES_SPEAKER_NOTES` の語 `keep` / `hide` / `split`。`slides` に渡る）・`footnotes`（Notes の `EXPORT_FOOTNOTES` の語 `raw` / `render`。3 形式のどれにでも渡る。省略は引数を渡さない＝従来と同じバイト）・`name`（出力フォルダの名前・省略可）。語は呼び出し時に Notes の定数と照合され、使えない組み合わせは `invalid_arguments`（`speaker_notes` を `html` や `epub` に、`tag_pages`・`date_pages` を `html` 以外やノート 1 つに指定した場合を含む）。
 - 書き出し先は `--out` の下の連番フォルダの `handoff/`。1 ノートの `html` は `<ノート名>.html`、フォルダの `html` は Notes の `export_vault` の出力一式（フォルダの構造ごと。`tag_pages` でタグごとの頁、`date_pages` でノートの日付の月ごとの頁が加わる）、`slides` は 1 ノートの `.slides.html`（`speaker_notes` が `split` のときは隣に `<名前>.notes.html` も書かれる）、`epub` は `notes.epub`。`handoff/` の下にある限り、既存の `read_handoff` で読み返せる。
 - 生成物は Notes のエンジンが書いたバイトのまま置かれる。`pack_handoff` が材料テキストに通す隠れた文字の除去と値の置き換えは通さない（その工程は HTML を可視テキストに変え、EPUB を生成せず、応答の `sha256` がエンジンの値と一致しなくなるため）。原本のノート群は書き変わらず、`--root` の中には何も書かない。
-- 応答: `output_dir`（`--out` からの相対）・Notes の返り値の数値と語をそのまま（`chapters`・`links`・`embeds`・`math`・`sha256`・`exit_code`・`tag_pages`・`date_pages` など。エンジンの `path` は実際の `handoff/` の名前に置き換わる。`speaker_notes` が `split` のときはエンジンの `speaker_notes`（`slides_with_notes` と `notes` の件数）・`notes_path`（隣に書かれた注のファイル名）・`notes_sha256` も運ぶ。フォルダの `html` ではエンジンの `files` の代わりに応答の `files` が名前と大きさを運ぶ）・`files`（`handoff/` の下の名前と大きさ・名前の昇順）。本文の文字は出ない。
+- 応答: `output_dir`（`--out` からの相対）・Notes の返り値の数値と語をそのまま（`chapters`・`links`・`embeds`・`math`・`sha256`・`exit_code`・`tag_pages`・`date_pages` など。エンジンの `path` は実際の `handoff/` の名前に置き換わる。`speaker_notes` が `split` のときはエンジンの `speaker_notes`（`slides_with_notes` と `notes` の件数）・`notes_path`（隣に書かれた注のファイル名）・`notes_sha256` も運ぶ。`footnotes` が `render` のときはエンジンの `footnotes`（`rendered`・`undefined`・`unused` の 3 件数）も運ぶ。フォルダの `html` ではエンジンの `files` の代わりに応答の `files` が名前と大きさを運ぶ）・`files`（`handoff/` の下の名前と大きさ・名前の昇順）。本文の文字は出ない。
 
 ## list_vault_tags
 
@@ -147,6 +147,20 @@ sieve-mcp-server --root DIR [--root DIR ...] --out DIR
 - 応答（キーの昇順）: `output_dir`（`--out` からの相対）・`summary`（受領書の `summary` をそのまま: `items`・`compared`・`not_compared`・`not_compared_by_reason`・`referee`（`RED`・`YELLOW`・`GREEN`・`total`）・`scope`・`generic`・`flagged`）・`pairs`（1 件ごとに `a`・`b`（問いのフォルダからの相対パス・`/` 区切り）・`referee`（`class`・`mask`）・`spans`（`count`・`total_length`）。受領書の組に `scope`・`generic` の鍵があるときはその値をそのまま運ぶ）・`digest`（受領書の `digest`・`sha256:` つき。エンジンの版の情報を含むため、版が違えば変わる）・`handoff_files`（`handoff/` のファイル名と大きさ）。
 - 本文・抜粋・見出しの文字は出ない。`pairs` は 200 件で切り、超えるときは `truncated: true` が加わる（`summary` は全体の数）。同じ入力は同じ `summary`・`pairs` になり、問いのフォルダは呼び出しの前後でバイト一致する。
 
+## probe_observe
+
+- 入力: `analysis`（必須・`compare` / `stability` / `coverage` / `series` の閉じた集合）・`observations`（必須・`--root` の下の録音ファイルの相対パスの配列。`series` は 2 つ以上、他は 1 つ）・`references`（`compare`・`coverage`・`series` で必須。名前とパスの 2 つの鍵を持つオブジェクトの配列。`name` は参照の名前で空でなく等号を含まず重複しない。`path` は `--root` の下のファイル）・`declare`（`compare`・`series` で必須・`references` の名前のどれか）・`min_samples`・`min_cells`（整数 1 以上・省略可。`coverage` には渡せない）・`top`（整数 1 以上・省略可・`compare` のみ）・`gaps`（真偽・省略可・`series` のみ）。未知の鍵・型の違い・使えない組み合わせは `invalid_arguments`。
+- 観測のみの道具で、何も書かない。録音と参照のファイルは呼び出しの前後でバイト一致する。エンジンは Probe の CLI を機械 readable の json 形式で同じプロセス内で呼び、その実行中もプロトコルの通信は reserved の記述子で続く（呼び出しの前後で別の道具が正常に返る）。
+- 応答（キーの昇順）: `analysis`（問いの語）・`exit_code`（0 は「許容内で宣言した参照が最近傍」など、1 は結果としての外れ、2 は `too_few_samples` を含む）・`inputs`（エンジンの入力行のまま: `file`（ファイル名）・`name`・`role`・`sha256`。`stability` はエンジンの 1 入力を 1 行の配列で運ぶ）・`result`。
+- `result` の形（`analysis` ごと）:
+  - `compare`: `status`・`nearest`・`common_cells`・`s_obs`・`margin`・`references`（1 件ごとに `name`・`rank`・`distance`・`s_ref`）・`per_cell`（1 件ごとに `cell`・`distances`（参照の名前ごとの距離）・`noise_obs`・`noise_ref`）・`top_cells`（`top` を指定したときだけ。1 件ごとに `cell`・`distance`・`contribution`・`noise_obs`・`noise_ref`）。`too_few_samples` のときは `s_obs` 以降が出ない。参照 1 件のときは `margin` が出ない。
+  - `stability`: `status`・`noise`（測れたときだけ）・`cells`・`per_cell`（1 件ごとに `cell`・`noise`・`mode_share`・`distinct`・`samples`）。
+  - `coverage`: `references`（1 件ごとに `name`・`samples`・`unseen_samples`・`unseen_share`・`per_cell`（1 件ごとに `cell`・`unseen`・`samples`・`share`））。
+  - `series`: `declared`（問いの語）・`rows`（1 件ごとに `index`・`file`・`label`・`collected_on`・`status`・`nearest`・`margin`（`next`・`next_distance`・`value`・`word`）・`distance`・`s_obs`・`s_ref`、`gaps` のとき `room`・`room_change`。`too_few_samples` の行は `status` と `nearest` まで）。
+- 数値（距離・ノイズ・マージン・部屋）は Probe が出した 6 桁の文字列のまま運ばれる。回答の文字はどの応答にも出ない。
+- 誤り: Probe の `format_error` と `usage_error`（使い方の誤り）は既存の固定語 `invalid_arguments` に写り、Probe の語（`declared_not_in_references` など）が応答の `detail` に語だけ入る（ファイルの内容は出ない）。録音が `--root` の外・存在しない・フォルダのときは既存の語 `path_not_allowed`・`not_found`・`not_a_regular_file`。
+- `--numbered-names` のとき: `inputs` の `file` と `series` の `file`・`label`（`series` では観測行の `name` も）は元のファイル名を出さず、4 桁の連番に替わる。番号は入力の並び（観測を先に、参照を後ろに）で 1 から振り、同じファイルは同じ番号。参照の `name` は利用者が付けた名前なので置き換えない。
+
 ## --numbered-names（起動時フラグ・既定は無効）
 
 有効にすると、応答に出るファイルの名前が連番（`0001`、`0002`、…）に替わり、元の名前は応答に出ません。
@@ -156,6 +170,7 @@ sieve-mcp-server --root DIR [--root DIR ...] --out DIR
 - `observe_hidden_text`・`observe_vault`・`list_vault_tags`・`list_vault_attachments`・`map_vault_graph` は何も書かない道具のため、対応表は書かれません。番号はその応答の中だけの対で、呼び出しごとに 1 から振り直します。`observe_vault` は `findings` の `note` と `paths` を、問いのフォルダの中のパスの昇順に振った 4 桁に替えます。3 つの地図の道具は、応答が運ぶパス（`note_tags` の `path`・`attachments` と `duplicates` のパス・`components` と `cycles` の `paths` と `isolated`）を同じ規則で連番に替えます。タグの名前は置き換えません。
 - `export_notes` は handoff の生成物の名前を `0001.html` の形（最後の拡張子を残し、フォルダの構造は平らに並べ替え、`notes.epub` の固定名はそのまま）に替え、対応表（4 桁 → 生成物の相対パス）を実行の `local/names.json` にだけ書きます。応答の `files` と `manifest` の `path` も番号の形です。`speaker_notes` が `split` のときは、隣に書かれた `<名前>.notes.html` も番号の形になり、応答の `notes_path` も番号で運びます。
 - `compare_submissions` はエンジンの `include_paths=False` の流れに乗ります: 受領書の項目は `path` の代わりに `index` を運び、応答の `pairs` の `a`・`b` は同じ 4 桁です。対応表（4 桁 → 元の相対パス）は、実行ごとの `local/names.json` にだけ書きます（エンジンと同じ走査の整列順）。受領書の JSON はもともと `read_handoff` の対象外です。
+- `probe_observe` は何も書かない道具のため、対応表は書かれません。番号は入力の並び（観測を先に、参照を後ろに）で 1 から振った 4 桁で、`inputs` の `file`、`series` の `file`・`label` と観測行の `name` が替わり、参照の `name` は利用者が付けた名前なので替わりません。
 - `verify_record` の理由の `path` も、番号の流れで作られた記録なら番号の形です（木全体の理由は固定の `.`）。フラグを無効のまま作られた記録は、記録に残った名前をそのまま運びます。
 - 誤りの応答は固定文（8 語）で、フラグの有無で変わらず、ファイル名を含みません。
 - 番号の並びは、各エンジンが乗る走査の整列順（決定的）です。

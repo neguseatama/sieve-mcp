@@ -1,5 +1,5 @@
 """The ``--self-check`` auxiliary command: the whole flow in one
-process - the protocol handshake, the tool list, the sixteen tools over
+process - the protocol handshake, the tool list, the seventeen tools over
 bundled samples, and the standard error forms - with the exit contract
 0 (all matched) / 1 (a difference) / 2 (the check could not run)."""
 
@@ -132,6 +132,11 @@ def _build_notes_fixture(base: Path) -> Path:
         "> 最初に挨拶する。\n\n---\n\n"
         "## 背景\n\n- 一\n\n> [!speaker]\n> 二つ目の枚の注。\n\n---\n\n"
         "## まとめ\n\n結論。\n", encoding="utf-8")
+    fx = root / "fx"
+    fx.mkdir()
+    (fx / "fn.md").write_text(
+        "---\ntitle: 脚注\n---\n\n本文[^a]と続き[^b]。\n\n"
+        "[^a]: 甲\n[^b]: 乙\n", encoding="utf-8", newline="\n")
     return root
 
 
@@ -381,6 +386,44 @@ def _run_map_checks(runner) -> None:
         "export_notes: the unknown speaker-notes word does not answer "
         "with the closed word")
 
+    # the footnotes option: the render word carries the engine's own
+    # three counts, the omitted option rides none, the wrong word
+    # refuses (the sample's two definitions sit one after another)
+    exported_footnotes = runner.request({
+        "jsonrpc": "2.0", "id": 43, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "fx/fn.md", "format": "html",
+                                 "footnotes": "render"}},
+    })
+    ef = (exported_footnotes.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(
+        ef.get("ok") is True
+        and ef.get("footnotes") == {"rendered": 2, "undefined": 0,
+                                    "unused": 0},
+        "export_notes: the footnotes render does not match the sample")
+    exported_plain = runner.request({
+        "jsonrpc": "2.0", "id": 44, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "fx/fn.md", "format": "html"}},
+    })
+    ep = (exported_plain.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(
+        ep.get("ok") is True and "footnotes" not in ep,
+        "export_notes: the omitted footnotes option rides no counts")
+    refused_footnotes = runner.request({
+        "jsonrpc": "2.0", "id": 45, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "fx/fn.md", "format": "html",
+                                 "footnotes": "bogus"}},
+    })
+    runner.expect(
+        ((refused_footnotes.get("result") or {}).get("structuredContent")
+         or {}).get("code") == "invalid_arguments",
+        "export_notes: the unknown footnotes word does not answer with "
+        "the closed word")
+
     runner.expect(
         _tree_digest(root) == before,
         "the map tools and the exports changed the vault")
@@ -532,6 +575,267 @@ def _run_cohort_checks(runner) -> None:
         "compare_submissions: the input folder changed")
 
 
+# the answer words of the probe sample: three cells, ten one-word
+# answers per file, the first observation following the declared
+# reference A with one wobble in each cell, the second observation
+# following the other reference's pattern (the first cell in its own
+# order, one wobble in each of the other two, one pear of its own),
+# A and B never show as answers
+_PROBE_ANSWERS = {
+    "obs": {
+        "p01": ["seven", "seven", "seven", "seven", "seven", "three",
+                "three", "three", "five", "five"],
+        "p02": ["blue", "blue", "blue", "blue", "blue", "blue",
+                "red", "red", "red", "red"],
+        "p03": ["apple", "apple", "apple", "apple", "apple", "apple",
+                "banana", "banana", "banana", "banana"],
+    },
+    "obs2": {
+        "p01": ["three", "three", "three", "three", "three", "three",
+                "seven", "seven", "five", "five"],
+        "p02": ["red", "red", "red", "red", "red", "blue", "blue",
+                "blue", "blue", "blue"],
+        "p03": ["banana", "banana", "banana", "banana", "banana",
+                "banana", "apple", "apple", "apple", "pear"],
+    },
+    "refA": {
+        "p01": ["seven", "seven", "seven", "seven", "seven", "seven",
+                "three", "three", "five", "five"],
+        "p02": ["blue", "blue", "blue", "blue", "blue", "blue", "blue",
+                "red", "red", "red"],
+        "p03": ["apple", "apple", "apple", "apple", "apple", "banana",
+                "banana", "banana", "banana", "banana"],
+    },
+    "refB": {
+        "p01": ["three", "three", "three", "three", "three", "three",
+                "seven", "seven", "five", "five"],
+        "p02": ["red", "red", "red", "red", "red", "red", "blue",
+                "blue", "blue", "blue"],
+        "p03": ["banana", "banana", "banana", "banana", "banana",
+                "banana", "banana", "apple", "apple", "apple"],
+    },
+}
+_PROBE_ANSWER_WORDS = ("seven", "three", "five", "blue", "apple",
+                       "green", "red", "banana", "pear")
+
+
+def _build_probe_fixture(base: Path) -> Path:
+    """The sample the distribution observation rides: four recordings
+    under probe/, ten answers per cell, in the sample's fixed JSON
+    layout (one-space indent, no trailing newline)."""
+    root = base / "probe-root"
+    probe = root / "probe"
+    probe.mkdir(parents=True)
+    collected = {"obs2": "2026-12-01"}
+    for name, cells in _PROBE_ANSWERS.items():
+        samples = []
+        for cell in ("p01", "p02", "p03"):
+            for index, answer in enumerate(cells[cell]):
+                samples.append({"cell": cell, "sample": index,
+                                "answer": answer})
+        meta = {"label": name}
+        if name in collected:
+            meta["collected_on"] = collected[name]
+        document = {
+            "probe_obs_version": 1,
+            "meta": meta,
+            "samples": samples,
+        }
+        (probe / ("%s.json" % name)).write_text(
+            json.dumps(document, ensure_ascii=True, indent=1),
+            encoding="utf-8", newline="\n")
+    return root
+
+
+def _run_probe_checks(runner) -> None:
+    """The distribution observation over the probe sample: the
+    measured compare, stability, coverage and series answers, the exit
+    codes, the closed words, the answer words staying out and the
+    byte-identity of the recordings."""
+    root = runner.spaces.roots[0]
+    before = _tree_digest(root)
+    refs = [{"name": "A", "path": "probe/refA.json"},
+            {"name": "B", "path": "probe/refB.json"}]
+
+    compared = runner.request({
+        "jsonrpc": "2.0", "id": 60, "method": "tools/call",
+        "params": {"name": "probe_observe",
+                   "arguments": {"analysis": "compare",
+                                 "observations": ["probe/obs.json"],
+                                 "references": refs, "declare": "A",
+                                 "min_samples": 5, "min_cells": 2,
+                                 "top": 2}},
+    })
+    reply = (compared.get("result") or {}).get("structuredContent") or {}
+    runner.expect(
+        list(reply.keys()) == ["analysis", "exit_code", "inputs",
+                               "result"],
+        "probe_observe: the reply keys do not ride in the ascending "
+        "order")
+    runner.expect(
+        reply.get("analysis") == "compare" and reply.get("exit_code") == 0,
+        "probe_observe: the compare exit does not match the sample")
+    result = reply.get("result") or {}
+    runner.expect(
+        result.get("status") == "within_noise_allowance"
+        and result.get("nearest") == "nearest_is_declared"
+        and result.get("common_cells") == 3
+        and result.get("s_obs") == "0.013012",
+        "probe_observe: the compare answer does not match the sample")
+    runner.expect(
+        result.get("margin") == {"next": "B",
+                                 "next_distance": "0.060126",
+                                 "value": "+0.051529",
+                                 "word": "declared_separated"},
+        "probe_observe: the margin does not match the sample")
+    runner.expect(
+        result.get("references") == [
+            {"name": "A", "distance": "0.008597", "s_ref": "0.021300",
+             "rank": 1},
+            {"name": "B", "distance": "0.060126", "s_ref": "0.011617",
+             "rank": 2}],
+        "probe_observe: the reference rows do not match the sample")
+    per_cell = result.get("per_cell") or []
+    runner.expect(
+        [row["distances"]["A"] for row in per_cell]
+        == ["0.010546", "0.007947", "0.007299"]
+        and [row["distances"]["B"] for row in per_cell]
+        == ["0.084675", "0.029049", "0.066654"],
+        "probe_observe: the per-cell distances do not match the sample")
+    runner.expect(
+        [row["cell"] for row in (result.get("top_cells") or [])]
+        == ["p01", "p02"]
+        and [row["contribution"]
+             for row in (result.get("top_cells") or [])]
+        == ["0.003515", "0.002649"],
+        "probe_observe: the top cells do not match the sample")
+    runner.expect(
+        len(reply.get("inputs") or []) == 3
+        and all(len(row.get("sha256") or "") == 64
+                for row in reply.get("inputs") or []),
+        "probe_observe: the input checksums do not ride")
+
+    too_few = runner.request({
+        "jsonrpc": "2.0", "id": 61, "method": "tools/call",
+        "params": {"name": "probe_observe",
+                   "arguments": {"analysis": "stability",
+                                 "observations": ["probe/obs.json"]}},
+    })
+    too_few_payload = (too_few.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(
+        too_few_payload.get("exit_code") == 2
+        and (too_few_payload.get("result") or {}).get("status")
+        == "too_few_samples",
+        "probe_observe: the default stability does not answer "
+        "too_few_samples with the exit code")
+
+    measured = runner.request({
+        "jsonrpc": "2.0", "id": 62, "method": "tools/call",
+        "params": {"name": "probe_observe",
+                   "arguments": {"analysis": "stability",
+                                 "observations": ["probe/obs.json"],
+                                 "min_samples": 5, "min_cells": 2}},
+    })
+    measured_payload = (measured.get("result") or {}).get(
+        "structuredContent") or {}
+    measured_result = measured_payload.get("result") or {}
+    runner.expect(
+        measured_payload.get("exit_code") == 0
+        and measured_result.get("noise") == "0.013012"
+        and [row["noise"] for row in measured_result.get("per_cell") or []]
+        == ["0.039036", "0.000000", "0.000000"],
+        "probe_observe: the stability answer does not match the sample")
+
+    coverage = runner.request({
+        "jsonrpc": "2.0", "id": 63, "method": "tools/call",
+        "params": {"name": "probe_observe",
+                   "arguments": {"analysis": "coverage",
+                                 "observations": ["probe/obs2.json"],
+                                 "references": refs}},
+    })
+    coverage_payload = (coverage.get("result") or {}).get(
+        "structuredContent") or {}
+    coverage_rows = ((coverage_payload.get("result") or {})
+                     .get("references") or [])
+    runner.expect(
+        coverage_payload.get("exit_code") == 0
+        and len(coverage_rows) == 2
+        and all(row.get("unseen_samples") == 1
+                and row.get("unseen_share") == "0.033333"
+                and [cell["cell"] for cell in row.get("per_cell") or []]
+                == ["p03"]
+                for row in coverage_rows),
+        "probe_observe: the coverage answer does not match the sample")
+
+    series = runner.request({
+        "jsonrpc": "2.0", "id": 64, "method": "tools/call",
+        "params": {"name": "probe_observe",
+                   "arguments": {"analysis": "series",
+                                 "observations": ["probe/obs.json",
+                                                  "probe/obs2.json"],
+                                 "references": refs, "declare": "A",
+                                 "min_samples": 5, "min_cells": 2,
+                                 "gaps": True}},
+    })
+    series_payload = (series.get("result") or {}).get(
+        "structuredContent") or {}
+    series_rows = ((series_payload.get("result") or {}).get("rows") or [])
+    runner.expect(
+        series_payload.get("exit_code") == 1
+        and len(series_rows) == 2
+        and [row.get("room") for row in series_rows]
+        == ["+0.025715", "-0.011777"]
+        and [row.get("room_change") for row in series_rows]
+        == [None, "-0.037492"]
+        and [row.get("distance") for row in series_rows]
+        == ["0.008597", "0.084264"],
+        "probe_observe: the series rows do not match the sample")
+
+    # the answer words stay out of every reply, the wrong keys answer
+    # with the closed word, and the recordings keep their bytes; the
+    # words scan in the JSON string form (the bare letters would meet
+    # declared, which every compare reply carries)
+    for payload in (reply, too_few_payload, measured_payload,
+                    coverage_payload, series_payload):
+        raw = json.dumps(payload, ensure_ascii=False)
+        runner.expect(
+            not any(json.dumps(word) in raw
+                    for word in _PROBE_ANSWER_WORDS),
+            "probe_observe: an answer word leaked into a reply")
+    wrong = runner.request({
+        "jsonrpc": "2.0", "id": 65, "method": "tools/call",
+        "params": {"name": "probe_observe",
+                   "arguments": {"analysis": "stability",
+                                 "observations": ["probe/obs.json"],
+                                 "top": 2}},
+    })
+    runner.expect(
+        ((wrong.get("result") or {}).get("structuredContent")
+         or {}).get("code") == "invalid_arguments",
+        "probe_observe: the top cells on the stability form do not "
+        "answer with the closed word")
+    declared = runner.request({
+        "jsonrpc": "2.0", "id": 66, "method": "tools/call",
+        "params": {"name": "probe_observe",
+                   "arguments": {"analysis": "compare",
+                                 "observations": ["probe/obs.json"],
+                                 "references": refs, "declare": "C"}},
+    })
+    declared_payload = ((declared.get("result") or {})
+                        .get("structuredContent") or {})
+    runner.expect(
+        declared_payload.get("code") == "invalid_arguments"
+        and declared_payload.get("detail")
+        == "declared_not_in_references",
+        "probe_observe: the declared name outside the references does "
+        "not answer with the engine's word in the detail field")
+
+    runner.expect(
+        _tree_digest(root) == before,
+        "probe_observe: the recordings changed")
+
+
 def _run() -> tuple:
     runner = None
     try:
@@ -569,7 +873,7 @@ def _run() -> tuple:
                                or [])]
             runner.expect(
                 names == [t["name"] for t in TOOL_DEFS],
-                "tools/list: the tool list does not match the sixteen "
+                "tools/list: the tool list does not match the seventeen "
                 "tools")
 
             prepared = runner.request({
@@ -967,8 +1271,23 @@ def _run() -> tuple:
                 submissions_runner.close()
             if submissions_runner.problems:
                 raise _Difference(submissions_runner.problems)
+
+            # the distribution observation rides its own sample root,
+            # so the established checks above keep theirs
+            probe_root = _build_probe_fixture(base)
+            probe_out = base / "probe-out"
+            probe_out.mkdir()
+            probe_runner = _Runner(
+                Spaces([str(probe_root)], str(probe_out)))
+            try:
+                _run_probe_checks(probe_runner)
+            finally:
+                probe_runner.close()
+            if probe_runner.problems:
+                raise _Difference(probe_runner.problems)
             return (runner.checks + notes_runner.checks
-                    + submissions_runner.checks, first_dir)
+                    + submissions_runner.checks + probe_runner.checks,
+                    first_dir)
     finally:
         if runner is not None:
             runner.close()

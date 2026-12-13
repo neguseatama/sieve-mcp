@@ -1,4 +1,4 @@
-"""The sixteen tool handlers.
+"""The seventeen tool handlers.
 
 Every handler takes the arguments object, returns the response payload
 (a plain dict - the protocol layer sends it as ``structuredContent`` and
@@ -21,7 +21,12 @@ and the tag names ride as they are in every mode.  The cohort tool of
 the 0.6.0 round answers with the receipt's summary, the pair rows
 rebuilt to the closed keys, the digest and the handoff file names
 alone: the body text and the excerpts stay out, and the human report
-lands in the run's local/ folder, which no readable tool opens.
+lands in the run's local/ folder, which no readable tool opens.  The
+distribution observation of the 0.7.0 round rides the probe CLI in
+this process with both standard-output layers swapped away: the reply
+carries the engine's own distances, noise, margin, ranks and room
+numbers, the input file names with their checksums, and the engine's
+error words alone - the answer strings never leave the engine.
 """
 
 import hashlib
@@ -32,6 +37,8 @@ import tempfile
 from pathlib import Path
 
 import sieve_notes
+import sieve_probe
+import sieve_probe.cli
 import sieve_tray
 
 from .errors import ToolError
@@ -81,6 +88,15 @@ EXPORT_MATH_WORDS = ("raw", "mathml")
 # the export output names the engines fix themselves: they carry no
 # original name, so the numbered names leave them as they are
 EXPORT_FIXED_OUTPUT_NAMES = ("notes.epub",)
+
+# the analyses of the distribution observation (the closed set the
+# probe CLI answers; the engine names no constant for them)
+PROBE_ANALYSES = ("compare", "stability", "coverage", "series")
+
+# the probe's own words ride the reply's detail field alone: the
+# prefixes its error lines carry
+PROBE_FORMAT_PREFIX = "format_error: "
+PROBE_USAGE_PREFIX = "usage_error: "
 
 
 def _numbered_mapping(outdir: Path, tool: str, pairs: dict) -> None:
@@ -133,6 +149,7 @@ TOOL_NAMES = (
     "list_vault_attachments",
     "map_vault_graph",
     "compare_submissions",
+    "probe_observe",
 )
 
 
@@ -236,6 +253,24 @@ def _run_engine(fn):
         raise ToolError("run_failed") from None
 
 
+def _run_probe(argv):
+    """One probe CLI run inside this process, with both standard-output
+    layers swapped away: the protocol channel keeps its reserved
+    descriptor the whole time, and the CLI's own writes land in the
+    sinks (its ``emit`` goes through ``sys.stdout.buffer``, so the
+    sink's buffer is the vessel the answer is read back from).
+    Returns (exit code, output bytes, error bytes); every failure -
+    including the argument parser's own exit - becomes the closed
+    run_failed word."""
+    try:
+        with isolated_stdio() as (out_sink, err_sink):
+            code = sieve_probe.cli.main(list(argv))
+            return (code, out_sink.buffer.value(),
+                    err_sink.buffer.value())
+    except (Exception, SystemExit):  # noqa: BLE001 - the closed word
+        raise ToolError("run_failed") from None
+
+
 def _count_folder_files(target: Path, *, exclude_vault: bool) -> int:
     # the Tray walk is the same scan the engines run - the vault
     # folders are pruned by the Gate's ingest flag, never by a local list
@@ -289,6 +324,7 @@ class ToolLayer:
             "list_vault_attachments": self.list_vault_attachments,
             "map_vault_graph": self.map_vault_graph,
             "compare_submissions": self.compare_submissions,
+            "probe_observe": self.probe_observe,
         }
         handler = handlers.get(name)
         if handler is None:
@@ -934,7 +970,7 @@ class ToolLayer:
         _reject_unknown(args, {"path", "format", "aliases", "theme",
                                "math", "embeds", "toc", "name",
                                "tag_pages", "date_pages",
-                               "speaker_notes"})
+                               "speaker_notes", "footnotes"})
         path_arg = _req_str(args, "path")
         fmt = _req_str(args, "format")
         if fmt not in EXPORT_FORMATS:
@@ -949,6 +985,10 @@ class ToolLayer:
         embeds = _opt_str(args, "embeds")
         if embeds is not None \
                 and embeds not in sieve_notes.EXPORT_SITE_EMBEDS:
+            raise ToolError("invalid_arguments")
+        footnotes = _opt_str(args, "footnotes")
+        if footnotes is not None \
+                and footnotes not in sieve_notes.EXPORT_FOOTNOTES:
             raise ToolError("invalid_arguments")
         toc = _opt_bool(args, "toc")
         tag_pages = _opt_bool(args, "tag_pages")
@@ -1001,7 +1041,7 @@ class ToolLayer:
             result = self._export_engine_run(target, fmt, stage, aliases,
                                              theme, math, embeds, toc,
                                              tag_pages, date_pages,
-                                             speaker_notes)
+                                             speaker_notes, footnotes)
             handoff = outdir / "handoff"
             handoff.mkdir()
             renames = self._export_place(stage, handoff)
@@ -1020,11 +1060,13 @@ class ToolLayer:
 
     def _export_engine_run(self, target: Path, fmt: str, stage: Path,
                            aliases: bool, theme, math, embeds, toc,
-                           tag_pages, date_pages, speaker_notes) -> dict:
+                           tag_pages, date_pages, speaker_notes,
+                           footnotes) -> dict:
         """One engine export into the stage folder: a folder rides the
         vault forms, one note rides the note forms (the note's own
         folder is the vault, so the produced name is the note's).
-        Only the provided options ride."""
+        Only the provided options ride; the footnotes word rides every
+        form."""
         if target.is_dir():
             vault = target
             if fmt == "html":
@@ -1041,11 +1083,15 @@ class ToolLayer:
                     options["tag_pages"] = tag_pages
                 if date_pages is not None:
                     options["date_pages"] = date_pages
+                if footnotes is not None:
+                    options["footnotes"] = footnotes
                 return _run_engine(lambda: sieve_notes.export_vault(
                     vault, stage, aliases=aliases, **options))
             options = {}
             if math is not None:
                 options["math"] = math
+            if footnotes is not None:
+                options["footnotes"] = footnotes
             return _run_engine(lambda: sieve_notes.export_epub(
                 vault, stage / "notes.epub", aliases=aliases, **options))
         vault = target.parent
@@ -1060,6 +1106,8 @@ class ToolLayer:
                 options["embeds"] = embeds
             if toc is not None:
                 options["toc"] = toc
+            if footnotes is not None:
+                options["footnotes"] = footnotes
             return _run_engine(lambda: sieve_notes.export_html(
                 vault, note_rel, stage, aliases=aliases, **options))
         if fmt == "slides":
@@ -1070,11 +1118,15 @@ class ToolLayer:
                 options["math"] = math
             if speaker_notes is not None:
                 options["speaker_notes"] = speaker_notes
+            if footnotes is not None:
+                options["footnotes"] = footnotes
             return _run_engine(lambda: sieve_notes.export_slides(
                 vault, note_rel, stage, aliases=aliases, **options))
         options = {}
         if math is not None:
             options["math"] = math
+        if footnotes is not None:
+            options["footnotes"] = footnotes
         return _run_engine(lambda: sieve_notes.export_epub(
             vault, stage / "notes.epub", aliases=aliases, **options))
 
@@ -1407,6 +1459,244 @@ class ToolLayer:
         if len(pairs_src) > COHORT_PAIRS_CAP:
             payload["truncated"] = True
         return payload
+
+    # --- probe_observe ----------------------------------------------------
+
+    def probe_observe(self, args) -> dict:
+        """The distribution observation: the probe CLI answers how
+        close a recording's one-word answers stay to declared
+        reference recordings, and the reply carries the engine's own
+        distances, noise, margin, ranks and room numbers, the input
+        file names with their checksums and the exit code alone - the
+        answer strings never enter the reply.  Nothing is written:
+        the observation and the reference files keep their bytes."""
+        _reject_unknown(args, {"analysis", "observations", "references",
+                               "declare", "min_samples", "min_cells",
+                               "top", "gaps"})
+        analysis = _req_str(args, "analysis")
+        if analysis not in PROBE_ANALYSES:
+            raise ToolError("invalid_arguments")
+        observations = _opt_str_list(args, "observations")
+        if not observations:
+            raise ToolError("invalid_arguments")
+        # the count the analysis takes: the compare, the coverage and
+        # the stability ride one recording, the series rides two or more
+        if analysis == "series":
+            if len(observations) < 2:
+                raise ToolError("invalid_arguments")
+        elif len(observations) != 1:
+            raise ToolError("invalid_arguments")
+        references = args.get("references")
+        ref_specs = None
+        if references is not None:
+            if not isinstance(references, list) or not references:
+                raise ToolError("invalid_arguments")
+            ref_specs = []
+            seen_names = set()
+            for entry in references:
+                if not isinstance(entry, dict) \
+                        or set(entry.keys()) != {"name", "path"}:
+                    raise ToolError("invalid_arguments")
+                ref_name = entry["name"]
+                ref_path = entry["path"]
+                if not isinstance(ref_name, str) or not ref_name \
+                        or "=" in ref_name \
+                        or not isinstance(ref_path, str) or not ref_path:
+                    raise ToolError("invalid_arguments")
+                if ref_name in seen_names:
+                    raise ToolError("invalid_arguments")
+                seen_names.add(ref_name)
+                ref_specs.append((ref_name, ref_path))
+        declare = _opt_str(args, "declare")
+        min_samples = _opt_int_min1(args, "min_samples")
+        min_cells = _opt_int_min1(args, "min_cells")
+        top = _opt_int_min1(args, "top")
+        gaps = _opt_bool(args, "gaps")
+        # the combinations the analyses do not take answer before any
+        # run: the declared name rides the compare and the series
+        # forms, the references ride every form but the stability, the
+        # thresholds ride every form but the coverage, the top cells
+        # ride the compare form, the room rows ride the series form
+        if (declare is not None) != (analysis in ("compare", "series")):
+            raise ToolError("invalid_arguments")
+        if analysis == "stability":
+            if ref_specs is not None:
+                raise ToolError("invalid_arguments")
+        elif ref_specs is None:
+            raise ToolError("invalid_arguments")
+        if min_samples is not None or min_cells is not None:
+            if analysis == "coverage":
+                raise ToolError("invalid_arguments")
+        if top is not None and analysis != "compare":
+            raise ToolError("invalid_arguments")
+        if gaps is not None and analysis != "series":
+            raise ToolError("invalid_arguments")
+        # the paths answer before the engine runs: every recording
+        # must sit inside a root as a regular file
+        observation_reals = []
+        for raw in observations:
+            real, _rel = resolve_data(raw, self.spaces, need="file")
+            if real.stat().st_size > self.spaces.max_file_bytes:
+                raise ToolError("too_large")
+            observation_reals.append(real)
+        reference_reals = []
+        for _ref_name, ref_path in (ref_specs or []):
+            real, _rel = resolve_data(ref_path, self.spaces, need="file")
+            if real.stat().st_size > self.spaces.max_file_bytes:
+                raise ToolError("too_large")
+            reference_reals.append(real)
+        argv = [analysis]
+        argv.extend(str(real) for real in observation_reals)
+        for (ref_name, _ref_path), real in zip(ref_specs or [],
+                                               reference_reals):
+            argv.extend(["--reference", "%s=%s" % (ref_name, real)])
+        if declare is not None:
+            argv.extend(["--declare", declare])
+        if min_samples is not None:
+            argv.extend(["--min-samples", str(min_samples)])
+        if min_cells is not None:
+            argv.extend(["--min-cells", str(min_cells)])
+        if top is not None:
+            argv.extend(["--top", str(top)])
+        if gaps:
+            argv.append("--gaps")
+        argv.extend(["--format", "json"])
+        code, out_bytes, err_bytes = _run_probe(argv)
+        document = self._probe_document(code, out_bytes, err_bytes)
+        reply = {
+            "analysis": analysis,
+            "exit_code": code,
+            "inputs": self._probe_inputs(document, analysis,
+                                         observation_reals,
+                                         reference_reals),
+            "result": self._probe_result(document, analysis),
+        }
+        if self.numbered:
+            self._probe_number(reply, analysis, observation_reals,
+                               reference_reals)
+        return reply
+
+    @staticmethod
+    def _probe_document(code, out_bytes, err_bytes) -> dict:
+        """The probe's JSON answer, or the closed word its own error
+        line carries: a format or a usage error maps to the fixed
+        invalid-arguments word, and the engine's word rides the detail
+        field alone (the file content stays out)."""
+        out_text = out_bytes.decode("utf-8", "replace")
+        try:
+            document = json.loads(out_text)
+        except ValueError:
+            document = None
+        if isinstance(document, dict) \
+                and "probe_version" in document:
+            return document
+        word = None
+        for line in out_text.splitlines():
+            if line.startswith(PROBE_FORMAT_PREFIX):
+                word = line[len(PROBE_FORMAT_PREFIX):].strip()
+        for line in err_bytes.decode("utf-8", "replace").splitlines():
+            if line.startswith(PROBE_USAGE_PREFIX):
+                word = line[len(PROBE_USAGE_PREFIX):].strip()
+        if word:
+            raise ToolError("invalid_arguments", detail=word)
+        raise ToolError("run_failed")
+
+    def _probe_inputs(self, document, analysis, observation_reals,
+                      reference_reals) -> list:
+        """The input rows of the reply: the engine's own checksum
+        rows, the stability's single input riding as a one-row list."""
+        if analysis == "stability":
+            rows = [document.get("input") or {}]
+        else:
+            rows = list(document.get("inputs") or [])
+        return rows
+
+    def _probe_result(self, document, analysis) -> dict:
+        """The rebuilt result: the keys the reply carries, the engine's
+        own numbers as its strings gave them."""
+        if analysis == "compare":
+            result = {"status": document["status"],
+                      "nearest": document["nearest"],
+                      "common_cells": document["common_cells"]}
+            if document["status"] == "too_few_samples":
+                return result
+            result["s_obs"] = document["s_obs"]
+            if "margin" in document:
+                result["margin"] = document["margin"]
+            result["references"] = [
+                {"name": row["name"], "rank": row["rank"],
+                 "distance": row["distance"], "s_ref": row["s_ref"]}
+                for row in document["references"]]
+            result["per_cell"] = document["per_cell"]
+            if "top_cells" in document:
+                result["top_cells"] = document["top_cells"]
+            return result
+        if analysis == "stability":
+            result = {"status": document["status"]}
+            if "noise" in document:
+                result["noise"] = document["noise"]
+            result["cells"] = document["cells"]
+            result["per_cell"] = document["per_cell"]
+            return result
+        if analysis == "coverage":
+            return {"references": [
+                {"name": row["name"], "samples": row["samples"],
+                 "unseen_samples": row["unseen_samples"],
+                 "unseen_share": row["unseen_share"],
+                 "per_cell": row["per_cell"]}
+                for row in document["references"]]}
+        # series
+        rows = []
+        for row in document["rows"]:
+            entry = {"index": row["index"], "file": row["file"],
+                     "label": row["label"],
+                     "collected_on": row["collected_on"],
+                     "status": row["status"], "nearest": row["nearest"]}
+            if "margin" in row:
+                entry["margin"] = row["margin"]
+            if "distance" in row:
+                entry["distance"] = row["distance"]
+                entry["s_obs"] = row["s_obs"]
+                entry["s_ref"] = row["s_ref"]
+            if "room" in row:
+                entry["room"] = row["room"]
+                entry["room_change"] = row["room_change"]
+            rows.append(entry)
+        return {"declared": document["declared"], "rows": rows}
+
+    def _probe_number(self, reply, analysis, observation_reals,
+                      reference_reals) -> None:
+        """The numbered names of the observation reply: one counter
+        over the files in the inputs' order (the observations first,
+        the references after, the same file keeping its number), the
+        four-digit forms riding the inputs and the series rows, the
+        user-given reference names staying as they are."""
+        numbers = {}
+        counter = 0
+        for real in list(observation_reals) + list(reference_reals):
+            if real not in numbers:
+                counter += 1
+                numbers[real] = "%04d" % counter
+        for row, real in zip(reply["inputs"],
+                             list(observation_reals)
+                             + list(reference_reals)):
+            if isinstance(row, dict) and isinstance(row.get("file"), str):
+                row["file"] = numbers[real]
+            # the series' observation rows name the recording twice:
+            # the name carries the file's number too, the compare's
+            # name rides the engine's own constant and stays
+            if (analysis == "series" and isinstance(row, dict)
+                    and isinstance(row.get("name"), str)
+                    and row.get("role") == "observation"):
+                row["name"] = numbers[real]
+        if analysis == "series":
+            for row in reply["result"]["rows"]:
+                position = row["index"] - 1
+                if 0 <= position < len(observation_reals):
+                    real = observation_reals[position]
+                    row["file"] = numbers[real]
+                    if row["label"] is not None:
+                        row["label"] = numbers[real]
 
     # --- observe_hidden_text --------------------------------------------
 

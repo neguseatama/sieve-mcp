@@ -145,6 +145,14 @@ _TOOL_DESCRIPTIONS = {
         "body text and the excerpts stay out of the reply, and the "
         "human report lands in the run's local/ folder, which no "
         "readable tool opens.",
+    "probe_observe":
+        "Observe how close a recording's distribution of one-word "
+        "answers stays to declared reference recordings, writing "
+        "nothing: the distances, the noise, the margin, the ranks and "
+        "the per-cell numbers ride as the engine's own numbers, words "
+        "and file names with checksums alone - the answer strings "
+        "never enter the reply, and the probe's own error words ride "
+        "the detail field.",
 }
 
 _TOOL_SCHEMAS = {
@@ -442,6 +450,57 @@ _TOOL_SCHEMAS = {
         "required": ["path"],
         "additionalProperties": False,
     },
+    "probe_observe": {
+        "type": "object",
+        "properties": {
+            "analysis": {"type": "string",
+                         "description": "compare, stability, coverage "
+                                        "or series."},
+            "observations": {"type": "array", "items": {"type": "string"},
+                             "description": "The recording files inside "
+                                            "a root: one of them, two or "
+                                            "more for series."},
+            "references": {"type": "array",
+                           "items": {
+                               "type": "object",
+                               "properties": {
+                                   "name": {"type": "string",
+                                            "description": "The "
+                                                           "reference's "
+                                                           "own name."},
+                                   "path": {"type": "string",
+                                            "description": "The "
+                                                           "reference "
+                                                           "file inside "
+                                                           "a root."},
+                               },
+                               "required": ["name", "path"],
+                               "additionalProperties": False,
+                           },
+                           "description": "The named reference "
+                                          "recordings (compare, "
+                                          "coverage and series)."},
+            "declare": {"type": "string",
+                        "description": "The name of the declared "
+                                       "reference (compare and "
+                                       "series)."},
+            "min_samples": {"type": "integer",
+                            "description": "The per-cell sample floor "
+                                           "(optional)."},
+            "min_cells": {"type": "integer",
+                          "description": "The shared-cell floor "
+                                         "(optional)."},
+            "top": {"type": "integer",
+                    "description": "List the top cells by distance - "
+                                   "the compare analysis only "
+                                   "(optional)."},
+            "gaps": {"type": "boolean",
+                     "description": "Add the room rows - the series "
+                                    "analysis only (optional)."},
+        },
+        "required": ["analysis", "observations"],
+        "additionalProperties": False,
+    },
 }
 
 TOOL_DEFS = [
@@ -467,6 +526,7 @@ TOOL_DEFS = [
         "list_vault_attachments",
         "map_vault_graph",
         "compare_submissions",
+        "probe_observe",
     )
 ]
 
@@ -515,7 +575,10 @@ def tool_call_payload(layer, name, arguments) -> dict:
     try:
         return layer.call(name, arguments)
     except ToolError as e:
-        return {"ok": False, "code": e.code, "message": e.message}
+        payload = {"ok": False, "code": e.code, "message": e.message}
+        if e.detail:
+            payload["detail"] = e.detail
+        return payload
     except Exception:  # noqa: BLE001 - the closed word carries it
         from .errors import MESSAGES
         return {"ok": False, "code": "run_failed",

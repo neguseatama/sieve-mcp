@@ -29,13 +29,20 @@ MESSAGES = {
 
 
 class ToolError(Exception):
-    """One tool failure with a closed word and a fixed sentence."""
+    """One tool failure with a closed word and a fixed sentence.
 
-    def __init__(self, code: str, message: str | None = None):
+    ``detail`` carries one closed word of an engine's own vocabulary
+    (the probe CLI's format and usage words), never a path, a file
+    name or a piece of file content - it rides nothing when no engine
+    word answers."""
+
+    def __init__(self, code: str, message: str | None = None,
+                 detail: str | None = None):
         if code not in CODES:
             code = "run_failed"
         self.code = code
         self.message = message or MESSAGES[code]
+        self.detail = detail
         super().__init__(self.message)
 
 
