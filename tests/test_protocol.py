@@ -36,7 +36,8 @@ def _init_and_list(server):
                      "pack_handoff", "check_reply",
                      "observe_vault", "export_notes",
                      "list_vault_tags", "list_vault_attachments",
-                     "map_vault_graph", "compare_submissions"]
+                     "map_vault_graph", "compare_submissions",
+                     "probe_observe"]
     return listed
 
 
@@ -73,7 +74,8 @@ def test_mct01_sdk_client_full_flow(root_dir, out_dir):
                                  "list_vault_tags",
                                  "list_vault_attachments",
                                  "map_vault_graph",
-                                 "compare_submissions"]
+                                 "compare_submissions",
+                                 "probe_observe"]
                 for t in listed.tools:
                     assert t.description
                     assert t.input_schema["type"] == "object"
@@ -273,7 +275,7 @@ def test_mct13_real_run_gate_keeps_the_protocol_flow(root_dir, out_dir):
         assert read["structuredContent"]["ok"] is True
         server.send({"jsonrpc": "2.0", "id": 6, "method": "tools/list"})
         listed = server.recv()["result"]
-        assert len(listed["tools"]) == 16
+        assert len(listed["tools"]) == 17
         server.send({"jsonrpc": "2.0", "id": 7, "method": "ping"})
         assert server.recv()["result"] == {}
         rest_out, rest_err = server.finish()

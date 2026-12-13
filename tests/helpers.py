@@ -273,6 +273,89 @@ def build_submissions_fixture(root: Path) -> None:
         "common.\n", encoding="utf-8", newline="\n")
 
 
+# the measured distributions of the probe sample: three cells, ten
+# one-word answers per file, the observation following the declared
+# reference A with one wobble, the second observation switching to the
+# other reference's pattern with one answer A and B never show, and the
+# two references riding two fixed patterns.  Every measured value the
+# replies carry rides these answers exactly.
+PROBE_ANSWERS = {
+    "obs": {
+        "p01": ["seven", "seven", "seven", "seven", "three", "seven",
+                "three", "three", "five", "five"],
+        "p02": ["seven", "seven", "seven", "seven", "seven", "seven",
+                "three", "three", "three", "three"],
+        "p03": ["blue", "blue", "blue", "blue", "blue", "blue",
+                "apple", "apple", "apple", "apple"],
+    },
+    "obs2": {
+        "p01": ["seven", "seven", "three", "three", "three", "three",
+                "three", "three", "five", "five"],
+        "p02": ["seven", "seven", "seven", "seven", "three", "seven",
+                "three", "three", "three", "three"],
+        "p03": ["blue", "blue", "apple", "blue", "apple", "apple",
+                "apple", "apple", "green", "apple"],
+    },
+    "refA": {
+        "p01": ["seven", "seven", "seven", "seven", "seven", "seven",
+                "three", "three", "five", "five"],
+        "p02": ["seven", "seven", "seven", "seven", "seven", "seven",
+                "three", "seven", "three", "three"],
+        "p03": ["blue", "blue", "blue", "blue", "apple", "blue",
+                "apple", "apple", "apple", "apple"],
+    },
+    "refB": {
+        "p01": ["seven", "seven", "three", "three", "three", "three",
+                "three", "three", "five", "five"],
+        "p02": ["seven", "seven", "seven", "seven", "three", "three",
+                "three", "three", "three", "three"],
+        "p03": ["blue", "blue", "apple", "blue", "apple", "apple",
+                "apple", "apple", "apple", "apple"],
+    },
+}
+PROBE_LABELS = {"obs": "O", "obs2": "O2", "refA": "A", "refB": "B"}
+PROBE_COLLECTED_ON = "2026-12-01"
+
+
+def probe_recording(name: str) -> dict:
+    """One probe observation document of the sample, in the fixed
+    sample order."""
+    samples = []
+    for cell in ("p01", "p02", "p03"):
+        for index, answer in enumerate(PROBE_ANSWERS[name][cell]):
+            samples.append({"cell": cell, "sample": index,
+                            "answer": answer})
+    return {
+        "probe_obs_version": 1,
+        "meta": {"label": PROBE_LABELS[name],
+                 "collected_on": PROBE_COLLECTED_ON},
+        "samples": samples,
+    }
+
+
+def build_probe_fixture(root: Path) -> None:
+    """The probe folder the distribution observation rides: four
+    recordings under probe/, ten answers per cell.  newline='\n' pins
+    the bytes on every host (the reply carries the input checksums)."""
+    probe = root / "probe"
+    probe.mkdir(parents=True)
+    for name in ("obs", "obs2", "refA", "refB"):
+        text = json.dumps(probe_recording(name), ensure_ascii=True,
+                          indent=2) + "\n"
+        (probe / ("%s.json" % name)).write_text(text, encoding="utf-8",
+                                                newline="\n")
+
+
+def build_footnotes_fixture(root: Path) -> None:
+    """The note the footnotes option rides: two definitions that sit
+    one after another with no blank line between them, both used."""
+    fx = root / "fx"
+    fx.mkdir(parents=True)
+    (fx / "fn.md").write_text(
+        "---\ntitle: 脚注\n---\n\n本文[^a]と続き[^b]。\n\n"
+        "[^a]: 甲\n[^b]: 乙\n", encoding="utf-8", newline="\n")
+
+
 class ServerProc:
     """A raw byte-level server process: no text mode, no newline
     translation, explicit UTF-8 everywhere."""

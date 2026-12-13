@@ -1,4 +1,4 @@
-"""MC-T11 (the package carries the two Sieve runtime dependencies and
+"""MC-T11 (the package carries the Sieve runtime dependencies and
 a fresh venv runs the self-check from the wheel) and MC-T12 (the
 version pins, the docs, the public-text watch and the release wiring)."""
 
@@ -37,22 +37,24 @@ def _wheel_texts(wheel: Path) -> dict:
     return texts
 
 
-def test_mct11_wheel_metadata_declares_the_two_runtime_dependencies(
+def test_mct11_wheel_metadata_declares_the_runtime_dependencies(
         tmp_path):
     wheel = _build_wheel(tmp_path)
     meta = _wheel_texts(wheel)["METADATA"]
     requires = [ln for ln in meta.splitlines()
                 if ln.startswith("Requires-Dist:")]
     # the extras (pytest, mcp) ride the test extra - the runtime side
-    # is the two Sieve dependencies without an extra marker
+    # is the Sieve dependencies without an extra marker
     runtime = [ln for ln in requires if "extra ==" not in ln]
-    assert len(runtime) == 2, requires
+    assert len(runtime) == 3, requires
     # the specifier order follows the wheel's own normalization, so the
     # bounds ride the line without a fixed ordering
     notes = next(ln for ln in runtime if "sieve-notes" in ln)
     tray = next(ln for ln in runtime if "sieve-tray" in ln)
-    for ln, floor, ceiling in ((notes, "0.18.0", "<1"),
-                               (tray, "2.6.0", "<3")):
+    probe = next(ln for ln in runtime if "sieve-probe" in ln)
+    for ln, floor, ceiling in ((notes, "0.19.1", "<1"),
+                               (tray, "2.6.0", "<3"),
+                               (probe, "0.6.0", "<1")):
         assert floor in ln and ceiling in ln, ln
     assert "Requires-Python: >=3.10" in meta
     entries = _wheel_texts(wheel)["entry_points.txt"]

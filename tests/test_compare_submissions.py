@@ -317,8 +317,9 @@ def test_csh60_the_wire_answers_the_measured_values(tmp_path):
                      "method": "notifications/initialized"})
         server.send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         listed = server.recv()["result"]["tools"]
-        assert listed[-1]["name"] == "compare_submissions"
-        schema = listed[-1]["inputSchema"]
+        assert listed[-2]["name"] == "compare_submissions"
+        assert listed[-1]["name"] == "probe_observe"
+        schema = listed[-2]["inputSchema"]
         assert set(schema["properties"]) == {"path", "exclude_quotes",
                                              "exclude_bibliography",
                                              "name"}

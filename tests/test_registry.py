@@ -63,9 +63,11 @@ def test_mct17_the_dependencies_declare_upper_bounds():
     # the floor stays 2.6.0 (the first engine set the server needs) and
     # the ceiling stays inside the 2.x line, so a 3.x rewrite never
     # enters an install of this server unasked; the notes floor rides
-    # the 0.18.0 release that carries the export themes, the diagnose
-    # checks and the epub export the two vault tools use
+    # the 0.19.1 release that draws the consecutive footnote
+    # definitions the footnotes option renders, and the probe floor
+    # rides the 0.6.0 release whose CLI the observation calls
     assert '"sieve-tray>=2.6.0,<3"' in dep
-    assert '"sieve-notes>=0.18.0,<1"' in dep
-    # the runtime side stays the two Sieve dependencies without extras
-    assert dep.count('"') == 4, dep
+    assert '"sieve-notes>=0.19.1,<1"' in dep
+    assert '"sieve-probe>=0.6.0,<1"' in dep
+    # the runtime side stays the Sieve dependencies without extras
+    assert dep.count('"') == 6, dep

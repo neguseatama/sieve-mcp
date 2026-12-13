@@ -1,8 +1,8 @@
 """The release text and the shipped code agree: the wheel unpacks and
-its registry answers sixteen tools, and every tool, argument, reply key
-and word the CHANGELOG's newest section and the six tool chapters of
-the docs name exists in the shipped registry, the argument schemas,
-the live replies or the engine's own vocabulary."""
+its registry answers seventeen tools, and every tool, argument, reply
+key and word the CHANGELOG's newest section and the seven tool
+chapters of the docs name exists in the shipped registry, the argument
+schemas, the live replies or the engine's own vocabulary."""
 
 import json
 import re
@@ -13,12 +13,14 @@ from pathlib import Path
 
 import pytest
 
-from helpers import REPO_ROOT, build_submissions_fixture, \
-    build_vault_fixture, layer_for
+from helpers import REPO_ROOT, build_footnotes_fixture, \
+    build_probe_fixture, build_submissions_fixture, build_vault_fixture, \
+    layer_for
 
 NEW_TOOLS = ("observe_vault", "export_notes",
              "list_vault_tags", "list_vault_attachments",
-             "map_vault_graph", "compare_submissions")
+             "map_vault_graph", "compare_submissions",
+             "probe_observe")
 CLI_FLAGS = {"--root", "--out", "--numbered-names", "--self-check",
              "--print-config", "--max-read-chars", "--max-file-bytes",
              "--max-files"}
@@ -28,16 +30,20 @@ NAME_PATTERNS = (
 )
 FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                "raw", "mathml", "html", "epub", "slides", "ja",
+               "compare", "stability", "coverage", "series",
                "0001", "0002", "0001.html", "0001.slides.html",
                "pack.md", "pack-receipt.json", "/", ".slides.html",
                "<ノート名>.html", "<名前>.notes.html", "<name>.notes.html",
-               "sieve-notes>=0.18.0,<1", "sieve-tray>=2.6.0,<3",
-               "truncated",
+               "sieve-notes>=0.19.1,<1", "sieve-tray>=2.6.0,<3",
+               "sieve-probe>=0.6.0,<1", "truncated",
                "c1", "c2",
                "cohort-receipt.json", "cohort-report.html",
                "handoff/cohort-receipt.json", "local/cohort-report.html",
                "RED", "YELLOW", "GREEN", "sha256:", "en", "lang",
-               "ValueError", "run_cohort"}
+               "ValueError", "run_cohort",
+               "detail", "exit_code", "inputs", "result",
+               "format_error", "usage_error", "declared",
+               "not_json"}
 
 
 def _unpacked_wheel(tmp: Path) -> Path:
@@ -77,6 +83,22 @@ def _unpacked_sdist(tmp: Path) -> Path:
     return members[0]
 
 
+def _probe_words() -> set:
+    """The closed words of the probe engine, read from the installed
+    package (the engine's own constants, no copy here)."""
+    import sieve_probe.engine as probe_engine
+    import sieve_probe.cli as probe_cli
+    words = set()
+    for name in ("WITHIN", "BEYOND", "NEAREST_DECLARED", "NEAREST_OTHER",
+                 "TOO_FEW", "MEASURED", "DECLARED_SEPARATED",
+                 "CONFUSABLE", "OTHER_SEPARATED"):
+        words.add(getattr(probe_engine, name))
+    for name in ("DECLARED_NOT_IN_REFERENCES", "MISSING_REFERENCE",
+                 "DUPLICATE_REFERENCE_NAME", "INVALID_THRESHOLD"):
+        words.add(getattr(probe_cli, name))
+    return words
+
+
 def _registry_of(unpacked: Path) -> dict:
     code = ("import json, sieve_mcp_server.protocol as p;"
             "print(json.dumps({"
@@ -94,10 +116,14 @@ def _live_reply_keys(tmp: Path) -> set:
     root.mkdir()
     build_vault_fixture(root)
     build_submissions_fixture(root)
+    build_probe_fixture(root)
+    build_footnotes_fixture(root)
     out = tmp / "vault-out"
     out.mkdir()
     layer = layer_for(root, out)
     keys = set()
+    probe_refs = [{"name": "A", "path": "probe/refA.json"},
+                  {"name": "B", "path": "probe/refB.json"}]
 
     def walk(value):
         if isinstance(value, dict):
@@ -136,6 +162,33 @@ def _live_reply_keys(tmp: Path) -> set:
                                         "view": "folders"}))
     walk(layer.call("compare_submissions",
                     {"path": "cs", "exclude_quotes": True}))
+    walk(layer.call("probe_observe",
+                    {"analysis": "compare",
+                     "observations": ["probe/obs.json"],
+                     "references": probe_refs, "declare": "A",
+                     "min_samples": 5, "min_cells": 2, "top": 2}))
+    walk(layer.call("probe_observe",
+                    {"analysis": "stability",
+                     "observations": ["probe/obs2.json"],
+                     "min_samples": 5, "min_cells": 2}))
+    walk(layer.call("probe_observe",
+                    {"analysis": "coverage",
+                     "observations": ["probe/obs2.json"],
+                     "references": probe_refs}))
+    walk(layer.call("probe_observe",
+                    {"analysis": "series",
+                     "observations": ["probe/obs.json",
+                                      "probe/obs2.json"],
+                     "references": probe_refs, "declare": "A",
+                     "gaps": True}))
+    walk(layer.call("export_notes", {"path": "fx/fn.md",
+                                     "format": "html",
+                                     "footnotes": "render"}))
+    walk(layer.call("export_notes", {"path": "fx", "format": "epub",
+                                     "footnotes": "render"}))
+    walk(layer.call("export_notes", {"path": "fx/fn.md",
+                                     "format": "slides",
+                                     "footnotes": "render"}))
     return keys
 
 
@@ -163,28 +216,30 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     sdist_registry = _registry_of(_unpacked_sdist(tmp_path))
     assert sdist_registry["names"] == registry["names"]
     assert sdist_registry["schemas"] == registry["schemas"]
-    assert registry["names"][-6:] == list(NEW_TOOLS)
+    assert registry["names"][-7:] == list(NEW_TOOLS)
     schemas = registry["schemas"]
     live_keys = _live_reply_keys(tmp_path)
     engine_words = set(sieve_notes.DIAGNOSE_CHECKS) \
         | set(sieve_notes.EXPORT_THEMES) \
         | set(sieve_notes.EXPORT_SITE_EMBEDS) \
         | set(sieve_notes.EXPORT_SLIDES_SPEAKER_NOTES) \
-        | set(getattr(sieve_notes, "GRAPH_VIEWS", ()))
+        | set(sieve_notes.EXPORT_FOOTNOTES) \
+        | set(getattr(sieve_notes, "GRAPH_VIEWS", ())) \
+        | _probe_words()
     engine_named = {name for name in (
         "index_vault", "diagnose_vault", "export_html", "export_epub",
         "export_slides", "export_vault", "tags_vault",
         "attachments_vault", "graph_vault", "EXPORT_THEMES",
         "EXPORT_SITE_EMBEDS", "DIAGNOSE_CHECKS",
         "EXPORT_SLIDES_SPEAKER_NOTES", "GRAPH_VIEWS",
-        "run_cohort")
+        "EXPORT_FOOTNOTES", "run_cohort")
         if getattr(sieve_notes, name, None) is not None
         or getattr(sieve_tray, name, None) is not None}
     text = _section_text(tmp_path)
     tokens = set(re.findall(r"`([^`]+)`", text))
     # the newest section names the newest additions (the observe_vault
     # chapter rides the check beside them)
-    assert {"compare_submissions", "run_cohort"} <= tokens
+    assert {"probe_observe", "footnotes"} <= tokens
     # the other way around: the chapters of the docs name every
     # argument the shipped schemas carry for the new tools
     for name in NEW_TOOLS:
