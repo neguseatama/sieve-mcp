@@ -36,6 +36,12 @@ class _BytesSink:
     def writable(self) -> bool:
         return True
 
+    def value(self) -> bytes:
+        """The bytes written so far (the probe CLI answers through
+        ``sys.stdout.buffer``, so the buffer itself is the vessel the
+        observation reads back)."""
+        return bytes(self._buf)
+
 
 class _TextSink(io.TextIOBase):
     """The text-level sink: looks like a text stream (encoding, flush,

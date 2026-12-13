@@ -1,6 +1,39 @@
 # Changelog
 
+## [0.7.0] - 2026-12-13
+
+### Added
+- **`probe_observe`**: observes how close a recording's distribution
+  of one-word answers stays to declared reference recordings, over
+  the probe CLI called in this process (`compare`, `stability`,
+  `coverage`, `series`) - the distances, the noise, the margin, the
+  ranks and the per-cell numbers ride as the engine's own numbers and
+  words, the reply carries the exit code and the input file names
+  with their checksums, nothing is written, and the answer strings
+  never enter the reply.
+- **`probe_observe` errors**: the probe's own format and usage words
+  (`declared_not_in_references` and its kin) ride the reply's
+  `detail` field beside the closed `invalid_arguments` word, and
+  `--numbered-names` replaces the input file names and the series
+  rows' file and label with sequential numbers (the reference names
+  stay as the user gave them).
+- **`export_notes` footnotes**: the `raw` and `render` words ride all
+  three export forms - `render` draws the footnotes under the body
+  and the reply carries the engine's own counts (`rendered`,
+  `undefined`, `unused`); the omitted option passes no argument and
+  answers the same bytes as before.
+
+### Changed
+- The tool registry answers seventeen tools, and `--self-check` walks
+  the distribution observation over its own probe sample and the
+  footnotes option beside the established flow (122 checks).
+- The dependency floors move to `sieve-notes>=0.19.1,<1` (the release
+  that draws consecutive footnote definitions) and
+  `sieve-probe>=0.6.0,<1` (the release whose CLI the observation
+  assembles); the Tray floor stays `sieve-tray>=2.6.0,<3`.
+
 ## [0.6.0] - 2026-12-12
+
 
 ### Added
 - **`compare_submissions`**: compares the documents, the code and the
