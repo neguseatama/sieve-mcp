@@ -397,6 +397,9 @@ _TOOL_SCHEMAS = {
             "orientation": {"type": "string",
                             "description": "portrait or landscape - "
                                            "the html forms (optional)."},
+            "margin": {"type": "string",
+                       "description": "narrow, normal or wide - the "
+                                      "html forms (optional)."},
             "author": {"type": "string",
                        "description": "The book author - the epub "
                                       "form (optional)."},
@@ -407,6 +410,12 @@ _TOOL_SCHEMAS = {
                       "description": "The cover image inside the note "
                                      "folder, png, jpg, jpeg or gif - "
                                      "the epub form (optional)."},
+            "publisher": {"type": "string",
+                          "description": "The book publisher - the "
+                                         "epub form (optional)."},
+            "rights": {"type": "string",
+                       "description": "The book rights - the epub "
+                                      "form (optional)."},
             "name": {"type": "string",
                      "description": "The output folder name (optional)."},
         },

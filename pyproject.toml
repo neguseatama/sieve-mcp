@@ -26,9 +26,9 @@ requires-python = ">=3.10"
 # The distribution observation rides the probe CLI in this process:
 # the 0.6.0 floor is the release whose compare, stability, coverage
 # and series commands the tool assembles, and the notes floor rides
-# the 0.22.0 release that takes the print paper and the orientation,
-# the syntax color and the epub book options the export tool hands
-dependencies = ["sieve-notes>=0.22.0,<1", "sieve-tray>=2.6.0,<3", "sieve-probe>=0.6.0,<1"]
+# the 0.23.0 release that takes the print margin, the epub cover
+# page and the publisher and the rights the export tool hands
+dependencies = ["sieve-notes>=0.23.0,<1", "sieve-tray>=2.6.0,<3", "sieve-probe>=0.6.0,<1"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

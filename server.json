@@ -6,7 +6,7 @@
     "url": "https://github.com/neguseatama/sieve-mcp",
     "source": "github"
   },
-  "version": "0.8.0",
+  "version": "0.9.0",
   "icons": [
     {
       "src": "https://raw.githubusercontent.com/neguseatama/sieve-mcp/main/icon.png",
@@ -20,7 +20,7 @@
     {
       "registryType": "pypi",
       "identifier": "sieve-mcp-server",
-      "version": "0.8.0",
+      "version": "0.9.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

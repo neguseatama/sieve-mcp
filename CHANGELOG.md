@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.9.0] - 2026-12-14
+
+### Added
+- **`export_notes` print margin**: the `narrow`, `normal` and `wide`
+  words ride the html exports and land as the engine's own `@page`
+  margin rule after the paper rule (the engine refuses the word on
+  the other forms).
+- **`export_notes` epub publisher and rights**: the two texts ride
+  the book's metadata as `dc:publisher` and `dc:rights`, and the cover
+  reply carries the engine's `page` flag beside the path and the bytes
+  (the engine builds the cover page and its spine entry).
+
+### Changed
+- The dependency floor moves to `sieve-notes>=0.23.0,<1`: the syntax
+  color covers the engine's fourteen languages, and `--self-check`
+  walks the print margin and the book publisher and rights beside the
+  established flow (136 checks).
+
 ## [0.8.0] - 2026-12-14
 
 ### Added
