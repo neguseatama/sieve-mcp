@@ -24,7 +24,7 @@ from helpers import (REPO_ROOT, build_deck_fixture, build_fixture,
                      build_submissions_fixture, build_tags_fixture,
                      build_vault_fixture)
 
-PINNED_ENGINES = ["sieve-notes==0.19.1", "sieve-tray==2.19.0"]
+PINNED_ENGINES = ["sieve-notes==0.22.0", "sieve-tray==2.19.0"]
 
 # the scripted requests with a placeholder the driver fills from the
 # previous replies (the same filled line rides both servers)
@@ -132,7 +132,7 @@ def test_the_fifteen_established_tools_answer_the_050_bytes(tmp_path):
                            "clientInfo": {"name": "t", "version": "0"}}}
         init_new = json.loads(_exchange(server_new, init))
         init_old = json.loads(_exchange(server_old, init))
-        assert init_new["result"]["serverInfo"]["version"] == "0.7.0"
+        assert init_new["result"]["serverInfo"]["version"] == "0.8.0"
         assert init_old["result"]["serverInfo"]["version"] == "0.5.0"
         for server in (server_new, server_old):
             # the initialized notice is a notification: nothing answers

@@ -39,6 +39,16 @@ def _png_with_meta() -> bytes:
             + _png_chunk(b"IEND", b""))
 
 
+def _png_cover() -> bytes:
+    """A valid one-pixel png without metadata: the epub cover sample."""
+    ihdr = struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)
+    idat = zlib.compress(b"\x00\x40\x80\xc0")
+    return (b"\x89PNG\r\n\x1a\n"
+            + _png_chunk(b"IHDR", ihdr)
+            + _png_chunk(b"IDAT", idat)
+            + _png_chunk(b"IEND", b""))
+
+
 class _Difference(Exception):
     def __init__(self, problems):
         self.problems = problems
@@ -106,7 +116,9 @@ def _build_notes_fixture(base: Path) -> Path:
     """The sample the map tools and the export options ride: the tag
     vault (one frontmatter tag, one inline pair), the link vault (one
     resolved link, two content-identical notes, one unreferenced
-    attachment) and one speaker-notes deck."""
+    attachment), one speaker-notes deck, and the print, color and book
+    vault (one plain note, one toml code block, one valid cover
+    figure, one one-byte fake figure)."""
     root = base / "notes"
     vt = root / "vt"
     vt.mkdir(parents=True)
@@ -137,6 +149,15 @@ def _build_notes_fixture(base: Path) -> Path:
     (fx / "fn.md").write_text(
         "---\ntitle: 脚注\n---\n\n本文[^a]と続き[^b]。\n\n"
         "[^a]: 甲\n[^b]: 乙\n", encoding="utf-8", newline="\n")
+    px = root / "px"
+    (px / "figures").mkdir(parents=True)
+    (px / "paper.md").write_text("# 用紙\n\n本文。\n", encoding="utf-8",
+                                 newline="\n")
+    (px / "code.md").write_text(
+        "# 計算\n\n```toml\n[t]\nk = \"v\" # c\nb = true\nn = 3\n```\n",
+        encoding="utf-8", newline="\n")
+    (px / "figures" / "cover.png").write_bytes(_png_cover())
+    (px / "figures" / "u.png").write_bytes(b"x")
     return root
 
 
@@ -423,6 +444,134 @@ def _run_map_checks(runner) -> None:
          or {}).get("code") == "invalid_arguments",
         "export_notes: the unknown footnotes word does not answer with "
         "the closed word")
+
+    # the print paper and the orientation: the page rules ride the
+    # produced html (the print theme carries its fixed margin), the
+    # omitted options ride none, the wrong word and form refuse
+    exported_paper = runner.request({
+        "jsonrpc": "2.0", "id": 46, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "px/paper.md", "format": "html",
+                                 "theme": "print", "paper": "a4",
+                                 "orientation": "landscape"}},
+    })
+    xp = (exported_paper.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(
+        xp.get("ok") is True
+        and [f.get("name") for f in (xp.get("files") or [])]
+        == ["paper.html"],
+        "export_notes: the print paper export does not match the "
+        "sample")
+    paper_html = (runner.spaces.out / xp.get("output_dir")
+                  / "handoff" / "paper.html").read_text(encoding="utf-8")
+    runner.expect(
+        paper_html.count("@page{margin:18mm}") == 1
+        and paper_html.count("@page{size:A4 landscape}") == 1,
+        "export_notes: the page rules do not ride the produced html")
+    exported_paperless = runner.request({
+        "jsonrpc": "2.0", "id": 47, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "px/paper.md",
+                                 "format": "html"}},
+    })
+    xp2 = (exported_paperless.get("result") or {}).get(
+        "structuredContent") or {}
+    paperless_html = (runner.spaces.out / xp2.get("output_dir")
+                      / "handoff" / "paper.html").read_text(
+                          encoding="utf-8")
+    runner.expect(
+        xp2.get("ok") is True and "@page{" not in paperless_html
+        and "highlight" not in xp2 and "cover" not in xp2,
+        "export_notes: the omitted options do not answer the old "
+        "bytes")
+
+    # the book options: the cover numbers ride the reply (the path and
+    # the bytes), the author and the description stay inside the book,
+    # the fake figure, the wrong form and the wrong word refuse
+    exported_cover = runner.request({
+        "jsonrpc": "2.0", "id": 48, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "px", "format": "epub",
+                                 "author": "著者名",
+                                 "description": "説明",
+                                 "cover": "figures/cover.png"}},
+    })
+    xc = (exported_cover.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(
+        xc.get("ok") is True
+        and xc.get("cover") == {"path": "figures/cover.png",
+                                "bytes": len(_png_cover())}
+        and len(str(xc.get("sha256") or "")) == 64,
+        "export_notes: the cover numbers do not ride the reply")
+    runner.expect(
+        "author" not in xc and "description" not in xc,
+        "export_notes: the book texts ride the reply")
+    refused_fake = runner.request({
+        "jsonrpc": "2.0", "id": 49, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "px", "format": "epub",
+                                 "cover": "figures/u.png"}},
+    })
+    runner.expect(
+        ((refused_fake.get("result") or {}).get("structuredContent")
+         or {}).get("code") == "invalid_arguments",
+        "export_notes: the fake cover does not answer with the closed "
+        "word")
+    refused_book = runner.request({
+        "jsonrpc": "2.0", "id": 50, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "px/paper.md",
+                                 "format": "html",
+                                 "author": "著者名"}},
+    })
+    runner.expect(
+        ((refused_book.get("result") or {}).get("structuredContent")
+         or {}).get("code") == "invalid_arguments",
+        "export_notes: the book options on the html form do not answer "
+        "with the closed word")
+
+    # the syntax color: the engine's counts ride the reply, the
+    # unknown word and the epub form refuse
+    exported_syntax = runner.request({
+        "jsonrpc": "2.0", "id": 51, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "px/code.md", "format": "html",
+                                 "highlight": "syntax"}},
+    })
+    xs = (exported_syntax.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(
+        xs.get("ok") is True
+        and xs.get("highlight") == {"blocks": 1,
+                                    "languages": {"toml": 1},
+                                    "plain": 0},
+        "export_notes: the syntax color counts do not match the "
+        "sample")
+    refused_color = runner.request({
+        "jsonrpc": "2.0", "id": 52, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "px/code.md",
+                                 "format": "html",
+                                 "highlight": "bogus"}},
+    })
+    runner.expect(
+        ((refused_color.get("result") or {}).get("structuredContent")
+         or {}).get("code") == "invalid_arguments",
+        "export_notes: the unknown color word does not answer with the "
+        "closed word")
+    refused_paper = runner.request({
+        "jsonrpc": "2.0", "id": 53, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "px", "format": "epub",
+                                 "paper": "a4"}},
+    })
+    runner.expect(
+        ((refused_paper.get("result") or {}).get("structuredContent")
+         or {}).get("code") == "invalid_arguments",
+        "export_notes: the paper word on the epub form does not answer "
+        "with the closed word")
 
     runner.expect(
         _tree_digest(root) == before,
