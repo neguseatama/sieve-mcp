@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.8.0] - 2026-12-14
+
+### Added
+- **`export_notes` print paper**: the `a4`, `a5`, `b5` and `letter`
+  words with the `portrait` and `landscape` orientation ride the html
+  exports and land as the engine's own `@page` rules in the produced
+  html.
+- **`export_notes` syntax color**: the `syntax` word rides the html
+  and the slides exports, colors the code blocks of the ten languages
+  the engine lists, and the reply carries the engine's own counts
+  (`blocks`, `languages`, `plain`).
+- **`export_notes` epub book options**: the author and the description
+  ride the book's metadata and the cover image (`png`, `jpg`, `jpeg`
+  or `gif` inside the note folder) rides the book as `OEBPS/cover.EXT`
+  - the reply carries the engine's own `cover` numbers (the path and
+  the bytes).
+
+### Changed
+- The dependency floor moves to `sieve-notes>=0.22.0,<1`, and
+  `--self-check` walks the print, color and book options beside the
+  established flow (132 checks).
+
 ## [0.7.0] - 2026-12-13
 
 ### Added

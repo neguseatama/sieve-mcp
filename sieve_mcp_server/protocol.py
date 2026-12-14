@@ -387,6 +387,26 @@ _TOOL_SCHEMAS = {
                                              "slides form only; split "
                                              "writes a companion notes "
                                              "file (optional)."},
+            "highlight": {"type": "string",
+                          "description": "none or syntax - the html "
+                                         "and the slides forms "
+                                         "(optional)."},
+            "paper": {"type": "string",
+                      "description": "a4, a5, b5 or letter - the html "
+                                     "forms (optional)."},
+            "orientation": {"type": "string",
+                            "description": "portrait or landscape - "
+                                           "the html forms (optional)."},
+            "author": {"type": "string",
+                       "description": "The book author - the epub "
+                                      "form (optional)."},
+            "description": {"type": "string",
+                            "description": "The book description - the "
+                                           "epub form (optional)."},
+            "cover": {"type": "string",
+                      "description": "The cover image inside the note "
+                                     "folder, png, jpg, jpeg or gif - "
+                                     "the epub form (optional)."},
             "name": {"type": "string",
                      "description": "The output folder name (optional)."},
         },

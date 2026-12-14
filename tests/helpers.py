@@ -363,6 +363,24 @@ def build_footnotes_fixture(root: Path) -> None:
         "[^a]: 甲\n[^b]: 乙\n", encoding="utf-8", newline="\n")
 
 
+def build_paper_fixture(root: Path) -> None:
+    """The vault the print, color and book options ride: one plain
+    note, one note with a toml code block, one valid png figure, one
+    one-byte fake figure, one text file inside the vault and one valid
+    png outside the vault (the escape probe)."""
+    pv = root / "pv"
+    (pv / "figures").mkdir(parents=True)
+    (pv / "paper.md").write_text("# 用紙\n\n本文。\n",
+                                 encoding="utf-8", newline="\n")
+    (pv / "code.md").write_text(
+        "# 計算\n\n```toml\n[t]\nk = \"v\" # c\nb = true\nn = 3\n```\n",
+        encoding="utf-8", newline="\n")
+    (pv / "figures" / "cover.png").write_bytes(build_png([]))
+    (pv / "figures" / "u.png").write_bytes(b"x")
+    (pv / "x.txt").write_text("plain\n", encoding="utf-8", newline="\n")
+    (root / "x.png").write_bytes(build_png([]))
+
+
 class ServerProc:
     """A raw byte-level server process: no text mode, no newline
     translation, explicit UTF-8 everywhere."""

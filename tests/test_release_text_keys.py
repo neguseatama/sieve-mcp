@@ -14,8 +14,8 @@ from pathlib import Path
 import pytest
 
 from helpers import REPO_ROOT, build_footnotes_fixture, \
-    build_probe_fixture, build_submissions_fixture, build_vault_fixture, \
-    layer_for
+    build_paper_fixture, build_probe_fixture, build_submissions_fixture, \
+    build_vault_fixture, layer_for
 
 NEW_TOOLS = ("observe_vault", "export_notes",
              "list_vault_tags", "list_vault_attachments",
@@ -34,7 +34,7 @@ FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                "0001", "0002", "0001.html", "0001.slides.html",
                "pack.md", "pack-receipt.json", "/", ".slides.html",
                "<ノート名>.html", "<名前>.notes.html", "<name>.notes.html",
-               "sieve-notes>=0.19.1,<1", "sieve-tray>=2.6.0,<3",
+               "sieve-notes>=0.22.0,<1", "sieve-tray>=2.6.0,<3",
                "sieve-probe>=0.6.0,<1", "truncated",
                "c1", "c2",
                "cohort-receipt.json", "cohort-report.html",
@@ -43,7 +43,8 @@ FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                "ValueError", "run_cohort",
                "detail", "exit_code", "inputs", "result",
                "format_error", "usage_error", "declared",
-               "not_json"}
+               "not_json", "@page", "png", "jpg", "jpeg", "gif",
+               "dc:creator", "dc:description", "OEBPS/cover.EXT"}
 
 
 def _unpacked_wheel(tmp: Path) -> Path:
@@ -118,6 +119,7 @@ def _live_reply_keys(tmp: Path) -> set:
     build_submissions_fixture(root)
     build_probe_fixture(root)
     build_footnotes_fixture(root)
+    build_paper_fixture(root)
     out = tmp / "vault-out"
     out.mkdir()
     layer = layer_for(root, out)
@@ -189,6 +191,17 @@ def _live_reply_keys(tmp: Path) -> set:
     walk(layer.call("export_notes", {"path": "fx/fn.md",
                                      "format": "slides",
                                      "footnotes": "render"}))
+    walk(layer.call("export_notes", {"path": "pv/paper.md",
+                                     "format": "html", "theme": "print",
+                                     "paper": "a4",
+                                     "orientation": "landscape"}))
+    walk(layer.call("export_notes", {"path": "pv/code.md",
+                                     "format": "slides",
+                                     "highlight": "syntax"}))
+    walk(layer.call("export_notes", {"path": "pv", "format": "epub",
+                                     "author": "著者名",
+                                     "description": "説明",
+                                     "cover": "figures/cover.png"}))
     return keys
 
 
@@ -224,6 +237,9 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
         | set(sieve_notes.EXPORT_SITE_EMBEDS) \
         | set(sieve_notes.EXPORT_SLIDES_SPEAKER_NOTES) \
         | set(sieve_notes.EXPORT_FOOTNOTES) \
+        | set(sieve_notes.EXPORT_HIGHLIGHT) \
+        | set(sieve_notes.EXPORT_PAPER) \
+        | set(sieve_notes.EXPORT_ORIENTATION) \
         | set(getattr(sieve_notes, "GRAPH_VIEWS", ())) \
         | _probe_words()
     engine_named = {name for name in (
@@ -232,14 +248,16 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
         "attachments_vault", "graph_vault", "EXPORT_THEMES",
         "EXPORT_SITE_EMBEDS", "DIAGNOSE_CHECKS",
         "EXPORT_SLIDES_SPEAKER_NOTES", "GRAPH_VIEWS",
-        "EXPORT_FOOTNOTES", "run_cohort")
+        "EXPORT_FOOTNOTES", "EXPORT_HIGHLIGHT", "EXPORT_PAPER",
+        "EXPORT_ORIENTATION", "run_cohort")
         if getattr(sieve_notes, name, None) is not None
         or getattr(sieve_tray, name, None) is not None}
     text = _section_text(tmp_path)
     tokens = set(re.findall(r"`([^`]+)`", text))
     # the newest section names the newest additions (the observe_vault
     # chapter rides the check beside them)
-    assert {"probe_observe", "footnotes"} <= tokens
+    assert {"highlight", "paper", "orientation", "author",
+            "description", "cover"} <= tokens
     # the other way around: the chapters of the docs name every
     # argument the shipped schemas carry for the new tools
     for name in NEW_TOOLS:

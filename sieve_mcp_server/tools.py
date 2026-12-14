@@ -964,13 +964,18 @@ class ToolLayer:
         handoff/.  The exports land as the engine wrote them - the
         strip and the masking of the material pack do not ride (they
         would turn the html into visible text, drop the epub and break
-        the sha256 the reply carries).  The reply carries the engine's
-        return numbers and words, the output folder and the handoff
-        file names with sizes alone."""
+        the sha256 the reply carries).  The print paper and the
+        orientation ride the html forms, the syntax color rides the
+        html and the slides forms, and the book options (the author,
+        the description and the cover) ride the epub form.  The reply
+        carries the engine's return numbers and words, the output
+        folder and the handoff file names with sizes alone."""
         _reject_unknown(args, {"path", "format", "aliases", "theme",
                                "math", "embeds", "toc", "name",
                                "tag_pages", "date_pages",
-                               "speaker_notes", "footnotes"})
+                               "speaker_notes", "footnotes",
+                               "highlight", "paper", "orientation",
+                               "author", "description", "cover"})
         path_arg = _req_str(args, "path")
         fmt = _req_str(args, "format")
         if fmt not in EXPORT_FORMATS:
@@ -999,12 +1004,28 @@ class ToolLayer:
             # read at call time - no copy here
             if speaker_notes not in sieve_notes.EXPORT_SLIDES_SPEAKER_NOTES:
                 raise ToolError("invalid_arguments")
+        highlight = _opt_str(args, "highlight")
+        if highlight is not None \
+                and highlight not in sieve_notes.EXPORT_HIGHLIGHT:
+            raise ToolError("invalid_arguments")
+        paper = _opt_str(args, "paper")
+        if paper is not None and paper not in sieve_notes.EXPORT_PAPER:
+            raise ToolError("invalid_arguments")
+        orientation = _opt_str(args, "orientation")
+        if orientation is not None \
+                and orientation not in sieve_notes.EXPORT_ORIENTATION:
+            raise ToolError("invalid_arguments")
+        author = _opt_str(args, "author")
+        description = _opt_str(args, "description")
+        cover = _opt_str(args, "cover")
         # the combinations the engine cannot honor answer before any
         # run: the epub takes no theme word, the slides form takes no
         # embeds word (the engine's slides lane carries none), the toc
         # rides the html forms alone, the tag and the date pages ride
         # the html folder form, and the speaker notes ride the slides
-        # form alone
+        # form alone.  The print paper and the orientation ride the
+        # html forms alone, the syntax color rides every form but the
+        # epub book, and the book options ride the epub form alone.
         if theme is not None and fmt == "epub":
             raise ToolError("invalid_arguments")
         if embeds is not None and fmt == "slides":
@@ -1015,6 +1036,14 @@ class ToolLayer:
             raise ToolError("invalid_arguments")
         if (tag_pages is not None or date_pages is not None) \
                 and fmt != "html":
+            raise ToolError("invalid_arguments")
+        if (paper is not None or orientation is not None) \
+                and fmt != "html":
+            raise ToolError("invalid_arguments")
+        if highlight is not None and fmt == "epub":
+            raise ToolError("invalid_arguments")
+        if (author is not None or description is not None
+                or cover is not None) and fmt != "epub":
             raise ToolError("invalid_arguments")
         name = _opt_str(args, "name")
         target, rel = resolve_data(path_arg, self.spaces)
@@ -1041,7 +1070,14 @@ class ToolLayer:
             result = self._export_engine_run(target, fmt, stage, aliases,
                                              theme, math, embeds, toc,
                                              tag_pages, date_pages,
-                                             speaker_notes, footnotes)
+                                             speaker_notes, footnotes,
+                                             highlight, paper, orientation,
+                                             author, description, cover)
+            if result.get("error"):
+                # the engine judged the request invalid (the cover
+                # bytes, the book texts): its own word rides the closed
+                # eight, anything outside the set becomes run_failed
+                raise ToolError(str(result["error"]))
             handoff = outdir / "handoff"
             handoff.mkdir()
             renames = self._export_place(stage, handoff)
@@ -1061,12 +1097,13 @@ class ToolLayer:
     def _export_engine_run(self, target: Path, fmt: str, stage: Path,
                            aliases: bool, theme, math, embeds, toc,
                            tag_pages, date_pages, speaker_notes,
-                           footnotes) -> dict:
+                           footnotes, highlight, paper, orientation,
+                           author, description, cover) -> dict:
         """One engine export into the stage folder: a folder rides the
         vault forms, one note rides the note forms (the note's own
         folder is the vault, so the produced name is the note's).
-        Only the provided options ride; the footnotes word rides every
-        form."""
+        Only the provided options ride; the footnotes and the syntax
+        color words ride every form they fit."""
         if target.is_dir():
             vault = target
             if fmt == "html":
@@ -1085,6 +1122,12 @@ class ToolLayer:
                     options["date_pages"] = date_pages
                 if footnotes is not None:
                     options["footnotes"] = footnotes
+                if highlight is not None:
+                    options["highlight"] = highlight
+                if paper is not None:
+                    options["paper"] = paper
+                if orientation is not None:
+                    options["orientation"] = orientation
                 return _run_engine(lambda: sieve_notes.export_vault(
                     vault, stage, aliases=aliases, **options))
             options = {}
@@ -1092,6 +1135,12 @@ class ToolLayer:
                 options["math"] = math
             if footnotes is not None:
                 options["footnotes"] = footnotes
+            if author is not None:
+                options["author"] = author
+            if description is not None:
+                options["description"] = description
+            if cover is not None:
+                options["cover"] = cover
             return _run_engine(lambda: sieve_notes.export_epub(
                 vault, stage / "notes.epub", aliases=aliases, **options))
         vault = target.parent
@@ -1108,6 +1157,12 @@ class ToolLayer:
                 options["toc"] = toc
             if footnotes is not None:
                 options["footnotes"] = footnotes
+            if highlight is not None:
+                options["highlight"] = highlight
+            if paper is not None:
+                options["paper"] = paper
+            if orientation is not None:
+                options["orientation"] = orientation
             return _run_engine(lambda: sieve_notes.export_html(
                 vault, note_rel, stage, aliases=aliases, **options))
         if fmt == "slides":
@@ -1120,6 +1175,8 @@ class ToolLayer:
                 options["speaker_notes"] = speaker_notes
             if footnotes is not None:
                 options["footnotes"] = footnotes
+            if highlight is not None:
+                options["highlight"] = highlight
             return _run_engine(lambda: sieve_notes.export_slides(
                 vault, note_rel, stage, aliases=aliases, **options))
         options = {}
@@ -1127,6 +1184,12 @@ class ToolLayer:
             options["math"] = math
         if footnotes is not None:
             options["footnotes"] = footnotes
+        if author is not None:
+            options["author"] = author
+        if description is not None:
+            options["description"] = description
+        if cover is not None:
+            options["cover"] = cover
         return _run_engine(lambda: sieve_notes.export_epub(
             vault, stage / "notes.epub", aliases=aliases, **options))
 

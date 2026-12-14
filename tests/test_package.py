@@ -52,7 +52,7 @@ def test_mct11_wheel_metadata_declares_the_runtime_dependencies(
     notes = next(ln for ln in runtime if "sieve-notes" in ln)
     tray = next(ln for ln in runtime if "sieve-tray" in ln)
     probe = next(ln for ln in runtime if "sieve-probe" in ln)
-    for ln, floor, ceiling in ((notes, "0.19.1", "<1"),
+    for ln, floor, ceiling in ((notes, "0.22.0", "<1"),
                                (tray, "2.6.0", "<3"),
                                (probe, "0.6.0", "<1")):
         assert floor in ln and ceiling in ln, ln
