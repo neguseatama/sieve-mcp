@@ -381,6 +381,21 @@ def build_paper_fixture(root: Path) -> None:
     (root / "x.png").write_bytes(build_png([]))
 
 
+def build_margin_fixture(root: Path) -> None:
+    """The vault the print margin and the book publisher and rights
+    ride: one plain note, one note with a rust code block, one valid
+    png figure, one one-byte fake figure."""
+    mv = root / "mv"
+    (mv / "figures").mkdir(parents=True)
+    (mv / "paper.md").write_text("# 用紙\n\n本文。\n",
+                                 encoding="utf-8", newline="\n")
+    (mv / "rust.md").write_text(
+        "# 計算\n\n```rust\nfn main() {\n    let x = 42; // 注\n}\n```\n",
+        encoding="utf-8", newline="\n")
+    (mv / "figures" / "cover.png").write_bytes(build_png([]))
+    (mv / "figures" / "u.png").write_bytes(b"x")
+
+
 class ServerProc:
     """A raw byte-level server process: no text mode, no newline
     translation, explicit UTF-8 everywhere."""

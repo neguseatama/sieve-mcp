@@ -34,7 +34,8 @@ FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                "0001", "0002", "0001.html", "0001.slides.html",
                "pack.md", "pack-receipt.json", "/", ".slides.html",
                "<ノート名>.html", "<名前>.notes.html", "<name>.notes.html",
-               "sieve-notes>=0.22.0,<1", "sieve-tray>=2.6.0,<3",
+               "sieve-notes>=0.22.0,<1", "sieve-notes>=0.23.0,<1",
+               "sieve-tray>=2.6.0,<3",
                "sieve-probe>=0.6.0,<1", "truncated",
                "c1", "c2",
                "cohort-receipt.json", "cohort-report.html",
@@ -44,7 +45,9 @@ FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                "detail", "exit_code", "inputs", "result",
                "format_error", "usage_error", "declared",
                "not_json", "@page", "png", "jpg", "jpeg", "gif",
-               "dc:creator", "dc:description", "OEBPS/cover.EXT"}
+               "dc:creator", "dc:description", "OEBPS/cover.EXT",
+               "dc:publisher", "dc:rights", "OEBPS/cover.xhtml",
+               "cover-page"}
 
 
 def _unpacked_wheel(tmp: Path) -> Path:
@@ -202,6 +205,15 @@ def _live_reply_keys(tmp: Path) -> set:
                                      "author": "著者名",
                                      "description": "説明",
                                      "cover": "figures/cover.png"}))
+    walk(layer.call("export_notes", {"path": "pv/paper.md",
+                                     "format": "html",
+                                     "margin": "wide"}))
+    walk(layer.call("export_notes", {"path": "pv", "format": "epub",
+                                     "author": "著者名",
+                                     "description": "説明",
+                                     "cover": "figures/cover.png",
+                                     "publisher": "出版者",
+                                     "rights": "権利"}))
     return keys
 
 
@@ -240,6 +252,7 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
         | set(sieve_notes.EXPORT_HIGHLIGHT) \
         | set(sieve_notes.EXPORT_PAPER) \
         | set(sieve_notes.EXPORT_ORIENTATION) \
+        | set(sieve_notes.EXPORT_MARGIN) \
         | set(getattr(sieve_notes, "GRAPH_VIEWS", ())) \
         | _probe_words()
     engine_named = {name for name in (
@@ -249,7 +262,7 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
         "EXPORT_SITE_EMBEDS", "DIAGNOSE_CHECKS",
         "EXPORT_SLIDES_SPEAKER_NOTES", "GRAPH_VIEWS",
         "EXPORT_FOOTNOTES", "EXPORT_HIGHLIGHT", "EXPORT_PAPER",
-        "EXPORT_ORIENTATION", "run_cohort")
+        "EXPORT_ORIENTATION", "EXPORT_MARGIN", "run_cohort")
         if getattr(sieve_notes, name, None) is not None
         or getattr(sieve_tray, name, None) is not None}
     text = _section_text(tmp_path)
@@ -257,7 +270,8 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     # the newest section names the newest additions (the observe_vault
     # chapter rides the check beside them)
     assert {"highlight", "paper", "orientation", "author",
-            "description", "cover"} <= tokens
+            "description", "cover", "margin", "publisher",
+            "rights"} <= tokens
     # the other way around: the chapters of the docs name every
     # argument the shipped schemas carry for the new tools
     for name in NEW_TOOLS:

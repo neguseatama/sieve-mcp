@@ -486,28 +486,78 @@ def _run_map_checks(runner) -> None:
         "export_notes: the omitted options do not answer the old "
         "bytes")
 
-    # the book options: the cover numbers ride the reply (the path and
-    # the bytes), the author and the description stay inside the book,
-    # the fake figure, the wrong form and the wrong word refuse
+    # the print margin: the engine's own @page rule rides after the
+    # paper rule, and the wrong word refuses
+    exported_margin = runner.request({
+        "jsonrpc": "2.0", "id": 54, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "px/paper.md",
+                                 "format": "html",
+                                 "theme": "print", "paper": "a4",
+                                 "margin": "wide"}},
+    })
+    xm = (exported_margin.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(
+        xm.get("ok") is True
+        and [f.get("name") for f in (xm.get("files") or [])]
+        == ["paper.html"],
+        "export_notes: the print margin export does not match the "
+        "sample")
+    margin_html = (runner.spaces.out / xm.get("output_dir")
+                   / "handoff" / "paper.html").read_text(
+                       encoding="utf-8")
+    runner.expect(
+        margin_html.count("@page{margin:18mm}") == 1
+        and margin_html.count("@page{size:A4}") == 1
+        and margin_html.count("@page{margin:25mm}") == 1
+        and margin_html.index("@page{margin:18mm}")
+        < margin_html.index("@page{size:A4}")
+        < margin_html.index("@page{margin:25mm}"),
+        "export_notes: the margin rule does not ride after the paper "
+        "rule")
+    refused_margin = runner.request({
+        "jsonrpc": "2.0", "id": 55, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "px/paper.md",
+                                 "format": "html",
+                                 "margin": "tight"}},
+    })
+    runner.expect(
+        ((refused_margin.get("result") or {}).get("structuredContent")
+         or {}).get("code") == "invalid_arguments",
+        "export_notes: the unknown margin word does not answer with "
+        "the closed word")
+
+    # the book options: the cover numbers ride the reply (the path,
+    # the bytes and the page flag), the publisher and the rights stay
+    # inside the book, the fake figure, the wrong form and the wrong
+    # word refuse
     exported_cover = runner.request({
         "jsonrpc": "2.0", "id": 48, "method": "tools/call",
         "params": {"name": "export_notes",
                    "arguments": {"path": "px", "format": "epub",
                                  "author": "著者名",
                                  "description": "説明",
-                                 "cover": "figures/cover.png"}},
+                                 "cover": "figures/cover.png",
+                                 "publisher": "出版者",
+                                 "rights": "権利"}},
     })
     xc = (exported_cover.get("result") or {}).get(
         "structuredContent") or {}
     runner.expect(
         xc.get("ok") is True
         and xc.get("cover") == {"path": "figures/cover.png",
-                                "bytes": len(_png_cover())}
+                                "bytes": len(_png_cover()),
+                                "page": True}
         and len(str(xc.get("sha256") or "")) == 64,
         "export_notes: the cover numbers do not ride the reply")
     runner.expect(
         "author" not in xc and "description" not in xc,
         "export_notes: the book texts ride the reply")
+    runner.expect(
+        "publisher" not in xc and "rights" not in xc,
+        "export_notes: the book publisher and rights ride the reply")
     refused_fake = runner.request({
         "jsonrpc": "2.0", "id": 49, "method": "tools/call",
         "params": {"name": "export_notes",

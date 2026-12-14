@@ -966,16 +966,20 @@ class ToolLayer:
         would turn the html into visible text, drop the epub and break
         the sha256 the reply carries).  The print paper and the
         orientation ride the html forms, the syntax color rides the
-        html and the slides forms, and the book options (the author,
-        the description and the cover) ride the epub form.  The reply
-        carries the engine's return numbers and words, the output
-        folder and the handoff file names with sizes alone."""
+        html and the slides forms, the print margin rides every form
+        on the engine's own judgment (the engine refuses it outside
+        the html forms), and the book options (the author, the
+        description, the cover, the publisher and the rights) ride
+        the epub form.  The reply carries the engine's return numbers
+        and words, the output folder and the handoff file names with
+        sizes alone."""
         _reject_unknown(args, {"path", "format", "aliases", "theme",
                                "math", "embeds", "toc", "name",
                                "tag_pages", "date_pages",
                                "speaker_notes", "footnotes",
                                "highlight", "paper", "orientation",
-                               "author", "description", "cover"})
+                               "margin", "author", "description",
+                               "cover", "publisher", "rights"})
         path_arg = _req_str(args, "path")
         fmt = _req_str(args, "format")
         if fmt not in EXPORT_FORMATS:
@@ -1015,9 +1019,15 @@ class ToolLayer:
         if orientation is not None \
                 and orientation not in sieve_notes.EXPORT_ORIENTATION:
             raise ToolError("invalid_arguments")
+        margin = _opt_str(args, "margin")
+        if margin is not None \
+                and margin not in sieve_notes.EXPORT_MARGIN:
+            raise ToolError("invalid_arguments")
         author = _opt_str(args, "author")
         description = _opt_str(args, "description")
         cover = _opt_str(args, "cover")
+        publisher = _opt_str(args, "publisher")
+        rights = _opt_str(args, "rights")
         # the combinations the engine cannot honor answer before any
         # run: the epub takes no theme word, the slides form takes no
         # embeds word (the engine's slides lane carries none), the toc
@@ -1025,7 +1035,9 @@ class ToolLayer:
         # the html folder form, and the speaker notes ride the slides
         # form alone.  The print paper and the orientation ride the
         # html forms alone, the syntax color rides every form but the
-        # epub book, and the book options ride the epub form alone.
+        # epub book, the print margin rides the engine's own judgment
+        # on every form (the engine refuses it outside the html
+        # forms), and the book options ride the epub form alone.
         if theme is not None and fmt == "epub":
             raise ToolError("invalid_arguments")
         if embeds is not None and fmt == "slides":
@@ -1043,7 +1055,8 @@ class ToolLayer:
         if highlight is not None and fmt == "epub":
             raise ToolError("invalid_arguments")
         if (author is not None or description is not None
-                or cover is not None) and fmt != "epub":
+                or cover is not None or publisher is not None
+                or rights is not None) and fmt != "epub":
             raise ToolError("invalid_arguments")
         name = _opt_str(args, "name")
         target, rel = resolve_data(path_arg, self.spaces)
@@ -1072,7 +1085,8 @@ class ToolLayer:
                                              tag_pages, date_pages,
                                              speaker_notes, footnotes,
                                              highlight, paper, orientation,
-                                             author, description, cover)
+                                             margin, author, description,
+                                             cover, publisher, rights)
             if result.get("error"):
                 # the engine judged the request invalid (the cover
                 # bytes, the book texts): its own word rides the closed
@@ -1098,7 +1112,8 @@ class ToolLayer:
                            aliases: bool, theme, math, embeds, toc,
                            tag_pages, date_pages, speaker_notes,
                            footnotes, highlight, paper, orientation,
-                           author, description, cover) -> dict:
+                           margin, author, description, cover,
+                           publisher, rights) -> dict:
         """One engine export into the stage folder: a folder rides the
         vault forms, one note rides the note forms (the note's own
         folder is the vault, so the produced name is the note's).
@@ -1128,6 +1143,8 @@ class ToolLayer:
                     options["paper"] = paper
                 if orientation is not None:
                     options["orientation"] = orientation
+                if margin is not None:
+                    options["margin"] = margin
                 return _run_engine(lambda: sieve_notes.export_vault(
                     vault, stage, aliases=aliases, **options))
             options = {}
@@ -1141,6 +1158,12 @@ class ToolLayer:
                 options["description"] = description
             if cover is not None:
                 options["cover"] = cover
+            if publisher is not None:
+                options["publisher"] = publisher
+            if rights is not None:
+                options["rights"] = rights
+            if margin is not None:
+                options["margin"] = margin
             return _run_engine(lambda: sieve_notes.export_epub(
                 vault, stage / "notes.epub", aliases=aliases, **options))
         vault = target.parent
@@ -1163,6 +1186,8 @@ class ToolLayer:
                 options["paper"] = paper
             if orientation is not None:
                 options["orientation"] = orientation
+            if margin is not None:
+                options["margin"] = margin
             return _run_engine(lambda: sieve_notes.export_html(
                 vault, note_rel, stage, aliases=aliases, **options))
         if fmt == "slides":
@@ -1177,6 +1202,8 @@ class ToolLayer:
                 options["footnotes"] = footnotes
             if highlight is not None:
                 options["highlight"] = highlight
+            if margin is not None:
+                options["margin"] = margin
             return _run_engine(lambda: sieve_notes.export_slides(
                 vault, note_rel, stage, aliases=aliases, **options))
         options = {}
@@ -1190,6 +1217,12 @@ class ToolLayer:
             options["description"] = description
         if cover is not None:
             options["cover"] = cover
+        if publisher is not None:
+            options["publisher"] = publisher
+        if rights is not None:
+            options["rights"] = rights
+        if margin is not None:
+            options["margin"] = margin
         return _run_engine(lambda: sieve_notes.export_epub(
             vault, stage / "notes.epub", aliases=aliases, **options))
 

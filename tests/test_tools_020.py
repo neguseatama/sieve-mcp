@@ -515,8 +515,10 @@ def test_mct28_the_new_schemas_are_closed_and_the_old_ones_unmoved():
                                          "date_pages",
                                          "speaker_notes", "name",
                                          "highlight", "paper",
-                                         "orientation", "author",
-                                         "description", "cover"}
+                                         "orientation", "margin",
+                                         "author", "description",
+                                         "cover", "publisher",
+                                         "rights"}
     # the old tool shapes keep their argument sets
     assert set(by_name["prepare_for_sharing"]["inputSchema"]
                ["properties"]) == {"path", "name", "same_value"}

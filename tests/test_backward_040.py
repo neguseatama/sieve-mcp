@@ -47,13 +47,19 @@ def _build_wheel(tmp: Path) -> Path:
 
 
 def _make_venv(tmp: Path, name: str, packages) -> Path:
+    """One fresh venv: the first package (the server wheel) installs
+    without the dependency resolution - the pinned engines that
+    follow name every engine version the byte-match rides."""
     venv = tmp / name
     subprocess.run([sys.executable, "-m", "venv", str(venv)],
                    capture_output=True, check=True, timeout=300)
     py = venv / "Scripts" / "python.exe" if sys.platform == "win32" \
         else venv / "bin" / "python"
     subprocess.run([str(py), "-m", "pip", "install", "--quiet",
-                    *packages],
+                    "--no-deps", packages[0]],
+                   capture_output=True, check=True, timeout=900)
+    subprocess.run([str(py), "-m", "pip", "install", "--quiet",
+                    *packages[1:]],
                    capture_output=True, check=True, timeout=900)
     return py
 
@@ -86,9 +92,10 @@ def test_the_twelve_established_tools_answer_the_040_bytes(tmp_path):
     pytest.importorskip("pip")
     wheel = _build_wheel(tmp_path)
     py_new = _make_venv(tmp_path, "venv-new",
-                        [str(wheel), *PINNED_ENGINES])
+                        [str(wheel), *PINNED_ENGINES, "sieve-probe"])
     py_old = _make_venv(tmp_path, "venv-old",
-                        ["sieve-mcp-server==0.4.0", *PINNED_ENGINES])
+                        ["sieve-mcp-server==0.4.0", *PINNED_ENGINES,
+                         "sieve-probe"])
 
     root = tmp_path / "root"
     root.mkdir()
@@ -114,7 +121,8 @@ def test_the_twelve_established_tools_answer_the_040_bytes(tmp_path):
                            "clientInfo": {"name": "t", "version": "0"}}}
         init_new = json.loads(_exchange(server_new, init))
         init_old = json.loads(_exchange(server_old, init))
-        assert init_new["result"]["serverInfo"]["version"] == "0.8.0"
+        from sieve_mcp_server import __version__
+        assert init_new["result"]["serverInfo"]["version"] == __version__
         assert init_old["result"]["serverInfo"]["version"] == "0.4.0"
         for server in (server_new, server_old):
             # the initialized notice is a notification: nothing answers

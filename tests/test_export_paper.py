@@ -106,8 +106,8 @@ def test_pap080_the_highlight_counts_ride_the_reply(pv_dir, out_dir):
 
 def test_pap080_the_color_languages_match_the_engine_list():
     assert {"python", "json", "javascript", "shell", "yaml", "css",
-            "typescript", "sql", "html", "toml"} \
-        == set(sieve_notes.HIGHLIGHT_LANGUAGES)
+            "typescript", "sql", "html", "toml", "rust", "go",
+            "java", "c"} == set(sieve_notes.HIGHLIGHT_LANGUAGES)
     # the tool reads the engine's own constant at call time - no copy
     # of the language list rides the server module
     assert not hasattr(mcp_tools, "HIGHLIGHT_LANGUAGES")
@@ -123,7 +123,8 @@ def test_pap080_the_cover_and_the_book_options_ride_the_reply(
     second = layer.call("export_notes", dict(args))
     assert first["ok"] is True and second["ok"] is True
     assert first["cover"] == {"path": "figures/cover.png",
-                              "bytes": len(build_png([]))}
+                              "bytes": len(build_png([])),
+                              "page": True}
     assert first["sha256"] == second["sha256"]
     assert len(first["sha256"]) == 64
     # the book texts stay inside the book - the reply carries numbers
