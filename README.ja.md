@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve-MCP v0.9.0（sieve-mcp-server）
+# Sieve-MCP v0.10.0（sieve-mcp-server）
 
 **ローカルのファイルを、共有できる形で AI ツールへ渡す MCP サーバー**
 
@@ -10,7 +10,7 @@ Sieve-MCP は、Claude Desktop・Claude Code などの MCP クライアント向
 pip install sieve-mcp-server
 ```
 
-実行時の依存は `sieve-notes>=0.23.0,<1` と `sieve-tray>=2.6.0,<3` と `sieve-probe>=0.6.0,<1` の 3 つ（自動で入る・extra は不要）。Python は 3.10 以上です。
+実行時の依存は `sieve-notes>=0.24.1,<1` と `sieve-tray>=2.31.0,<3` と `sieve-probe>=0.6.0,<1` の 3 つ（自動で入る・extra は不要）。Python は 3.10 以上です。
 
 ## 設定
 
@@ -65,6 +65,8 @@ claude mcp add sieve-mcp -- sieve-mcp-server --root /path/to/your/folder --out /
 | `map_vault_graph` | ノートのフォルダのつながりを、何も書かずに地図にする（`links` / `folders` / `tree` の視点） | 合計・連結成分・閉路・孤立したノート。ノートの一覧・辺の一覧・描画のテキストは出ない |
 | `compare_submissions` | フォルダの中の文書・ソースコード・テキストを総当たりで比べ、どの組が似ているかを返す | 受領書の合計・組の行（判定の語・マスク・部分の数）・ダイジェスト・`handoff/` のファイル名と大きさ。本文と抜粋の文字は出ない、人が読む HTML は読み返せない |
 | `probe_observe` | 1 語回答の分布が宣言した参照の分布にどれだけ近いかを、何も書かずに観測する（`compare` / `stability` / `coverage` / `series`） | 距離・ノイズ・マージン・順位・セルごとの数をエンジンが出したまま、終了符号、入力ファイルの名前とチェックサム。回答の文字は応答に出ない、エンジンの誤りの語は `detail` に乗る |
+| `rearrange_pdf` | PDF を分割・結合・回転して、新しい出力フォルダ（`handoff/`）にエンジン自身の名前の規則で書く：書かれた範囲ごとに 1 ファイル、書かれた順に結合、書かれたページだけ回す | 出力ファイルの名前とページ数と sha256、操作の語。ページの本文は出ない、拒否はエンジンの語がそのまま乗る |
+| `ocr_pages` | PDF のページまたは PNG・JPEG の画像を、OS 標準の文字認識で新しい出力フォルダのテキストファイルに書く（macOS Vision・Windows WinRT。Linux に標準の経路はなく、その旨を答える）。認識の結果は観測で、OS の版と言語で変わりうる | 経路の語・OS の版・言語・ページごとの文字数とファイル名とダイジェスト。認識した本文はファイルの中に留まり、`read_handoff` で読む |
 
 ## 応答が安全に保たれるしかけ
 

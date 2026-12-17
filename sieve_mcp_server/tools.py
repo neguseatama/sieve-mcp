@@ -1,4 +1,4 @@
-"""The seventeen tool handlers.
+"""The nineteen tool handlers.
 
 Every handler takes the arguments object, returns the response payload
 (a plain dict - the protocol layer sends it as ``structuredContent`` and
@@ -26,7 +26,11 @@ distribution observation of the 0.7.0 round rides the probe CLI in
 this process with both standard-output layers swapped away: the reply
 carries the engine's own distances, noise, margin, ranks and room
 numbers, the input file names with their checksums, and the engine's
-error words alone - the answer strings never leave the engine.
+error words alone - the answer strings never leave the engine.  The
+two page tools of the 0.10.0 round call the Tray's pdf page and the
+Tray's OCR page and carry the engines' own rows and refusal words:
+the page operations write the outputs under a run folder's handoff/,
+and the recognized text stays in the handoff files alone.
 """
 
 import hashlib
@@ -98,6 +102,30 @@ PROBE_ANALYSES = ("compare", "stability", "coverage", "series")
 PROBE_FORMAT_PREFIX = "format_error: "
 PROBE_USAGE_PREFIX = "usage_error: "
 
+# the page operations of the pdf tool (the words the Tray's pdf page
+# rides; the engine names no constant for them, like the probe's
+# analyses)
+PDF_OPERATIONS = ("split", "merge", "rotate")
+
+# the merged file's name: the engine adds the .pdf suffix when it is
+# missing
+MERGE_OUTPUT_NAME = "merged"
+
+
+def _import_tray_pdf():
+    """The Tray's pdf page module, read at call time (the server also
+    starts beside the older engines the byte-match tests pin, so the
+    import waits for the two tools that call it)."""
+    import sieve_tray_pdf
+    return sieve_tray_pdf
+
+
+def _import_tray_ocr():
+    """The Tray's OCR page module, read at call time (the same seat
+    the canon import rides)."""
+    import sieve_tray_ocr
+    return sieve_tray_ocr
+
 
 def _numbered_mapping(outdir: Path, tool: str, pairs: dict) -> None:
     """The numbered-names mapping (the four-digit form to the original
@@ -150,6 +178,8 @@ TOOL_NAMES = (
     "map_vault_graph",
     "compare_submissions",
     "probe_observe",
+    "rearrange_pdf",
+    "ocr_pages",
 )
 
 
@@ -325,6 +355,8 @@ class ToolLayer:
             "map_vault_graph": self.map_vault_graph,
             "compare_submissions": self.compare_submissions,
             "probe_observe": self.probe_observe,
+            "rearrange_pdf": self.rearrange_pdf,
+            "ocr_pages": self.ocr_pages,
         }
         handler = handlers.get(name)
         if handler is None:
@@ -2057,6 +2089,221 @@ class ToolLayer:
                     for i, (_src, _staged, rel_file)
                     in enumerate(self._manifest_stage_plan(target))}
         return {"0001": rel}
+
+    # --- rearrange_pdf ----------------------------------------------------
+
+    def rearrange_pdf(self, args) -> dict:
+        """The page operations: the Tray's pdf page splits, merges and
+        rotates a PDF into a fresh run folder's handoff/ with the
+        engine's own output names and rows - no local processing.  The
+        reply carries the output file names with their page counts and
+        digests and the operation word alone; the refusals ride the
+        engine's own words."""
+        _reject_unknown(args, {"operation", "path", "paths", "pages",
+                               "angle", "name"})
+        operation = _req_str(args, "operation")
+        pdf = _import_tray_pdf()
+        if operation not in PDF_OPERATIONS:
+            raise ToolError("invalid_arguments")
+        pages = _opt_str(args, "pages")
+        angle = _opt_int(args, "angle")
+        name = _opt_str(args, "name")
+        if operation == "merge":
+            # the merge reads its own ordered list; the arguments of
+            # the other two operations never ride
+            if args.get("path") is not None or pages is not None \
+                    or angle is not None:
+                raise ToolError("invalid_arguments")
+            paths = _opt_str_list(args, "paths")
+            if not paths or any(not item for item in paths):
+                raise ToolError("invalid_arguments")
+            sources = [resolve_data(item, self.spaces, need="file")[0]
+                       for item in paths]
+
+            def run(handoff: Path) -> dict:
+                return pdf.run_merge(
+                    [str(p) for p in sources], str(handoff),
+                    MERGE_OUTPUT_NAME)
+        else:
+            if args.get("paths") is not None:
+                raise ToolError("invalid_arguments")
+            path_arg = _req_str(args, "path")
+            source, _rel = resolve_data(path_arg, self.spaces,
+                                        need="file")
+            if operation == "rotate":
+                # the angle rides the engine's own closed set, read at
+                # call time
+                if angle is None \
+                        or angle not in pdf.ANGLE_CHOICES:
+                    raise ToolError("invalid_arguments")
+
+                def run(handoff: Path) -> dict:
+                    return pdf.run_rotate(
+                        str(source), str(handoff), pages, angle)
+            else:
+                if angle is not None:
+                    raise ToolError("invalid_arguments")
+
+                def run(handoff: Path) -> dict:
+                    return pdf.run_split(
+                        str(source), str(handoff), pages)
+        outdir = self.spaces.next_output_dir(name)
+        handoff = outdir / "handoff"
+        handoff.mkdir()
+        result = _run_engine(lambda: run(handoff))
+        word = result.get("error")
+        if word:
+            if word in pdf.ERROR_WORDS:
+                return {"error": word, "ok": False, "operation":
+                        operation, "tool": "rearrange_pdf"}
+            raise ToolError("run_failed")
+        return self._page_files_payload(result.get("rows") or [],
+                                        outdir, "rearrange_pdf",
+                                        operation=operation)
+
+    # --- ocr_pages --------------------------------------------------------
+
+    def ocr_pages(self, args) -> dict:
+        """The OS text recognition: the Tray's OCR page reads a PDF's
+        pages or a PNG/JPEG image into text files in a fresh run
+        folder's handoff/ - the recognized text never rides the reply,
+        which read_handoff reads back.  The reply carries the route
+        word, the OS version, the language and the per-page char
+        counts with file names and digests alone."""
+        _reject_unknown(args, {"path", "pages", "language", "name"})
+        path_arg = _req_str(args, "path")
+        pages = _opt_str(args, "pages")
+        language = _opt_str(args, "language")
+        if language is not None and not language.strip():
+            raise ToolError("invalid_arguments")
+        ocr = _import_tray_ocr()
+        pdf = _import_tray_pdf()
+        if pages is not None and not pages.strip():
+            raise ToolError("invalid_arguments")
+        name = _opt_str(args, "name")
+        source, _rel = resolve_data(path_arg, self.spaces, need="file")
+        system = ocr.current_system()
+        # the PDF or the image decision rides the engine's own suffix
+        # set; the page ranges ride the PDFs alone
+        is_image = source.suffix.lower() in ocr.IMAGE_INPUT_EXTS
+        if pages is not None and is_image:
+            raise ToolError("invalid_arguments")
+        if not is_image:
+            if pages is None:
+                raise ToolError("invalid_arguments")
+            # the input check rides the engine's own reader (the closed
+            # input words ride the refusal), the range check rides the
+            # engine's own parser (the range words stay with the pdf
+            # tool and answer the closed invalid-arguments word here)
+            reader = self._ocr_open_source(source)
+            if isinstance(reader, str):
+                return self._ocr_refusal(reader, None, system, None)
+            try:
+                pdf.parse_ranges(pages, len(reader.pages))
+            except ValueError:
+                raise ToolError("invalid_arguments") from None
+        langs = _run_engine(
+            lambda: ocr.list_languages(system))
+        tags = []
+        if isinstance(langs, dict) and langs.get("ok"):
+            tags = [str(tag) for tag in langs.get("languages") or []]
+        else:
+            word = (langs or {}).get("error")
+            if word not in ocr.RESULT_WORDS:
+                raise ToolError("run_failed")
+            return self._ocr_refusal(word, None, system, None)
+        # the language rides the engine's own pick; the omitted word is
+        # the OS's own default (the first tag of the OS's own order)
+        if language is not None:
+            picked = ocr.pick_language(language, tags)
+        else:
+            picked = tags[0] if tags else ocr.LANGUAGE_MISSING
+        if picked == ocr.LANGUAGE_MISSING:
+            return self._ocr_refusal("language_missing", None, system,
+                                     None, available=tags)
+        outdir = self.spaces.next_output_dir(name)
+        handoff = outdir / "handoff"
+        handoff.mkdir()
+        job = {"op": "ocr", "src": str(source), "out_dir": str(handoff),
+               "ranges_text": pages or "", "language": picked}
+        runner = ocr.OcrRunner(job, system=system)
+        result = _run_engine(runner.run)
+        word = result.get("word")
+        if word:
+            if word in ocr.RESULT_WORDS:
+                available = tags if word == "language_missing" else None
+                return self._ocr_refusal(word, result.get("route"),
+                                         system, result.get("language"),
+                                         available=available)
+            raise ToolError("run_failed")
+        return self._page_files_payload(result.get("rows") or [],
+                                        outdir, "ocr_pages",
+                                        route=result.get("route"),
+                                        system_version=result.get(
+                                            "system_version"),
+                                        language=result.get("language"))
+
+    @staticmethod
+    def _ocr_open_source(source: Path):
+        """The engine's own reader over one source, or the closed input
+        word it refuses with: the run keeps both standard-output
+        layers swapped away, and the engine's own words survive the
+        isolation."""
+        ocr = _import_tray_ocr()
+        word = None
+
+        def read():
+            nonlocal word
+            try:
+                return ocr._open_pdf(source)
+            except ValueError as error:
+                word = str(error)
+                return None
+
+        reader = _run_engine(read)
+        if reader is None:
+            return word if word in ocr.RESULT_WORDS else "failed"
+        return reader
+
+    @staticmethod
+    def _ocr_refusal(word, route, system, language,
+                     available=None) -> dict:
+        """The refusal reply: the engine's own word rides the error
+        field beside the route, the OS version and the language - the
+        same shape every refusal of the tool answers."""
+        ocr = _import_tray_ocr()
+        reply = {"error": word, "language": language, "ok": False,
+                 "route": route,
+                 "system_version": ocr.system_version(system),
+                 "tool": "ocr_pages"}
+        if available is not None:
+            reply["available"] = list(available)
+        return reply
+
+    def _page_files_payload(self, rows, outdir: Path, tool: str,
+                            **frame) -> dict:
+        """The reply of the two page tools: the engine's own rows over
+        the closed keys (the file name replaced by the numbered form
+        under the flag), the output folder and the frame words - the
+        file bodies never ride."""
+        files = []
+        pairs = {}
+        for index, row in enumerate(rows, start=1):
+            original = row.get("file")
+            entry = dict(row)
+            entry["file"] = original
+            if self.numbered:
+                entry["file"] = "%04d%s" % (index,
+                                            Path(str(original))
+                                            .suffix.lower())
+                pairs[entry["file"]] = original
+            files.append(entry)
+        if self.numbered:
+            _numbered_mapping(outdir, tool, pairs)
+        reply = {"files": files, "ok": True,
+                 "output_dir": outdir.name, "tool": tool}
+        reply.update(frame)
+        return reply
 
 
 def split_sections(text: str) -> list:

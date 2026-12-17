@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.10.0] - 2026-12-17
+
+### Added
+- **`rearrange_pdf`**: splits, merges and rotates a PDF into a fresh
+  output folder's `handoff/` with the engine's own output names (the
+  split `<original>_<start>-<end>.pdf` shape, `merged.pdf`, the
+  `<original>_rotated.pdf` shape); the reply carries the file names
+  with their page counts and digests and the operation word, and the
+  refusals ride the engine's own words (`encrypted`, `unreadable`,
+  `exists`, `range_syntax`, `range_out_of_bounds`, `range_empty`).
+- **`ocr_pages`**: reads a PDF's pages or a PNG/JPEG image into text
+  files in the output folder through the OS's own text recognition;
+  the reply carries the route word (`vision-swift`, `vision-jxa`,
+  `winrt`), the OS version, the language and the per-page char counts,
+  and `language_missing` carries the `available` tags - the recognized
+  text stays in the files, which `read_handoff` reads.  The
+  recognition is an observation that can differ with the OS version
+  and the language.
+
+### Changed
+- The dependency floors move to `sieve-tray>=2.31.0,<3` (the PDF page
+  and the OCR page the two tools call) and `sieve-notes>=0.24.1,<1`;
+  `--self-check` walks the split, the rotated name, the refusal words
+  and the OS route beside the established flow (145 checks).
+
 ## [0.9.0] - 2026-12-14
 
 ### Added

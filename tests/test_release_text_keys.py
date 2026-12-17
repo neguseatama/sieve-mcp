@@ -1,6 +1,6 @@
 """The release text and the shipped code agree: the wheel unpacks and
-its registry answers seventeen tools, and every tool, argument, reply
-key and word the CHANGELOG's newest section and the seven tool
+its registry answers nineteen tools, and every tool, argument, reply
+key and word the CHANGELOG's newest section and the nine tool
 chapters of the docs name exists in the shipped registry, the argument
 schemas, the live replies or the engine's own vocabulary."""
 
@@ -20,7 +20,8 @@ from helpers import REPO_ROOT, build_footnotes_fixture, \
 NEW_TOOLS = ("observe_vault", "export_notes",
              "list_vault_tags", "list_vault_attachments",
              "map_vault_graph", "compare_submissions",
-             "probe_observe")
+             "probe_observe", "rearrange_pdf", "ocr_pages")
+PAGE_TOOLS = ("rearrange_pdf", "ocr_pages")
 CLI_FLAGS = {"--root", "--out", "--numbered-names", "--self-check",
              "--print-config", "--max-read-chars", "--max-file-bytes",
              "--max-files"}
@@ -47,7 +48,18 @@ FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                "not_json", "@page", "png", "jpg", "jpeg", "gif",
                "dc:creator", "dc:description", "OEBPS/cover.EXT",
                "dc:publisher", "dc:rights", "OEBPS/cover.xhtml",
-               "cover-page"}
+               "cover-page",
+               # the reply's own keys and the operation words no engine
+               # constant names (the same seat the probe's analyses ride)
+               "split", "merge", "rotate", "chars", "available",
+               # the page tools' fixed output names, the documented
+               # range example and the name shapes
+               "merged.pdf", "1-2,3-5",
+               "<original>_<start>-<end>.pdf", "<original>_rotated.pdf",
+               "<元の名前>_<始まり3桁>-<終わり3桁>.pdf",
+               "<元の名前>_rotated.pdf", "<元の名前>_p003.txt",
+               "<元の名前>.txt",
+               "sieve-notes>=0.24.1,<1", "sieve-tray>=2.31.0,<3"}
 
 
 def _unpacked_wheel(tmp: Path) -> Path:
@@ -123,6 +135,11 @@ def _live_reply_keys(tmp: Path) -> set:
     build_probe_fixture(root)
     build_footnotes_fixture(root)
     build_paper_fixture(root)
+    # the page tools ride their own sample: one blank two-page PDF and
+    # one pdf-shaped broken file (the refusal walks answer without the
+    # OS recognition, so the keys stay the same on every system)
+    (root / "sample.pdf").write_bytes(_pdf_bytes([100, 110]))
+    (root / "broken.pdf").write_bytes(b"this is not a pdf\n")
     out = tmp / "vault-out"
     out.mkdir()
     layer = layer_for(root, out)
@@ -214,7 +231,52 @@ def _live_reply_keys(tmp: Path) -> set:
                                      "cover": "figures/cover.png",
                                      "publisher": "出版者",
                                      "rights": "権利"}))
+    walk(layer.call("rearrange_pdf",
+                    {"operation": "split", "path": "sample.pdf",
+                     "pages": "1-2"}))
+    walk(layer.call("rearrange_pdf",
+                    {"operation": "rotate", "path": "sample.pdf",
+                     "pages": "1", "angle": 90}))
+    walk(layer.call("rearrange_pdf",
+                    {"operation": "split", "path": "sample.pdf",
+                     "pages": "2-1"}))
+    walk(layer.call("rearrange_pdf",
+                    {"operation": "split", "path": "broken.pdf",
+                     "pages": "1"}))
+    # the ocr walks ride the input refusals, which answer without the
+    # OS recognition on every system (the same reply shape the other
+    # refusals answer)
+    walk(layer.call("ocr_pages", {"path": "broken.pdf",
+                                  "pages": "1"}))
     return keys
+
+
+def _pdf_bytes(page_widths, height=100) -> bytes:
+    """A minimal blank-page PDF: one page per written width (points),
+    no dates, no document id."""
+    bodies = []
+    count = len(page_widths)
+    kids = " ".join("%d 0 R" % i for i in range(3, 3 + count))
+    bodies.append("<< /Type /Catalog /Pages 2 0 R >>")
+    bodies.append("<< /Type /Pages /Kids [%s] /Count %d >>"
+                  % (kids, count))
+    for width in page_widths:
+        bodies.append("<< /Type /Page /Parent 2 0 R"
+                      " /MediaBox [0 0 %d %d] /Resources << >> >>"
+                      % (width, height))
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for index, body in enumerate(bodies, start=1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % index + body.encode("ascii") + b"\nendobj\n"
+    xref_at = len(out)
+    out += b"xref\n0 %d\n" % (count + 3)
+    out += b"0000000000 65535 f \n"
+    for offset in offsets:
+        out += b"%010d 00000 n \n" % offset
+    out += (b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n"
+            b"%%%%EOF\n" % (count + 3, xref_at))
+    return bytes(out)
 
 
 def _section_text(head: Path) -> str:
@@ -233,6 +295,8 @@ def _section_text(head: Path) -> str:
 def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     import sieve_notes
     import sieve_tray
+    import sieve_tray_ocr
+    import sieve_tray_pdf
     from sieve_mcp_server.errors import MESSAGES
     unpacked = _unpacked_wheel(tmp_path)
     registry = _registry_of(unpacked)
@@ -241,7 +305,10 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     sdist_registry = _registry_of(_unpacked_sdist(tmp_path))
     assert sdist_registry["names"] == registry["names"]
     assert sdist_registry["schemas"] == registry["schemas"]
-    assert registry["names"][-7:] == list(NEW_TOOLS)
+    # the registry's tail carries the two page tools, the seven
+    # additions before them stay in their own order
+    assert registry["names"][-2:] == list(PAGE_TOOLS)
+    assert registry["names"][:-2][-7:] == list(NEW_TOOLS[:-2])
     schemas = registry["schemas"]
     live_keys = _live_reply_keys(tmp_path)
     engine_words = set(sieve_notes.DIAGNOSE_CHECKS) \
@@ -254,7 +321,11 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
         | set(sieve_notes.EXPORT_ORIENTATION) \
         | set(sieve_notes.EXPORT_MARGIN) \
         | set(getattr(sieve_notes, "GRAPH_VIEWS", ())) \
-        | _probe_words()
+        | _probe_words() \
+        | set(sieve_tray_pdf.ERROR_WORDS) \
+        | set(sieve_tray_ocr.RESULT_WORDS) \
+        | set(sieve_tray_ocr.ROUTE_WORDS) \
+        | {str(angle) for angle in sieve_tray_pdf.ANGLE_CHOICES}
     engine_named = {name for name in (
         "index_vault", "diagnose_vault", "export_html", "export_epub",
         "export_slides", "export_vault", "tags_vault",

@@ -1,5 +1,5 @@
 """The ``--self-check`` auxiliary command: the whole flow in one
-process - the protocol handshake, the tool list, the seventeen tools over
+process - the protocol handshake, the tool list, the nineteen tools over
 bundled samples, and the standard error forms - with the exit contract
 0 (all matched) / 1 (a difference) / 2 (the check could not run)."""
 
@@ -47,6 +47,34 @@ def _png_cover() -> bytes:
             + _png_chunk(b"IHDR", ihdr)
             + _png_chunk(b"IDAT", idat)
             + _png_chunk(b"IEND", b""))
+
+
+def _pdf_bytes(page_widths, height=100) -> bytes:
+    """A minimal blank-page PDF: one page per written width (points),
+    no dates, no document id - the bytes never carry a clock."""
+    bodies = []
+    count = len(page_widths)
+    kids = " ".join("%d 0 R" % i for i in range(3, 3 + count))
+    bodies.append("<< /Type /Catalog /Pages 2 0 R >>")
+    bodies.append("<< /Type /Pages /Kids [%s] /Count %d >>"
+                  % (kids, count))
+    for width in page_widths:
+        bodies.append("<< /Type /Page /Parent 2 0 R"
+                      " /MediaBox [0 0 %d %d] /Resources << >> >>"
+                      % (width, height))
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for index, body in enumerate(bodies, start=1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % index + body.encode("ascii") + b"\nendobj\n"
+    xref_at = len(out)
+    out += b"xref\n0 %d\n" % (count + 3)
+    out += b"0000000000 65535 f \n"
+    for offset in offsets:
+        out += b"%010d 00000 n \n" % offset
+    out += (b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n"
+            b"%%%%EOF\n" % (count + 3, xref_at))
+    return bytes(out)
 
 
 class _Difference(Exception):
@@ -1035,6 +1063,145 @@ def _run_probe_checks(runner) -> None:
         "probe_observe: the recordings changed")
 
 
+def _build_pdf_fixture(base: Path) -> Path:
+    """The sample the two page tools ride: one two-page blank PDF,
+    one broken pdf-shaped file and one one-pixel png."""
+    root = base / "pdf-root"
+    root.mkdir()
+    (root / "sample.pdf").write_bytes(_pdf_bytes([100, 110]))
+    (root / "broken.pdf").write_bytes(b"this is not a pdf\n")
+    (root / "tiny.png").write_bytes(_png_cover())
+    return root
+
+
+def _run_pdf_checks(runner) -> None:
+    """The representatives of the two page tools: the split over the
+    sample PDF, the refusal words, and the OCR tool's OS answer - the
+    OS text recognition itself never runs here."""
+    import sieve_tray_ocr
+
+    root = runner.spaces.roots[0]
+    before = _tree_digest(root)
+
+    split = runner.request({
+        "jsonrpc": "2.0", "id": 70, "method": "tools/call",
+        "params": {"name": "rearrange_pdf",
+                   "arguments": {"operation": "split",
+                                 "path": "sample.pdf",
+                                 "pages": "1-2"}},
+    })
+    split_payload = (split.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(split_payload.get("ok") is True
+                  and split_payload.get("operation") == "split",
+                  "rearrange_pdf: the split failed")
+    split_files = split_payload.get("files") or []
+    runner.expect(
+        len(split_files) == 1
+        and split_files[0].get("file") == "sample_001-002.pdf"
+        and split_files[0].get("pages") == 2
+        and len(str(split_files[0].get("sha256")) or "") == 64,
+        "rearrange_pdf: the split file row does not match the sample")
+
+    rotated = runner.request({
+        "jsonrpc": "2.0", "id": 71, "method": "tools/call",
+        "params": {"name": "rearrange_pdf",
+                   "arguments": {"operation": "rotate",
+                                 "path": "sample.pdf", "pages": "1",
+                                 "angle": 90}},
+    })
+    rotated_payload = (rotated.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(
+        rotated_payload.get("ok") is True
+        and [f.get("file") for f in rotated_payload.get("files") or []]
+        == ["sample_rotated.pdf"],
+        "rearrange_pdf: the rotated name does not match the rule")
+
+    no_angle = runner.request({
+        "jsonrpc": "2.0", "id": 72, "method": "tools/call",
+        "params": {"name": "rearrange_pdf",
+                   "arguments": {"operation": "rotate",
+                                 "path": "sample.pdf"}},
+    })
+    runner.expect(
+        ((no_angle.get("result") or {}).get("structuredContent")
+         or {}).get("code") == "invalid_arguments",
+        "rearrange_pdf: the rotate without the angle does not answer "
+        "with the closed word")
+
+    reversed_range = runner.request({
+        "jsonrpc": "2.0", "id": 73, "method": "tools/call",
+        "params": {"name": "rearrange_pdf",
+                   "arguments": {"operation": "split",
+                                 "path": "sample.pdf",
+                                 "pages": "2-1"}},
+    })
+    reversed_payload = (reversed_range.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(
+        reversed_payload.get("ok") is False
+        and reversed_payload.get("error") == "range_syntax"
+        and reversed_payload.get("operation") == "split",
+        "rearrange_pdf: the reversed range does not answer with the "
+        "engine's word")
+
+    broken = runner.request({
+        "jsonrpc": "2.0", "id": 74, "method": "tools/call",
+        "params": {"name": "rearrange_pdf",
+                   "arguments": {"operation": "split",
+                                 "path": "broken.pdf", "pages": "1"}},
+    })
+    broken_payload = (broken.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(
+        broken_payload.get("ok") is False
+        and broken_payload.get("error") == "unreadable",
+        "rearrange_pdf: the broken pdf does not answer with the "
+        "engine's word")
+
+    ocr = runner.request({
+        "jsonrpc": "2.0", "id": 75, "method": "tools/call",
+        "params": {"name": "ocr_pages",
+                   "arguments": {"path": "sample.pdf", "pages": "1"}},
+    })
+    ocr_payload = (ocr.get("result") or {}).get(
+        "structuredContent") or {}
+    system = sieve_tray_ocr.current_system()
+    if system == "Linux":
+        runner.expect(
+            ocr_payload.get("ok") is False
+            and ocr_payload.get("error") == "os_unsupported"
+            and ocr_payload.get("route") is None
+            and ocr_payload.get("language") is None
+            and bool(ocr_payload.get("system_version")),
+            "ocr_pages: the system without a standard route does not "
+            "answer with the engine's word and the refusal shape")
+    else:
+        route = sieve_tray_ocr.ocr_support(system)
+        runner.expect(
+            route in sieve_tray_ocr.ROUTE_WORDS
+            and route == ("vision-swift" if system == "Darwin"
+                          else "winrt"),
+            "ocr_pages: the route word does not match the engine's "
+            "constants")
+
+    image_pages = runner.request({
+        "jsonrpc": "2.0", "id": 76, "method": "tools/call",
+        "params": {"name": "ocr_pages",
+                   "arguments": {"path": "tiny.png", "pages": "1"}},
+    })
+    runner.expect(
+        ((image_pages.get("result") or {}).get("structuredContent")
+         or {}).get("code") == "invalid_arguments",
+        "ocr_pages: the page ranges on an image do not answer with "
+        "the closed word")
+
+    runner.expect(
+        _tree_digest(root) == before,
+        "the page tools changed the originals")
+
+
 def _run() -> tuple:
     runner = None
     try:
@@ -1072,7 +1239,7 @@ def _run() -> tuple:
                                or [])]
             runner.expect(
                 names == [t["name"] for t in TOOL_DEFS],
-                "tools/list: the tool list does not match the seventeen "
+                "tools/list: the tool list does not match the nineteen "
                 "tools")
 
             prepared = runner.request({
@@ -1484,8 +1651,22 @@ def _run() -> tuple:
                 probe_runner.close()
             if probe_runner.problems:
                 raise _Difference(probe_runner.problems)
+
+            # the two page tools ride their own sample root, so the
+            # established checks above keep theirs
+            pdf_root = _build_pdf_fixture(base)
+            pdf_out = base / "pdf-out"
+            pdf_out.mkdir()
+            pdf_runner = _Runner(Spaces([str(pdf_root)], str(pdf_out)))
+            try:
+                _run_pdf_checks(pdf_runner)
+            finally:
+                pdf_runner.close()
+            if pdf_runner.problems:
+                raise _Difference(pdf_runner.problems)
             return (runner.checks + notes_runner.checks
-                    + submissions_runner.checks + probe_runner.checks,
+                    + submissions_runner.checks + probe_runner.checks
+                    + pdf_runner.checks,
                     first_dir)
     finally:
         if runner is not None:

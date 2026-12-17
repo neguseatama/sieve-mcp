@@ -153,6 +153,24 @@ _TOOL_DESCRIPTIONS = {
         "and file names with checksums alone - the answer strings "
         "never enter the reply, and the probe's own error words ride "
         "the detail field.",
+    "rearrange_pdf":
+        "Split, merge or rotate a PDF into a fresh output folder's "
+        "handoff/ with the engine's own output names: one file per "
+        "written range, the listed files joined in the given order, or "
+        "the written pages turned.  The reply carries the output file "
+        "names with their page counts and sha256 digests and the "
+        "operation word only - no page text, and the refusals ride the "
+        "engine's own words.",
+    "ocr_pages":
+        "Read a PDF's pages or a PNG/JPEG image into text files in a "
+        "fresh output folder's handoff/ through the OS's own text "
+        "recognition (macOS Vision, Windows WinRT; Linux has no "
+        "standard route and the tool says so).  The recognition is an "
+        "observation that can differ with the OS version and the "
+        "language.  The reply carries the route word, the OS version, "
+        "the language and per-page char counts with file names and "
+        "sha256 digests only - the recognized text stays in the files, "
+        "which read_handoff reads.",
 }
 
 _TOOL_SCHEMAS = {
@@ -530,6 +548,48 @@ _TOOL_SCHEMAS = {
         "required": ["analysis", "observations"],
         "additionalProperties": False,
     },
+    "rearrange_pdf": {
+        "type": "object",
+        "properties": {
+            "operation": {"type": "string",
+                          "description": "split, merge or rotate."},
+            "path": {"type": "string",
+                     "description": "The PDF inside a root (split and "
+                                    "rotate)."},
+            "paths": {"type": "array", "items": {"type": "string"},
+                      "description": "The PDFs inside a root, joined in "
+                                     "the given order (merge)."},
+            "pages": {"type": "string",
+                      "description": "The page ranges, e.g. 1-2,3-5: one "
+                                     "output per written range (split), "
+                                     "the pages to turn (rotate)."},
+            "angle": {"type": "integer",
+                      "description": "90, 180 or 270 (rotate)."},
+            "name": {"type": "string",
+                     "description": "The output folder name (optional)."},
+        },
+        "required": ["operation"],
+        "additionalProperties": False,
+    },
+    "ocr_pages": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The PDF or the PNG/JPEG image "
+                                    "inside a root."},
+            "pages": {"type": "string",
+                      "description": "The page ranges, e.g. 1-3 (PDF "
+                                     "inputs)."},
+            "language": {"type": "string",
+                         "description": "The recognizer language tag, "
+                                        "e.g. en-US; the OS default when "
+                                        "omitted (optional)."},
+            "name": {"type": "string",
+                     "description": "The output folder name (optional)."},
+        },
+        "required": ["path"],
+        "additionalProperties": False,
+    },
 }
 
 TOOL_DEFS = [
@@ -556,6 +616,8 @@ TOOL_DEFS = [
         "map_vault_graph",
         "compare_submissions",
         "probe_observe",
+        "rearrange_pdf",
+        "ocr_pages",
     )
 ]
 

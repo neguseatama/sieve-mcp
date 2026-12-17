@@ -25,10 +25,12 @@ requires-python = ">=3.10"
 # and the reply values match from that floor to the newest release).
 # The distribution observation rides the probe CLI in this process:
 # the 0.6.0 floor is the release whose compare, stability, coverage
-# and series commands the tool assembles, and the notes floor rides
-# the 0.23.0 release that takes the print margin, the epub cover
-# page and the publisher and the rights the export tool hands
-dependencies = ["sieve-notes>=0.23.0,<1", "sieve-tray>=2.6.0,<3", "sieve-probe>=0.6.0,<1"]
+# and series commands the tool assembles.  The 2.31.0 Tray floor is
+# the release whose pdf page carries the split, the merge and the
+# rotate and whose OCR page carries the page images and the OS text
+# recognition the two page tools call, and the notes floor moves with
+# the 0.24.1 release the OCR round pairs with
+dependencies = ["sieve-notes>=0.24.1,<1", "sieve-tray>=2.31.0,<3", "sieve-probe>=0.6.0,<1"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
