@@ -60,14 +60,14 @@ def test_mct17_the_dependencies_declare_upper_bounds():
     lines = text.splitlines()
     dep = next(ln for ln in lines
                if ln.strip().startswith("dependencies"))
-    # the floor stays 2.6.0 (the first engine set the server needs) and
-    # the ceiling stays inside the 2.x line, so a 3.x rewrite never
-    # enters an install of this server unasked; the notes floor rides
-    # the 0.23.0 release that takes the print margin, the epub cover
-    # page and the publisher and the rights, and the probe floor rides
-    # the 0.6.0 release whose CLI the observation calls
-    assert '"sieve-tray>=2.6.0,<3"' in dep
-    assert '"sieve-notes>=0.23.0,<1"' in dep
+    # the floor moves with the 2.31.0 Tray (the pdf page and the OCR
+    # page the two page tools call) and stays inside the 2.x line, so a
+    # 3.x rewrite never enters an install of this server unasked; the
+    # notes floor rides the 0.24.1 release the OCR round pairs with,
+    # and the probe floor rides the 0.6.0 release whose CLI the
+    # observation calls
+    assert '"sieve-tray>=2.31.0,<3"' in dep
+    assert '"sieve-notes>=0.24.1,<1"' in dep
     assert '"sieve-probe>=0.6.0,<1"' in dep
     # the runtime side stays the Sieve dependencies without extras
     assert dep.count('"') == 6, dep

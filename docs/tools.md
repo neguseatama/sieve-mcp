@@ -161,6 +161,23 @@ sieve-mcp-server --root DIR [--root DIR ...] --out DIR
 - 誤り: Probe の `format_error` と `usage_error`（使い方の誤り）は既存の固定語 `invalid_arguments` に写り、Probe の語（`declared_not_in_references` など）が応答の `detail` に語だけ入る（ファイルの内容は出ない）。録音が `--root` の外・存在しない・フォルダのときは既存の語 `path_not_allowed`・`not_found`・`not_a_regular_file`。
 - `--numbered-names` のとき: `inputs` の `file` と `series` の `file`・`label`（`series` では観測行の `name` も）は元のファイル名を出さず、4 桁の連番に替わる。番号は入力の並び（観測を先に、参照を後ろに）で 1 から振り、同じファイルは同じ番号。参照の `name` は利用者が付けた名前なので置き換えない。
 
+## rearrange_pdf
+
+- 入力: `operation`（必須・`split` / `merge` / `rotate` の閉じた集合）・`path`（`split` と `rotate` で必須・`--root` の下の PDF）・`paths`（`merge` で必須・`--root` の下の PDF の相対パスの配列。書かれた順に結合する）・`pages`（省略可・ページ範囲の文字列。`split` は `1-2,3-5` の形で 1 範囲に 1 ファイル、`rotate` は回すページ。`rotate` で欠けたときは全部のページが回る）・`angle`（`rotate` で必須・`90` / `180` / `270` の閉じた集合）・`name`（出力フォルダ名・省略可）。未知の鍵・型の違い・対象でない組み合わせ（`merge` に `path`、`rotate` に `angle` なし、`split` に `paths`、など）は `invalid_arguments`。`name` に既に使われている名前を渡したときも同じ語で答える（実行は上書きしない）。
+- 出力は実行フォルダの `handoff/` の下に、エンジンと同じ名前の規則で書かれる: 分割 `<元の名前>_<始まり3桁>-<終わり3桁>.pdf`、結合 `merged.pdf`、回転 `<元の名前>_rotated.pdf`。原本は読むだけで、処理は Tray の pdf ページそのままで、サーバー側の処理は何も足さない。
+- 応答（キーの昇順）: `files`（出力ファイルごとに `file`・`pages`・`sha256`）・`ok`・`operation`・`output_dir`・`tool`。ページの本文は出ない。
+- 誤り: Tray の語がそのまま入る（`encrypted`・`unreadable`・`exists`・ページ範囲の語 `range_syntax`・`range_out_of_bounds`・`range_empty`）。応答は `ok` が偽のオブジェクトで、`tool` と `operation` と `error`（語だけ）を運ぶ。根の外のパス・存在しないパス・フォルダは既存の語 `path_not_allowed`・`not_found`・`not_a_regular_file`。
+- `--numbered-names` のとき: `files` の `file` は `0001.pdf` の形になり、対応表（4 桁 → 出力ファイルの名前）は実行の `local/names.json` にだけ書く（`handoff/` には書かない）。
+
+## ocr_pages
+
+- 入力: `path`（必須・`--root` の下の PDF または PNG・JPEG の画像）・`pages`（PDF のとき必須・ページ範囲の文字列。画像には渡せない）・`language`（省略可・Tray の言語の選び方に従うタグ。省略すると OS の既定の言語で走る）・`name`（出力フォルダ名・省略可）。OCR の走査の大きさはエンジン自身の 150 dpi で固定です。未知の鍵・型の違い・画像に `pages`、PDF に `pages` なし、範囲の構文の誤りと範囲外、は `invalid_arguments`（ページ範囲の語の集合は `rearrange_pdf` だけが持つ）。`name` に既に使われている名前を渡したときも同じ語で答える（実行は上書きしない）。
+- PDF か画像かは拡張子で分ける（Tray の定数）。出力は実行フォルダの `handoff/` の下のテキストファイル: PDF のページは `<元の名前>_p003.txt`、画像は `<元の名前>.txt`。認識した本文は応答に出ないので、`read_handoff` で読む。処理は Tray の OCR ページそのままで、Linux には OS 標準の経路がない（`os_unsupported`）。
+- 認識の結果は観測である: OS の版と言語で変わりうる。
+- 応答（キーの昇順）: `files`（ページごとに `page`・`chars`・`file`・`sha256`。画像のとき `page` は null）・`language`・`ok`・`output_dir`・`route`（使った経路の語 `vision-swift` / `vision-jxa` / `winrt`）・`system_version`（OS の版）・`tool`。
+- 誤り: Tray の語がそのまま入る（`os_unsupported`・`runtime_missing`・`language_missing`・`image_too_large`・`encrypted`・`unreadable`・`exists`・`failed`）。応答は `ok` が偽のオブジェクトで、`tool` と `error`（語だけ）と `route`（語または null）と `system_version` と `language`（語または null）を運び、`language_missing` のときは使える言語の一覧が `available` に入る。根の外のパスは既存の語。
+- `--numbered-names` のとき: `files` の `file` は `0001.txt` の形になり、対応表（4 桁 → 出力ファイルの名前）は実行の `local/names.json` にだけ書く（`handoff/` には書かない）。
+
 ## --numbered-names（起動時フラグ・既定は無効）
 
 有効にすると、応答に出るファイルの名前が連番（`0001`、`0002`、…）に替わり、元の名前は応答に出ません。
@@ -171,6 +188,7 @@ sieve-mcp-server --root DIR [--root DIR ...] --out DIR
 - `export_notes` は handoff の生成物の名前を `0001.html` の形（最後の拡張子を残し、フォルダの構造は平らに並べ替え、`notes.epub` の固定名はそのまま）に替え、対応表（4 桁 → 生成物の相対パス）を実行の `local/names.json` にだけ書きます。応答の `files` と `manifest` の `path` も番号の形です。`speaker_notes` が `split` のときは、隣に書かれた `<名前>.notes.html` も番号の形になり、応答の `notes_path` も番号で運びます。
 - `compare_submissions` はエンジンの `include_paths=False` の流れに乗ります: 受領書の項目は `path` の代わりに `index` を運び、応答の `pairs` の `a`・`b` は同じ 4 桁です。対応表（4 桁 → 元の相対パス）は、実行ごとの `local/names.json` にだけ書きます（エンジンと同じ走査の整列順）。受領書の JSON はもともと `read_handoff` の対象外です。
 - `probe_observe` は何も書かない道具のため、対応表は書かれません。番号は入力の並び（観測を先に、参照を後ろに）で 1 から振った 4 桁で、`inputs` の `file`、`series` の `file`・`label` と観測行の `name` が替わり、参照の `name` は利用者が付けた名前なので替わりません。
+- `rearrange_pdf` と `ocr_pages` は出力を `handoff/` に書く道具です: 応答の `files` の `file` は `0001.pdf`・`0001.txt` の形（最後の拡張子を残す）に替わり、対応表（4 桁 → 出力ファイルの名前）は実行の `local/names.json` にだけ書きます。
 - `verify_record` の理由の `path` も、番号の流れで作られた記録なら番号の形です（木全体の理由は固定の `.`）。フラグを無効のまま作られた記録は、記録に残った名前をそのまま運びます。
 - 誤りの応答は固定文（8 語）で、フラグの有無で変わらず、ファイル名を含みません。
 - 番号の並びは、各エンジンが乗る走査の整列順（決定的）です。

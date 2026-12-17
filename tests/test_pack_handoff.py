@@ -4,12 +4,20 @@ strip and value masking as the sharing copies, the budget splits the
 material into numbered parts, and the reply carries counts and digests
 alone - never note text, headings or note names.
 
+The handoff pin rides the engine's own Gate: the written file is the
+engine's own pack text through the same Gate call the server makes, and
+the Gate removes the notes' %%...%% comments (the 2.32.1 Gate keeps the
+pack's own delimiter lines, the earlier gates drop them too - the pin
+follows the installed engine instead of a hand-written shape).
+
 The vault fixture mirrors the wikilink example layout: the three fixture
 notes ride under their linked names, so the pack values match the
 engine's own numbers for the same file bytes."""
 
 import json
 import shutil
+import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -42,6 +50,23 @@ def _reply_without_files(payload):
     return json.dumps(payload, ensure_ascii=False)
 
 
+def _gate_visible_bytes(text):
+    """The engine's own Gate over the pack text: the same run_gate call
+    the server makes when it writes the handoff file.  The Gate removes
+    the notes' %%...%% comments (beside the invisible characters and the
+    value masking), so the expectation is the comment-excluded form the
+    installed engine itself produces - never a hand-written shape."""
+    import sieve_tray
+    with tempfile.TemporaryDirectory(prefix="sieve-mcp-mct-") as td:
+        stage = Path(td) / "stage"
+        stage.mkdir()
+        (stage / "pack.md").write_text(text, encoding="utf-8", newline="")
+        gate_out = Path(td) / "gate"
+        gate_out.mkdir()
+        sieve_tray.run_gate(stage, gate_out, redact_mode="label")
+        return (gate_out / "handoff" / "pack.md.visible.txt").read_bytes()
+
+
 # --- MC-T29: the selection, the counts and the byte-match ---------------
 
 def test_mct29_hops_zero_packs_one_note(root_dir, out_dir):
@@ -57,10 +82,14 @@ def test_mct29_hops_zero_packs_one_note(root_dir, out_dir):
     assert packed["inspection"] == {
         "broken_link": 1, "outside_reference": 2, "over_budget": 0,
         "placeholder_unfilled": 0}
-    # the handoff text equals the engine's own pack text byte for byte
+    # the handoff file is the engine's own pack text through the
+    # engine's own Gate byte for byte - the Gate removes the notes'
+    # %%...%% comments, so the raw pack text never lands as-is
     engine = sieve_notes.pack_vault(vault, roots=["index.md"], hops=0)
     pack_file = out_dir / packed["output_dir"] / "handoff" / "pack.md"
-    assert pack_file.read_bytes() == engine["text"].encode("utf-8")
+    assert pack_file.read_bytes() == _gate_visible_bytes(engine["text"])
+    assert "この行はコメントの中身です" not in pack_file.read_text(
+        encoding="utf-8")
     # the receipt rides the handoff side and the digest covers its bytes
     receipt = out_dir / packed["output_dir"] / "handoff" / "pack-receipt.json"
     assert receipt.is_file()
@@ -89,7 +118,7 @@ def test_mct29_hops_one_out_packs_three_notes(root_dir, out_dir):
                                     direction="out")
     assert len(engine["text"]) == 671
     pack_file = out_dir / packed["output_dir"] / "handoff" / "pack.md"
-    assert pack_file.read_bytes() == engine["text"].encode("utf-8")
+    assert pack_file.read_bytes() == _gate_visible_bytes(engine["text"])
     # the same selection with the component flag packs the same three
     component = layer.call("pack_handoff",
                            {"path": "vault", "roots": ["index.md"],
@@ -120,7 +149,9 @@ def test_mct29_budget_splits_into_numbered_parts(root_dir, out_dir):
     joined = b"".join((run / n).read_bytes() for n in names)
     assert joined == (out_dir / whole["output_dir"] / "handoff"
                       / "pack.md").read_bytes()
-    # read_handoff reads budget pieces of one part file
+    # read_handoff reads budget pieces of one part file: the chunk
+    # piece is the engine's own chunk over the file's own text (the
+    # same chunks call the read path makes)
     read = layer.call("read_handoff",
                       {"path": parts[0]["path"], "max_tokens": 100,
                        "chunk": 1})
@@ -128,7 +159,9 @@ def test_mct29_budget_splits_into_numbered_parts(root_dir, out_dir):
     assert read["chunk"] == 1
     assert read["chunk_count"] == 1
     piece = out_dir / parts[0]["path"]
-    assert read["content"] == piece.read_text(encoding="utf-8")
+    import sieve_notes
+    assert read["content"] == sieve_notes.chunks(
+        piece.read_text(encoding="utf-8"), 100)[0]["text"]
     # a smaller budget splits the same part file into pieces
     split = layer.call("read_handoff",
                        {"path": parts[0]["path"], "max_tokens": 60,
@@ -182,8 +215,14 @@ def test_mct30_receipt_records_the_material_digest(root_dir, out_dir):
     run = out_dir / packed["output_dir"]
     receipt = json.loads(
         (run / "handoff" / "pack-receipt.json").read_text(encoding="utf-8"))
+    # the receipt records the engine's own material digest: the pack
+    # text before the Gate - the handoff file itself rides the Gate's
+    # own removal of the notes' %%...%% comments (the byte pin above)
+    import sieve_notes
+    engine = sieve_notes.pack_vault(vault, roots=["index.md"], hops=1,
+                                    direction="out")
     assert receipt["output"]["sha256"] == hashlib.sha256(
-        (run / "handoff" / "pack.md").read_bytes()).hexdigest()
+        engine["text"].encode("utf-8")).hexdigest()
     assert receipt["selection"]["roots"] == ["index.md"]
     # the stage record rides local/ and the originals stay untouched
     assert (run / "local" / "gate-receipt.json").is_file()

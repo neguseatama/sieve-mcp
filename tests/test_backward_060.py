@@ -159,7 +159,8 @@ def test_the_sixteen_established_tools_answer_the_060_bytes(tmp_path):
         # the sixteen established names ride in order, the newer one
         # answers this tree alone
         assert names_new[:len(names_old)] == names_old
-        assert names_new[len(names_old):] == ["probe_observe"]
+        assert names_new[len(names_old):] == [
+            "probe_observe", "rearrange_pdf", "ocr_pages"]
 
         request_id = 10
         prepared = None

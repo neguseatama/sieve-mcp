@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve-MCP v0.9.0 (sieve-mcp-server)
+# Sieve-MCP v0.10.0 (sieve-mcp-server)
 
 **The MCP server that hands local files to AI tools in a form ready to share**
 
@@ -21,8 +21,8 @@ as `sieve-mcp-server`; the product name is Sieve-MCP.
 pip install sieve-mcp-server
 ```
 
-The runtime dependencies are `sieve-notes>=0.23.0,<1`,
-`sieve-tray>=2.6.0,<3` and `sieve-probe>=0.6.0,<1` (installed
+The runtime dependencies are `sieve-notes>=0.24.1,<1`,
+`sieve-tray>=2.31.0,<3` and `sieve-probe>=0.6.0,<1` (installed
 automatically, no extra needed). Requires Python >= 3.10.
 
 ## Configure
@@ -91,6 +91,8 @@ configuration for you.
 | `map_vault_graph` | Maps the connections of a note folder without writing anything (the links, folders or tree view) | The totals, the connected components, the cycles, the isolated notes - the node and edge lists and the rendered figure stay out |
 | `compare_submissions` | Compares the documents, the code and the text files of one folder side by side and reports which pairs resemble each other | The receipt's summary, the pair rows (the classes, the masks, the span counts), the digest, the handoff file names and sizes - the body text and the excerpts stay out, the human report never reads back |
 | `probe_observe` | Observes how close a recording's distribution of one-word answers stays to declared reference recordings, writing nothing (the compare, stability, coverage and series analyses) | The distances, the noise, the margin, the ranks and the per-cell numbers as the engine gave them, the exit code, the input file names with their checksums - the answer strings never enter the reply, and the engine's error words ride the detail field |
+| `rearrange_pdf` | Splits, merges or rotates a PDF into a fresh output folder (`handoff/`) with the engine's own output names: one file per written range, the listed files joined in the given order, or the written pages turned | The output file names with their page counts and sha256 digests, the operation word - no page text, and the refusals ride the engine's own words |
+| `ocr_pages` | Reads a PDF's pages or a PNG/JPEG image into text files in a fresh output folder through the OS's own text recognition (macOS Vision, Windows WinRT; Linux has no standard route and the tool says so) - the recognition is an observation that can differ with the OS version and the language | The route word, the OS version, the language and per-page char counts with file names and digests - the recognized text stays in the files, which `read_handoff` reads |
 
 ## How the answers stay safe
 
