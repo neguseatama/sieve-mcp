@@ -1,4 +1,4 @@
-"""The nineteen tool handlers.
+"""The twenty-one tool handlers.
 
 Every handler takes the arguments object, returns the response payload
 (a plain dict - the protocol layer sends it as ``structuredContent`` and
@@ -180,6 +180,8 @@ TOOL_NAMES = (
     "probe_observe",
     "rearrange_pdf",
     "ocr_pages",
+    "mask_folder",
+    "verify_anonymization",
 )
 
 
@@ -357,6 +359,8 @@ class ToolLayer:
             "probe_observe": self.probe_observe,
             "rearrange_pdf": self.rearrange_pdf,
             "ocr_pages": self.ocr_pages,
+            "mask_folder": self.mask_folder,
+            "verify_anonymization": self.verify_anonymization,
         }
         handler = handlers.get(name)
         if handler is None:
@@ -2304,6 +2308,168 @@ class ToolLayer:
                  "output_dir": outdir.name, "tool": tool}
         reply.update(frame)
         return reply
+
+    # --- mask_folder -----------------------------------------------------
+
+    def mask_folder(self, args) -> dict:
+        """The folder-wide masking: the Tray's mask page folder lane
+        runs the Redact engine over one folder and writes the masked
+        tree into a fresh run folder's handoff/ - the reply carries the
+        receipt's totals, symbols and per-file rows over the engine's
+        own names, and never a file path, a body text or a masked
+        value."""
+        _reject_unknown(args, {"path", "rules", "name"})
+        path_arg = _req_str(args, "path")
+        rules = args.get("rules")
+        if not isinstance(rules, list) or any(
+                not isinstance(item, str) for item in rules):
+            raise ToolError("invalid_arguments")
+        name = _opt_str(args, "name")
+        target, _rel = resolve_data(path_arg, self.spaces, need="dir")
+        count = _count_folder_files(target, exclude_vault=True)
+        if count > self.spaces.max_files:
+            raise ToolError("too_large")
+        config_text = self._mask_config_text(rules)
+        outdir = self.spaces.next_output_dir(name)
+        # the engine creates its own output folder and refuses an
+        # existing one, so the handoff folder starts absent and the
+        # run's tree begins with what the engine wrote
+        handoff = outdir / "handoff"
+        with tempfile.TemporaryDirectory(prefix="sieve-mcp-mask-") as td:
+            # the scratch config: the engine reads its own line grammar
+            # from a file, the file dies with the run
+            config_path = Path(td) / "rules.txt"
+            config_path.write_text(config_text, encoding="utf-8")
+            result = _run_engine(lambda: sieve_tray.mask_folder_run(
+                target, config_path, handoff))
+        if result.get("config_error"):
+            # the kind-level sentences embed the scratch config's own
+            # path, so the closed word answers alone - the entry checks
+            # above leave this seat unreachable
+            raise ToolError("invalid_arguments")
+        if not result.get("ok"):
+            # the usage words (the engine's exit 2) ride the config's
+            # own sentences; the read, the write and the strict exits
+            # stay run failures
+            line = result.get("stderr_line")
+            if result.get("rc") == 2 and line and "\n" not in line:
+                raise ToolError("invalid_arguments", detail=line)
+            raise ToolError("run_failed")
+        rows = sieve_tray.mask_folder_rows(result.get("receipt") or {})
+        totals = {}
+        for key, value in rows.get("totals") or []:
+            totals[key] = value
+        reply = {
+            "files": rows.get("files") or [],
+            "ok": True,
+            "output_dir": outdir.name,
+            "symbols": rows.get("symbols") or [],
+            "tool": "mask_folder",
+            "totals": totals,
+        }
+        return reply
+
+    @staticmethod
+    def _mask_config_text(rules) -> str:
+        """The Tray config text the rules array rides: one line per
+        entry, the builtin kind behind its own prefix, the rest the
+        rule kind - the engine's own line grammar, no interpretation
+        added here."""
+        lines = []
+        for entry in rules:
+            if "\n" in entry or "\r" in entry or not entry.strip():
+                raise ToolError("invalid_arguments")
+            if entry.startswith("builtin:"):
+                rest = entry[len("builtin:"):]
+                if not rest.strip():
+                    raise ToolError("invalid_arguments")
+                lines.append("builtin " + rest)
+            else:
+                lines.append("rule " + entry)
+        return "\n".join(lines) + ("\n" if lines else "")
+
+    # --- verify_anonymization ---------------------------------------------
+
+    def verify_anonymization(self, args) -> dict:
+        """The anonymized table's final check: the Tray's crowd verify
+        lane judges the table against the config (the k and l overrides
+        ride the engine's own parse) and the reply carries the engine's
+        findings and reason words alone - no cell value, and nothing
+        is written."""
+        _reject_unknown(args, {"path", "config", "k", "l"})
+        path_arg = _req_str(args, "path")
+        config_arg = _req_str(args, "config")
+        k = _opt_int(args, "k")
+        l = _opt_int(args, "l")
+        table, rel = resolve_data(path_arg, self.spaces, need="file")
+        config_path, _config_rel = resolve_data(config_arg, self.spaces,
+                                                need="file")
+        if config_path.stat().st_size > self.spaces.max_file_bytes:
+            raise ToolError("too_large")
+        try:
+            config_text = config_path.read_bytes().decode("utf-8",
+                                                          "strict")
+        except UnicodeDecodeError:
+            raise ToolError("unsupported_type") from None
+        if table.stat().st_size > self.spaces.max_file_bytes:
+            raise ToolError("too_large")
+        header, rows = self._crowd_table(table)
+        overrides = {}
+        if k is not None:
+            overrides["k"] = k
+        if l is not None:
+            overrides["l"] = l
+
+        def run():
+            try:
+                cfg = sieve_tray.crowd_parse_config(config_text,
+                                                    **overrides)
+            except _crowd_config_error() as exc:
+                return {"sentence": str(exc)}
+            verdict = sieve_tray.crowd_verify(header, rows, cfg)
+            if isinstance(verdict, dict) and verdict.get("error"):
+                return {"sentence": verdict["error"]}
+            return {"findings": verdict.get("findings") or {},
+                    "reasons": list(verdict.get("reasons") or [])}
+
+        result = _run_engine(run)
+        if "sentence" in result:
+            raise ToolError("invalid_arguments",
+                            detail=result["sentence"])
+        body = dict(result.get("findings") or {})
+        body["ok"] = True
+        body["path"] = rel
+        body["reasons"] = result.get("reasons") or []
+        body["tool"] = "verify_anonymization"
+        return {key: body[key] for key in sorted(body)}
+
+    @staticmethod
+    def _crowd_table(table: Path) -> tuple:
+        """The table through the Tray's crowd input lane: the engine's
+        own format detection and encoding policy answer, and the
+        refusals ride the closed word with the engine's own line."""
+        from sieve_crowd.model import InputError, InputRefused
+        box = {}
+
+        def read():
+            try:
+                header, rows, _notices = sieve_tray.crowd_read_table(table)
+            except (InputError, InputRefused) as exc:
+                box["refusal"] = str(exc)
+                return None
+            return header, rows
+
+        read_out = _run_engine(read)
+        if read_out is None:
+            raise ToolError("invalid_arguments", detail=box["refusal"])
+        return read_out
+
+
+def _crowd_config_error():
+    """The crowd config error class, read at call time (the server
+    keeps no copy of the engine's own exception names)."""
+    from sieve_crowd import ConfigError
+    return ConfigError
 
 
 def split_sections(text: str) -> list:

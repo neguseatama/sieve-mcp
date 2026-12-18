@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve-MCP v0.10.0（sieve-mcp-server）
+# Sieve-MCP v0.11.0（sieve-mcp-server）
 
 **ローカルのファイルを、共有できる形で AI ツールへ渡す MCP サーバー**
 
@@ -10,7 +10,7 @@ Sieve-MCP は、Claude Desktop・Claude Code などの MCP クライアント向
 pip install sieve-mcp-server
 ```
 
-実行時の依存は `sieve-notes>=0.24.1,<1` と `sieve-tray>=2.31.0,<3` と `sieve-probe>=0.6.0,<1` の 3 つ（自動で入る・extra は不要）。Python は 3.10 以上です。
+実行時の依存は `sieve-notes>=0.24.1,<1` と `sieve-tray>=2.33.0,<3` と `sieve-probe>=0.6.0,<1` の 3 つ（自動で入る・extra は不要）。Python は 3.10 以上です。
 
 ## 設定
 
@@ -67,6 +67,8 @@ claude mcp add sieve-mcp -- sieve-mcp-server --root /path/to/your/folder --out /
 | `probe_observe` | 1 語回答の分布が宣言した参照の分布にどれだけ近いかを、何も書かずに観測する（`compare` / `stability` / `coverage` / `series`） | 距離・ノイズ・マージン・順位・セルごとの数をエンジンが出したまま、終了符号、入力ファイルの名前とチェックサム。回答の文字は応答に出ない、エンジンの誤りの語は `detail` に乗る |
 | `rearrange_pdf` | PDF を分割・結合・回転して、新しい出力フォルダ（`handoff/`）にエンジン自身の名前の規則で書く：書かれた範囲ごとに 1 ファイル、書かれた順に結合、書かれたページだけ回す | 出力ファイルの名前とページ数と sha256、操作の語。ページの本文は出ない、拒否はエンジンの語がそのまま乗る |
 | `ocr_pages` | PDF のページまたは PNG・JPEG の画像を、OS 標準の文字認識で新しい出力フォルダのテキストファイルに書く（macOS Vision・Windows WinRT。Linux に標準の経路はなく、その旨を答える）。認識の結果は観測で、OS の版と言語で変わりうる | 経路の語・OS の版・言語・ページごとの文字数とファイル名とダイジェスト。認識した本文はファイルの中に留まり、`read_handoff` で読む |
+| `mask_folder` | フォルダ全体を、エンジンの規則の行（値または組み込みのパターン・エンジンの文法）でマスキングして、新しい出力フォルダの `handoff/` に書く。バイナリと vault のフォルダは出力に現れず、同じ入力と規則は同じバイトになる | 合計（ファイル数・マスキング数・読み飛ばし・名前の一致）、置き換えの記号と出現数とファイル数、ファイルごとの行。ファイルのパス・本文・マスクした値は出ない |
+| `verify_anonymization` | 匿名化した表を設定に対して確かめる（k と l の上書きを含む）。何も書かない | エンジンの判定の語（`satisfied` / `not_satisfied`）と所見: レコード数・同値類の数・最小の同値類・一意な行の数・k に満たない行・識別子として残る列・敏感な列の多様性。セルの値は出ない |
 
 ## 応答が安全に保たれるしかけ
 

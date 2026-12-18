@@ -150,7 +150,8 @@ def test_the_export_flows_answer_the_080_bytes(tmp_path):
         # tools answer this tree alone
         assert names_new[:len(names_old)] == names_old
         assert names_new[len(names_old):] == ["rearrange_pdf",
-                                              "ocr_pages"]
+                                              "ocr_pages", "mask_folder",
+                                              "verify_anonymization"]
 
         request_id = 10
         for name, args in STEPS:

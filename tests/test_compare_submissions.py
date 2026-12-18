@@ -317,11 +317,13 @@ def test_csh60_the_wire_answers_the_measured_values(tmp_path):
                      "method": "notifications/initialized"})
         server.send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         listed = server.recv()["result"]["tools"]
-        assert listed[-4]["name"] == "compare_submissions"
-        assert listed[-3]["name"] == "probe_observe"
-        assert listed[-2]["name"] == "rearrange_pdf"
-        assert listed[-1]["name"] == "ocr_pages"
-        schema = listed[-4]["inputSchema"]
+        assert listed[-6]["name"] == "compare_submissions"
+        assert listed[-5]["name"] == "probe_observe"
+        assert listed[-4]["name"] == "rearrange_pdf"
+        assert listed[-3]["name"] == "ocr_pages"
+        assert listed[-2]["name"] == "mask_folder"
+        assert listed[-1]["name"] == "verify_anonymization"
+        schema = listed[-6]["inputSchema"]
         assert set(schema["properties"]) == {"path", "exclude_quotes",
                                              "exclude_bibliography",
                                              "name"}

@@ -178,6 +178,21 @@ sieve-mcp-server --root DIR [--root DIR ...] --out DIR
 - 誤り: Tray の語がそのまま入る（`os_unsupported`・`runtime_missing`・`language_missing`・`image_too_large`・`encrypted`・`unreadable`・`exists`・`failed`）。応答は `ok` が偽のオブジェクトで、`tool` と `error`（語だけ）と `route`（語または null）と `system_version` と `language`（語または null）を運び、`language_missing` のときは使える言語の一覧が `available` に入る。根の外のパスは既存の語。
 - `--numbered-names` のとき: `files` の `file` は `0001.txt` の形になり、対応表（4 桁 → 出力ファイルの名前）は実行の `local/names.json` にだけ書く（`handoff/` には書かない）。
 
+## mask_folder
+
+- 入力: `path`（必須・`--root` の下のフォルダ）・`rules`（必須・規則の行の配列。1 項目が 1 行で、Tray の設定の行と同じ文法に従う。規則の spec（`PATTERN:MODE` の形・例 `鈴木一郎:same-value`）と、接頭辞 builtin: の後ろに組み込みの spec を置く形（例 `builtin:phone-jp:same-value`）の 2 つの形。解釈は Tray そのままで、サーバーは何も足さない）・`name`（出力フォルダ名・省略可）。未知の鍵・型の違い・空の項目・改行を含む項目は `invalid_arguments`。`name` に既に使われている名前を渡したときも同じ語で答える（実行は上書きしない）。
+- Tray の mask ページのフォルダ全体の流れ（`mask_folder_run`）を呼ぶ。マスクした木は実行フォルダの `handoff/` の下に、入力と同じ名前の規則で書かれ、既存の `read_handoff` で読み返せる。バイナリのファイルと vault のフォルダは出力に現れない（`totals` の `skipped_files` と `skipped_hidden_dirs` が数える）。受領書は `handoff/` の下の `receipt.json`（受領書の JSON は既存の規則どおり `read_handoff` の対象外で、中身の集計は応答が運ぶ）。フォルダのファイル数が `--max-files` を超えるときは `too_large`。原本は書き変わらない。
+- 応答（キーの昇順）: `files`（受領書のファイルごとの行・受領書の順で `index`（通し番号）・`integrity`（バイトの整合の確認結果）・`redactions`（マスキング数））・`ok`・`output_dir`（`--out` からの相対）・`symbols`（記号ごとに `files`（ファイル数）・`occurrences`（出現数）・`symbol`。エンジンの序数の順）・`tool`・`totals`（受領書の合計: `files`・`redactions`・`skipped_files`・`skipped_hidden_dirs`・`name_matches`・`mask_folder_rows` の並びと名前のまま）。ファイルのパス・本文・マスクした値は出ない。同じ入力と同じ規則は、出力も応答もバイトまで同じになる。
+- 誤り: 設定の誤り（spec の形の誤り・使えないモード・使えない組み込みの名前）は、エンジンの文を 1 行で応答の `detail` に載せて `invalid_arguments`。根の外のパス・存在しないパス・フォルダでない入力は既存の語 `path_not_allowed` / `not_found` / `not_a_regular_file`。エンジンの読み書きの失敗は `run_failed`。
+- `--numbered-names` のとき: 応答はもともとファイルの名前を運ばないため、変わらない（出力の木は入力と同じ名前のまま残る）。
+
+## verify_anonymization
+
+- 入力: `path`（必須・`--root` の下の表。読める形式はエンジンの判断で csv・json・xml・xlsx）・`config`（必須・`--root` の下の匿名化の設定ファイル・JSON）・`k`・`l`（整数・省略可。省略は設定の値、設定にも無ければエンジンの既定。エンジンの検査（k は 2 以上・l は 1 以上）がそのまま当たる）。未知の鍵・型の違い・負の数は `invalid_arguments`。
+- 観測のみの道具で、何も書かない。表と設定のファイルは呼び出しの前後でバイト一致する。判定は Tray の crowd ページの verify（`crowd_verify`）そのままで、k と l の上書きはエンジンの設定の解釈（`crowd_parse_config`）に乗る。
+- 応答（キーの昇順）: エンジンの所見をそのまま（`classes`（同値類の数）・`classes_below_k`（k に満たない同値類の数）・`identifier_columns_present`（識別子として残る列）・`k`・`l`・`records`（レコード数）・`rows_below_k`（k に満たない行の数）・`sensitive`（敏感な列ごとに `classes_below_l`・`column`・`min_distinct`）・`smallest_class`（最小の同値類）・`status`（`satisfied` / `not_satisfied`）・`unique_rows`（一意な行の数）・`version`）と `reasons`（満たさなかった項目の語の配列）・`ok`・`path`（問いの表・root 相対）・`tool`。セルの値は出ない。
+- 誤り: 設定と表の食い違い（設定の列が表に無い・表の列に役割が無い）・設定の JSON の誤り・k と l の範囲外・表の形式の外・符号化の外は、エンジンの文（または語）を 1 行で応答の `detail` に載せて `invalid_arguments`。設定のファイルが UTF-8 で読めないときは既存の語 `unsupported_type`。根の外のパス・存在しないパス・フォルダは既存の語。
+
 ## --numbered-names（起動時フラグ・既定は無効）
 
 有効にすると、応答に出るファイルの名前が連番（`0001`、`0002`、…）に替わり、元の名前は応答に出ません。
@@ -188,6 +203,7 @@ sieve-mcp-server --root DIR [--root DIR ...] --out DIR
 - `export_notes` は handoff の生成物の名前を `0001.html` の形（最後の拡張子を残し、フォルダの構造は平らに並べ替え、`notes.epub` の固定名はそのまま）に替え、対応表（4 桁 → 生成物の相対パス）を実行の `local/names.json` にだけ書きます。応答の `files` と `manifest` の `path` も番号の形です。`speaker_notes` が `split` のときは、隣に書かれた `<名前>.notes.html` も番号の形になり、応答の `notes_path` も番号で運びます。
 - `compare_submissions` はエンジンの `include_paths=False` の流れに乗ります: 受領書の項目は `path` の代わりに `index` を運び、応答の `pairs` の `a`・`b` は同じ 4 桁です。対応表（4 桁 → 元の相対パス）は、実行ごとの `local/names.json` にだけ書きます（エンジンと同じ走査の整列順）。受領書の JSON はもともと `read_handoff` の対象外です。
 - `probe_observe` は何も書かない道具のため、対応表は書かれません。番号は入力の並び（観測を先に、参照を後ろに）で 1 から振った 4 桁で、`inputs` の `file`、`series` の `file`・`label` と観測行の `name` が替わり、参照の `name` は利用者が付けた名前なので替わりません。
+- `mask_folder` は応答にファイルの名前を運ばないため、対応表は書かれません（出力の木は入力と同じ名前のまま残ります）。`verify_anonymization` も何も書かない道具のため、対応表は書かれません。
 - `rearrange_pdf` と `ocr_pages` は出力を `handoff/` に書く道具です: 応答の `files` の `file` は `0001.pdf`・`0001.txt` の形（最後の拡張子を残す）に替わり、対応表（4 桁 → 出力ファイルの名前）は実行の `local/names.json` にだけ書きます。
 - `verify_record` の理由の `path` も、番号の流れで作られた記録なら番号の形です（木全体の理由は固定の `.`）。フラグを無効のまま作られた記録は、記録に残った名前をそのまま運びます。
 - 誤りの応答は固定文（8 語）で、フラグの有無で変わらず、ファイル名を含みません。

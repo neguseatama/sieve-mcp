@@ -171,6 +171,23 @@ _TOOL_DESCRIPTIONS = {
         "the language and per-page char counts with file names and "
         "sha256 digests only - the recognized text stays in the files, "
         "which read_handoff reads.",
+    "mask_folder":
+        "Mask a whole folder with the engine's own rule lines into a "
+        "fresh output folder's handoff/ (the binaries and the vault "
+        "folders stay out).  The reply carries the receipt's totals, "
+        "the replacement symbols with their occurrence and file counts "
+        "and the per-file rows only - never a file path, a body text "
+        "or a masked value.  The receipt rides the output folder beside "
+        "the files, and the same input and rules answer the same "
+        "bytes.",
+    "verify_anonymization":
+        "Check an anonymized table against its config without writing "
+        "anything (the k and l overrides included): the reply carries "
+        "the engine's own judgment word and findings - the records, "
+        "the equivalence classes, the unique rows, the columns that "
+        "stay identifiers and the sensitive-column diversity - and no "
+        "cell value.  A table the config does not match answers with "
+        "the engine's own sentence.",
 }
 
 _TOOL_SCHEMAS = {
@@ -590,6 +607,42 @@ _TOOL_SCHEMAS = {
         "required": ["path"],
         "additionalProperties": False,
     },
+    "mask_folder": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The folder inside a root."},
+            "rules": {"type": "array", "items": {"type": "string"},
+                      "description": "The rule lines in the engine's own "
+                                     "grammar, one entry per line: a rule "
+                                     "spec (PATTERN:MODE) or a builtin spec "
+                                     "behind the builtin: prefix."},
+            "name": {"type": "string",
+                     "description": "The output folder name (optional)."},
+        },
+        "required": ["path", "rules"],
+        "additionalProperties": False,
+    },
+    "verify_anonymization": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The table inside a root (the "
+                                    "formats the engine reads: csv, "
+                                    "json, xml and xlsx)."},
+            "config": {"type": "string",
+                       "description": "The anonymization config file "
+                                      "inside a root."},
+            "k": {"type": "integer",
+                  "description": "The k override (optional; the "
+                                 "engine's own validation applies)."},
+            "l": {"type": "integer",
+                  "description": "The l override (optional; the "
+                                 "engine's own validation applies)."},
+        },
+        "required": ["path", "config"],
+        "additionalProperties": False,
+    },
 }
 
 TOOL_DEFS = [
@@ -618,6 +671,8 @@ TOOL_DEFS = [
         "probe_observe",
         "rearrange_pdf",
         "ocr_pages",
+        "mask_folder",
+        "verify_anonymization",
     )
 ]
 
