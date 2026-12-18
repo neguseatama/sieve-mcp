@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve-MCP v0.10.0 (sieve-mcp-server)
+# Sieve-MCP v0.11.0 (sieve-mcp-server)
 
 **The MCP server that hands local files to AI tools in a form ready to share**
 
@@ -22,7 +22,7 @@ pip install sieve-mcp-server
 ```
 
 The runtime dependencies are `sieve-notes>=0.24.1,<1`,
-`sieve-tray>=2.31.0,<3` and `sieve-probe>=0.6.0,<1` (installed
+`sieve-tray>=2.33.0,<3` and `sieve-probe>=0.6.0,<1` (installed
 automatically, no extra needed). Requires Python >= 3.10.
 
 ## Configure
@@ -93,6 +93,8 @@ configuration for you.
 | `probe_observe` | Observes how close a recording's distribution of one-word answers stays to declared reference recordings, writing nothing (the compare, stability, coverage and series analyses) | The distances, the noise, the margin, the ranks and the per-cell numbers as the engine gave them, the exit code, the input file names with their checksums - the answer strings never enter the reply, and the engine's error words ride the detail field |
 | `rearrange_pdf` | Splits, merges or rotates a PDF into a fresh output folder (`handoff/`) with the engine's own output names: one file per written range, the listed files joined in the given order, or the written pages turned | The output file names with their page counts and sha256 digests, the operation word - no page text, and the refusals ride the engine's own words |
 | `ocr_pages` | Reads a PDF's pages or a PNG/JPEG image into text files in a fresh output folder through the OS's own text recognition (macOS Vision, Windows WinRT; Linux has no standard route and the tool says so) - the recognition is an observation that can differ with the OS version and the language | The route word, the OS version, the language and per-page char counts with file names and digests - the recognized text stays in the files, which `read_handoff` reads |
+| `mask_folder` | Masks a whole folder with the engine's own rule lines (a value or a builtin pattern, the engine's own grammar) into a fresh output folder's `handoff/`; the binaries and the vault folders stay out, and the same input and rules answer the same bytes | The totals (files, redactions, skips, name matches), the replacement symbols with their occurrence and file counts, the per-file rows - never a file path, a body text or a masked value |
+| `verify_anonymization` | Checks an anonymized table against its config without writing anything (the k and l overrides included) | The engine's own judgment word (`satisfied` / `not_satisfied`) and findings: the records, the classes, the smallest class, the unique rows, the rows below k, the columns that stay identifiers, the sensitive-column diversity - no cell value |
 
 ## How the answers stay safe
 

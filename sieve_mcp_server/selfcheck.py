@@ -1,5 +1,5 @@
 """The ``--self-check`` auxiliary command: the whole flow in one
-process - the protocol handshake, the tool list, the nineteen tools over
+process - the protocol handshake, the tool list, the twenty-one tools over
 bundled samples, and the standard error forms - with the exit contract
 0 (all matched) / 1 (a difference) / 2 (the check could not run)."""
 
@@ -1202,6 +1202,237 @@ def _run_pdf_checks(runner) -> None:
         "the page tools changed the originals")
 
 
+def _build_mask_fixture(base: Path) -> Path:
+    """The sample the folder masking and the table verification ride:
+    the folder with the rule values (two notes, a sub folder with the
+    name-match note, a binary file and a vault folder) and the small
+    already-anonymized table with its config."""
+    root = base / "mask-root"
+    root.mkdir()
+    notes = root / "notes"
+    (notes / "sub").mkdir(parents=True)
+    (notes / ".obsidian").mkdir()
+    (notes / "a.txt").write_text("鈴木一郎です。連絡は 090-1234-5678 まで。\n",
+                                 encoding="utf-8", newline="\n")
+    (notes / "b.txt").write_text(
+        "鈴木一郎さんへ。090-1234-5678 と 03-1234-5678。\n",
+        encoding="utf-8", newline="\n")
+    (notes / "sub" / "c.md").write_text("鈴木一郎の電話は 03-1234-5678。\n",
+                                        encoding="utf-8", newline="\n")
+    (notes / "sub" / "鈴木一郎の予定.md").write_text("予定表。\n",
+                                                  encoding="utf-8",
+                                                  newline="\n")
+    (notes / "img.png").write_bytes(b"\x89PNG\r\n\x1a\nnot-an-image")
+    (notes / ".obsidian" / "x.md").write_text("隠し\n", encoding="utf-8",
+                                              newline="\n")
+    (root / "people.csv").write_text(
+        "group,flag\na,甲\na,乙\nb,甲\nb,乙\n", encoding="utf-8")
+    (root / "crowd.json").write_text(
+        "{\n"
+        " \"k\": 2,\n"
+        " \"l\": 1,\n"
+        " \"columns\": {\n"
+        "  \"group\": { \"role\": \"qi\", \"type\": \"exact\" },\n"
+        "  \"flag\": { \"role\": \"sensitive\" }\n"
+        " }\n"
+        "}\n", encoding="utf-8")
+    (root / "crowd-mismatch.json").write_text(
+        "{\n"
+        " \"k\": 2,\n"
+        " \"columns\": {\n"
+        "  \"group\": { \"role\": \"qi\", \"type\": \"exact\" },\n"
+        "  \"flag\": { \"role\": \"sensitive\" },\n"
+        "  \"age\": { \"role\": \"qi\", \"type\": \"exact\" }\n"
+        " }\n"
+        "}\n", encoding="utf-8")
+    return root
+
+
+def _run_mask_checks(runner) -> None:
+    """The representatives of the folder masking and the table
+    verification: the measured totals, the symbols, the byte-identity
+    of the masked tree and of the untouched input, the engine's own
+    refusal sentence and the closed words."""
+    import sieve_tray
+
+    root = runner.spaces.roots[0]
+    before = _tree_digest(root)
+
+    masked = runner.request({
+        "jsonrpc": "2.0", "id": 80, "method": "tools/call",
+        "params": {"name": "mask_folder",
+                   "arguments": {"path": "notes",
+                                 "rules": ["鈴木一郎:same-value",
+                                           "builtin:phone-jp:same-value"]}},
+    })
+    payload = (masked.get("result") or {}).get("structuredContent") or {}
+    runner.expect(
+        list(payload.keys()) == sorted(payload.keys())
+        and set(payload.keys()) == {"files", "ok", "output_dir", "symbols",
+                                    "tool", "totals"},
+        "mask_folder: the reply keys do not ride in the ascending order")
+    runner.expect(payload.get("ok") is True,
+                  "mask_folder: the run failed")
+    totals = payload.get("totals") or {}
+    runner.expect(
+        list(totals.keys()) == list(sieve_tray.MASK_FOLDER_TOTALS_ORDER),
+        "mask_folder: the totals do not ride the engine's own order")
+    runner.expect(
+        [totals.get(key) for key in sieve_tray.MASK_FOLDER_TOTALS_ORDER]
+        == [4, 7, 1, 1, 1],
+        "mask_folder: the totals do not match the sample")
+    file_rows = payload.get("files") or []
+    runner.expect(
+        all(set(row.keys()) == {"index", "redactions", "integrity"}
+            for row in file_rows)
+        and [row["redactions"] for row in file_rows] == [2, 3, 2, 0]
+        and all(row["integrity"] is True for row in file_rows),
+        "mask_folder: the per-file rows do not match the sample")
+    symbol_rows = payload.get("symbols") or []
+    runner.expect(
+        [(row.get("symbol"), row.get("occurrences"), row.get("files"))
+         for row in symbol_rows]
+        == [("[REDACTED]1", 3, 3), ("[REDACTED]2", 2, 2),
+            ("[REDACTED]3", 2, 2)],
+        "mask_folder: the symbol rows do not match the sample")
+    blob = json.dumps(payload, ensure_ascii=False)
+    runner.expect(
+        not any(word in blob
+                for word in ("鈴木", "090", "a.txt", "予定", "img.png")),
+        "mask_folder: a path or a value leaked into the reply")
+
+    out_dir = payload.get("output_dir")
+    read = runner.request({
+        "jsonrpc": "2.0", "id": 81, "method": "tools/call",
+        "params": {"name": "read_handoff",
+                   "arguments": {"path": "%s/handoff/a.txt" % out_dir}},
+    })
+    read_payload = (read.get("result") or {}).get("structuredContent") or {}
+    runner.expect(
+        read_payload.get("content")
+        == "[REDACTED]1です。連絡は [REDACTED]2 まで。\n",
+        "mask_folder: the masked text does not read back")
+    runner.expect(
+        (root / "notes" / "sub" / "鈴木一郎の予定.md").read_bytes()
+        == ((runner.spaces.out / out_dir / "handoff" / "sub")
+            / "鈴木一郎の予定.md").read_bytes(),
+        "mask_folder: the untouched note does not ride byte-identical")
+    handoff = runner.spaces.out / out_dir / "handoff"
+    runner.expect(
+        not (handoff / "img.png").exists() and not (handoff / ".obsidian")
+        .exists(),
+        "mask_folder: the skipped files ride the output tree")
+
+    second = runner.request({
+        "jsonrpc": "2.0", "id": 82, "method": "tools/call",
+        "params": {"name": "mask_folder",
+                   "arguments": {"path": "notes",
+                                 "rules": ["鈴木一郎:same-value",
+                                           "builtin:phone-jp:same-value"],
+                                 "name": "mask-again"}},
+    })
+    second_payload = (second.get("result") or {}).get("structuredContent") \
+        or {}
+    second_payload.pop("output_dir", None)
+    first_payload = dict(payload)
+    first_payload.pop("output_dir", None)
+    runner.expect(second_payload == first_payload,
+                  "mask_folder: the same input does not answer the same "
+                  "reply")
+    runner.expect(
+        _tree_digest(runner.spaces.out / out_dir)
+        == _tree_digest(runner.spaces.out / "mask-again"),
+        "mask_folder: the two runs do not agree byte for byte")
+
+    used = runner.request({
+        "jsonrpc": "2.0", "id": 83, "method": "tools/call",
+        "params": {"name": "mask_folder",
+                   "arguments": {"path": "notes", "rules": [],
+                                 "name": "mask-again"}},
+    })
+    runner.expect(
+        ((used.get("result") or {}).get("structuredContent") or {})
+        .get("code") == "invalid_arguments",
+        "mask_folder: the used output name does not answer with the "
+        "closed word")
+
+    bad_rule = runner.request({
+        "jsonrpc": "2.0", "id": 84, "method": "tools/call",
+        "params": {"name": "mask_folder",
+                   "arguments": {"path": "notes", "rules": ["foo"]}},
+    })
+    bad_payload = (bad_rule.get("result") or {}).get("structuredContent") \
+        or {}
+    detail = str(bad_payload.get("detail") or "")
+    runner.expect(
+        bad_payload.get("code") == "invalid_arguments" and detail,
+        "mask_folder: the broken rule does not answer with the engine's "
+        "own sentence")
+    runner.expect(
+        "/" not in detail and "\\" not in detail,
+        "mask_folder: the refusal sentence carries a path")
+
+    verified = runner.request({
+        "jsonrpc": "2.0", "id": 85, "method": "tools/call",
+        "params": {"name": "verify_anonymization",
+                   "arguments": {"path": "people.csv",
+                                 "config": "crowd.json"}},
+    })
+    verdict = (verified.get("result") or {}).get("structuredContent") or {}
+    runner.expect(
+        list(verdict.keys()) == sorted(verdict.keys())
+        and verdict.get("status") == "satisfied"
+        and verdict.get("records") == 4
+        and verdict.get("classes") == 2
+        and verdict.get("smallest_class") == 2
+        and verdict.get("unique_rows") == 0
+        and verdict.get("rows_below_k") == 0
+        and verdict.get("reasons") == [],
+        "verify_anonymization: the satisfied sample does not answer the "
+        "engine's findings")
+    runner.expect(
+        (verdict.get("sensitive") or [{}])[0].get("min_distinct") == 2,
+        "verify_anonymization: the sensitive diversity is missing")
+    runner.expect(
+        not any(word in json.dumps(verdict, ensure_ascii=False)
+                for word in ("甲", "乙")),
+        "verify_anonymization: a cell value leaked into the reply")
+
+    tight = runner.request({
+        "jsonrpc": "2.0", "id": 86, "method": "tools/call",
+        "params": {"name": "verify_anonymization",
+                   "arguments": {"path": "people.csv", "config":
+                                 "crowd.json", "k": 3}},
+    })
+    tight_payload = (tight.get("result") or {}).get("structuredContent") \
+        or {}
+    runner.expect(
+        tight_payload.get("status") == "not_satisfied"
+        and tight_payload.get("rows_below_k") == 4
+        and tight_payload.get("classes_below_k") == 2
+        and tight_payload.get("reasons") == ["k"],
+        "verify_anonymization: the k override does not ride the engine's "
+        "own judgment")
+
+    mismatch = runner.request({
+        "jsonrpc": "2.0", "id": 87, "method": "tools/call",
+        "params": {"name": "verify_anonymization",
+                   "arguments": {"path": "people.csv", "config":
+                                 "crowd-mismatch.json"}},
+    })
+    mismatch_payload = (mismatch.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(
+        mismatch_payload.get("code") == "invalid_arguments"
+        and "age" in str(mismatch_payload.get("detail") or ""),
+        "verify_anonymization: the mismatch does not answer with the "
+        "engine's own sentence")
+
+    runner.expect(
+        _tree_digest(root) == before,
+        "the masking and the verification changed the originals")
+
+
 def _run() -> tuple:
     runner = None
     try:
@@ -1239,7 +1470,7 @@ def _run() -> tuple:
                                or [])]
             runner.expect(
                 names == [t["name"] for t in TOOL_DEFS],
-                "tools/list: the tool list does not match the nineteen "
+                "tools/list: the tool list does not match the twenty-one "
                 "tools")
 
             prepared = runner.request({
@@ -1664,9 +1895,23 @@ def _run() -> tuple:
                 pdf_runner.close()
             if pdf_runner.problems:
                 raise _Difference(pdf_runner.problems)
+
+            # the folder masking and the table verification ride their
+            # own sample root, so the established checks above keep
+            # theirs
+            mask_root = _build_mask_fixture(base)
+            mask_out = base / "mask-out"
+            mask_out.mkdir()
+            mask_runner = _Runner(Spaces([str(mask_root)], str(mask_out)))
+            try:
+                _run_mask_checks(mask_runner)
+            finally:
+                mask_runner.close()
+            if mask_runner.problems:
+                raise _Difference(mask_runner.problems)
             return (runner.checks + notes_runner.checks
                     + submissions_runner.checks + probe_runner.checks
-                    + pdf_runner.checks,
+                    + pdf_runner.checks + mask_runner.checks,
                     first_dir)
     finally:
         if runner is not None:

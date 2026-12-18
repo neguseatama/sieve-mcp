@@ -160,7 +160,8 @@ def test_the_sixteen_established_tools_answer_the_060_bytes(tmp_path):
         # answers this tree alone
         assert names_new[:len(names_old)] == names_old
         assert names_new[len(names_old):] == [
-            "probe_observe", "rearrange_pdf", "ocr_pages"]
+            "probe_observe", "rearrange_pdf", "ocr_pages", "mask_folder",
+            "verify_anonymization"]
 
         request_id = 10
         prepared = None

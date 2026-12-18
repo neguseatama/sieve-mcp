@@ -1,6 +1,6 @@
 """The release text and the shipped code agree: the wheel unpacks and
-its registry answers nineteen tools, and every tool, argument, reply
-key and word the CHANGELOG's newest section and the nine tool
+its registry answers twenty-one tools, and every tool, argument, reply
+key and word the CHANGELOG's newest section and the eleven tool
 chapters of the docs name exists in the shipped registry, the argument
 schemas, the live replies or the engine's own vocabulary."""
 
@@ -20,7 +20,8 @@ from helpers import REPO_ROOT, build_footnotes_fixture, \
 NEW_TOOLS = ("observe_vault", "export_notes",
              "list_vault_tags", "list_vault_attachments",
              "map_vault_graph", "compare_submissions",
-             "probe_observe", "rearrange_pdf", "ocr_pages")
+             "probe_observe", "rearrange_pdf", "ocr_pages",
+             "mask_folder", "verify_anonymization")
 PAGE_TOOLS = ("rearrange_pdf", "ocr_pages")
 CLI_FLAGS = {"--root", "--out", "--numbered-names", "--self-check",
              "--print-config", "--max-read-chars", "--max-file-bytes",
@@ -59,7 +60,15 @@ FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                "<元の名前>_<始まり3桁>-<終わり3桁>.pdf",
                "<元の名前>_rotated.pdf", "<元の名前>_p003.txt",
                "<元の名前>.txt",
-               "sieve-notes>=0.24.1,<1", "sieve-tray>=2.31.0,<3"}
+               "sieve-notes>=0.24.1,<1", "sieve-tray>=2.33.0,<3",
+               # the mask and the verify chapters' spec spellings and
+               # the receipt file name the engine fixes itself
+               "builtin:phone-jp:same-value", "receipt.json",
+               "鈴木一郎:same-value",
+               # the verify judgment words the engine writes into the
+               # findings (no constant names them)
+               "satisfied", "not_satisfied",
+               "PATTERN:MODE", "csv, json, xml and xlsx"}
 
 
 def _unpacked_wheel(tmp: Path) -> Path:
@@ -140,6 +149,23 @@ def _live_reply_keys(tmp: Path) -> set:
     # OS recognition, so the keys stay the same on every system)
     (root / "sample.pdf").write_bytes(_pdf_bytes([100, 110]))
     (root / "broken.pdf").write_bytes(b"this is not a pdf\n")
+    # the mask and the verify sample: the rule folder, the small table
+    # and the two configs (one matching, one naming an absent column)
+    (root / "mf").mkdir()
+    (root / "mf" / "a.txt").write_text("鈴木一郎です。090-1234-5678 まで。\n",
+                                       encoding="utf-8")
+    (root / "mv").mkdir()
+    (root / "mv" / "people.csv").write_text(
+        "group,flag\na,甲\na,乙\nb,甲\nb,乙\n", encoding="utf-8")
+    (root / "mv" / "crowd.json").write_text(
+        '{"k": 2, "columns": {"group": {"role": "qi", '
+        '"type": "exact"}, "flag": {"role": "sensitive"}}}',
+        encoding="utf-8")
+    (root / "mv" / "crowd-mismatch.json").write_text(
+        '{"k": 2, "columns": {"group": {"role": "qi", '
+        '"type": "exact"}, "flag": {"role": "sensitive"}, '
+        '"age": {"role": "qi", "type": "exact"}}}',
+        encoding="utf-8")
     out = tmp / "vault-out"
     out.mkdir()
     layer = layer_for(root, out)
@@ -248,6 +274,31 @@ def _live_reply_keys(tmp: Path) -> set:
     # refusals answer)
     walk(layer.call("ocr_pages", {"path": "broken.pdf",
                                   "pages": "1"}))
+    walk(layer.call("mask_folder",
+                    {"path": "mf", "rules": ["鈴木一郎:same-value"]}))
+
+    def walk_refusal(call):
+        # the refusals ride the raised closed word with the engine's
+        # own sentence: the payload the protocol layer builds carries
+        # the four frame keys beside it
+        try:
+            call()
+        except Exception:
+            keys.update(("code", "detail", "message", "ok"))
+
+    walk_refusal(lambda: layer.call(
+        "mask_folder", {"path": "mf", "rules": ["foo"], "name": "mf-run"}))
+    walk(layer.call("verify_anonymization",
+                    {"path": "mv/people.csv", "config": "mv/crowd.json"}))
+    walk(layer.call("verify_anonymization",
+                    {"path": "mv/people.csv", "config": "mv/crowd.json",
+                     "k": 3}))
+    walk_refusal(lambda: layer.call(
+        "verify_anonymization",
+        {"path": "mv/people.csv", "config": "mv/crowd-mismatch.json"}))
+    walk_refusal(lambda: layer.call(
+        "verify_anonymization",
+        {"path": "mf/a.txt", "config": "mv/crowd.json"}))
     return keys
 
 
@@ -305,10 +356,12 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     sdist_registry = _registry_of(_unpacked_sdist(tmp_path))
     assert sdist_registry["names"] == registry["names"]
     assert sdist_registry["schemas"] == registry["schemas"]
-    # the registry's tail carries the two page tools, the seven
-    # additions before them stay in their own order
-    assert registry["names"][-2:] == list(PAGE_TOOLS)
-    assert registry["names"][:-2][-7:] == list(NEW_TOOLS[:-2])
+    # the registry's tail carries the two page tools and the two new
+    # tools, the seven additions before them stay in their own order
+    assert registry["names"][-2:] == ["mask_folder",
+                                      "verify_anonymization"]
+    assert registry["names"][-4:-2] == list(PAGE_TOOLS)
+    assert registry["names"][:-4][-7:] == list(NEW_TOOLS[:-4])
     schemas = registry["schemas"]
     live_keys = _live_reply_keys(tmp_path)
     engine_words = set(sieve_notes.DIAGNOSE_CHECKS) \
@@ -333,7 +386,9 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
         "EXPORT_SITE_EMBEDS", "DIAGNOSE_CHECKS",
         "EXPORT_SLIDES_SPEAKER_NOTES", "GRAPH_VIEWS",
         "EXPORT_FOOTNOTES", "EXPORT_HIGHLIGHT", "EXPORT_PAPER",
-        "EXPORT_ORIENTATION", "EXPORT_MARGIN", "run_cohort")
+        "EXPORT_ORIENTATION", "EXPORT_MARGIN", "run_cohort",
+        "mask_folder_run", "mask_folder_rows", "crowd_verify",
+        "crowd_parse_config", "crowd_read_table")
         if getattr(sieve_notes, name, None) is not None
         or getattr(sieve_tray, name, None) is not None}
     text = _section_text(tmp_path)

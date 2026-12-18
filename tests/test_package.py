@@ -53,7 +53,7 @@ def test_mct11_wheel_metadata_declares_the_runtime_dependencies(
     tray = next(ln for ln in runtime if "sieve-tray" in ln)
     probe = next(ln for ln in runtime if "sieve-probe" in ln)
     for ln, floor, ceiling in ((notes, "0.24.1", "<1"),
-                               (tray, "2.31.0", "<3"),
+                               (tray, "2.33.0", "<3"),
                                (probe, "0.6.0", "<1")):
         assert floor in ln and ceiling in ln, ln
     assert "Requires-Python: >=3.10" in meta

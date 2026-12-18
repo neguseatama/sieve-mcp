@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.11.0] - 2026-12-18
+
+### Added
+- **`mask_folder`**: masks a whole folder with the engine's own rule
+  lines into a fresh output folder's `handoff/`; the reply carries the
+  receipt's totals, the replacement symbols with their occurrence and
+  file counts and the per-file rows - never a file path, a body text
+  or a masked value, and the same input and rules answer the same
+  bytes.
+- **`verify_anonymization`**: checks an anonymized table against its
+  config without writing anything (the k and l overrides included);
+  the reply carries the engine's own judgment word and findings with
+  no cell value, and a table the config does not match answers with
+  the engine's own sentence.
+
+### Changed
+- The dependency floor moves to `sieve-tray>=2.33.0,<3` (the folder
+  masking lane and the table verification the two tools call);
+  `--self-check` walks the folder masking and the table judgment
+  beside the established flow (166 checks).
+
 ## [0.10.0] - 2026-12-17
 
 ### Added
