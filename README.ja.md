@@ -46,6 +46,10 @@ claude mcp add sieve-mcp -- sieve-mcp-server --root /path/to/your/folder --out /
 
 ## 道具の一覧
 
+道具ごとの一覧（引数・応答の鍵・断りの語・呼び出し例。動いている
+サーバーから生成します）は [docs/tools.ja.md](docs/tools.ja.md) と
+[docs/tools.md](docs/tools.md) にあります。
+
 | 道具 | すること | 応答の中身 |
 | --- | --- | --- |
 | `prepare_for_sharing` | 隠れた文字を除き、同じ値を同じ記号で覆い、新しい出力フォルダ（`handoff/` と `local/`）に書き出す | 項目ごとの状態の語・置き換えの件数・隠れた文字の種類ごとの件数・`handoff/` のファイル名と大きさ・処理記録のダイジェスト |
@@ -84,7 +88,8 @@ claude mcp add sieve-mcp -- sieve-mcp-server --root /path/to/your/folder --out /
 
 - Test suite: `python -m pytest -v`（プロトコルの試験は公式 SDK でも走ります。`pip install ".[test]"`）。
 - 公開面の点検: `python tools/check_public_text.py`。
-- docs: `docs/tools.md`（道具の形）と `docs/protocol.md`（プロトコルの版と出所）。
+- docs: `docs/tools.md` と `docs/tools.ja.md`（生成された道具の
+  一覧）と `docs/protocol.md`（プロトコルの版と出所）。
 
 ---
 

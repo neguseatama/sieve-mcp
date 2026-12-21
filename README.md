@@ -72,6 +72,10 @@ configuration for you.
 
 ## The tools
 
+The per-tool listing (the arguments, the reply keys, the refusal words
+and the call examples, generated from the running server) rides
+[docs/tools.md](docs/tools.md) and [docs/tools.ja.md](docs/tools.ja.md).
+
 | Tool | What it does | What the reply carries |
 | --- | --- | --- |
 | `prepare_for_sharing` | Strips hidden characters and masks sensitive values into a fresh output folder (`handoff/` + `local/`) | Per-item status words, the replacement counts, hidden-character kind counts, handoff file names and sizes, the record digest |
@@ -130,8 +134,9 @@ kind.
 - Test suite: `python -m pytest -v` (the protocol tests also ride the
   official SDK; `pip install ".[test]"`).
 - Public-text watch: `python tools/check_public_text.py`.
-- The docs: `docs/tools.md` (the tool shapes) and `docs/protocol.md`
-  (the protocol versions and their sources).
+- The docs: `docs/tools.md` and `docs/tools.ja.md` (the generated
+  tool listing) and `docs/protocol.md` (the protocol versions and
+  their sources).
 
 ---
 

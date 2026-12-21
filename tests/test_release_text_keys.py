@@ -68,7 +68,10 @@ FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                # the verify judgment words the engine writes into the
                # findings (no constant names them)
                "satisfied", "not_satisfied",
-               "PATTERN:MODE", "csv, json, xml and xlsx"}
+               "PATTERN:MODE", "csv, json, xml and xlsx",
+               # the generated listing's own paths, which the README
+               # and the CHANGELOG link
+               "docs/tools.md", "docs/tools.ja.md"}
 
 
 def _unpacked_wheel(tmp: Path) -> Path:
