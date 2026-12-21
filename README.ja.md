@@ -10,7 +10,7 @@ Sieve-MCP は、Claude Desktop・Claude Code などの MCP クライアント向
 pip install sieve-mcp-server
 ```
 
-実行時の依存は `sieve-notes>=0.24.1,<1` と `sieve-tray>=2.33.0,<3` と `sieve-probe>=0.6.0,<1` の 3 つ（自動で入る・extra は不要）。Python は 3.10 以上です。
+実行時の依存は `sieve-notes>=0.26.2,<1` と `sieve-tray>=2.33.0,<3` と `sieve-probe>=0.6.0,<1` の 3 つ（自動で入る・extra は不要）。Python は 3.10 以上です。
 
 ## 設定
 

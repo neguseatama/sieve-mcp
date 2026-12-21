@@ -7,6 +7,12 @@
   from the running server and covers every tool's arguments, reply
   keys, refusal words and call example.
 
+### Changed
+- The dependency floor moves to `sieve-notes>=0.26.2,<1`: the readable
+  exports ride the engine's current rendering, the omitted footnotes
+  option answers the render word, and the reply digests measure the
+  new bytes.
+
 ## [0.11.0] - 2026-12-18
 
 ### Added

@@ -64,11 +64,11 @@ def test_mct17_the_dependencies_declare_upper_bounds():
     # lane and the crowd page's verify the two new tools call) and
     # stays inside the 2.x line, so a
     # 3.x rewrite never enters an install of this server unasked; the
-    # notes floor rides the 0.24.1 release the OCR round pairs with,
-    # and the probe floor rides the 0.6.0 release whose CLI the
-    # observation calls
+    # notes floor rides the 0.26.2 release whose export rendering the
+    # replies measure, and the probe floor rides the 0.6.0 release
+    # whose CLI the observation calls
     assert '"sieve-tray>=2.33.0,<3"' in dep
-    assert '"sieve-notes>=0.24.1,<1"' in dep
+    assert '"sieve-notes>=0.26.2,<1"' in dep
     assert '"sieve-probe>=0.6.0,<1"' in dep
     # the runtime side stays the Sieve dependencies without extras
     assert dep.count('"') == 6, dep

@@ -436,8 +436,9 @@ def _run_map_checks(runner) -> None:
         "with the closed word")
 
     # the footnotes option: the render word carries the engine's own
-    # three counts, the omitted option rides none, the wrong word
-    # refuses (the sample's two definitions sit one after another)
+    # three counts, the omitted option answers the engine's render
+    # word, the wrong word refuses (the sample's two definitions sit
+    # one after another)
     exported_footnotes = runner.request({
         "jsonrpc": "2.0", "id": 43, "method": "tools/call",
         "params": {"name": "export_notes",
@@ -459,8 +460,11 @@ def _run_map_checks(runner) -> None:
     ep = (exported_plain.get("result") or {}).get(
         "structuredContent") or {}
     runner.expect(
-        ep.get("ok") is True and "footnotes" not in ep,
-        "export_notes: the omitted footnotes option rides no counts")
+        ep.get("ok") is True
+        and ep.get("footnotes") == {"rendered": 2, "undefined": 0,
+                                    "unused": 0},
+        "export_notes: the omitted footnotes option does not ride the "
+        "render counts")
     refused_footnotes = runner.request({
         "jsonrpc": "2.0", "id": 45, "method": "tools/call",
         "params": {"name": "export_notes",

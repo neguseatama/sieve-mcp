@@ -21,7 +21,7 @@ as `sieve-mcp-server`; the product name is Sieve-MCP.
 pip install sieve-mcp-server
 ```
 
-The runtime dependencies are `sieve-notes>=0.24.1,<1`,
+The runtime dependencies are `sieve-notes>=0.26.2,<1`,
 `sieve-tray>=2.33.0,<3` and `sieve-probe>=0.6.0,<1` (installed
 automatically, no extra needed). Requires Python >= 3.10.
 

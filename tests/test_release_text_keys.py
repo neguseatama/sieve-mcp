@@ -61,6 +61,7 @@ FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                "<元の名前>_rotated.pdf", "<元の名前>_p003.txt",
                "<元の名前>.txt",
                "sieve-notes>=0.24.1,<1", "sieve-tray>=2.33.0,<3",
+               "sieve-notes>=0.26.2,<1",
                # the mask and the verify chapters' spec spellings and
                # the receipt file name the engine fixes itself
                "builtin:phone-jp:same-value", "receipt.json",
