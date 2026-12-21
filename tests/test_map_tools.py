@@ -18,8 +18,8 @@ from helpers import (VA2_DUP_CHECKSUM, build_daily_fixture,
 
 VA_ATT_SHA256 = ("2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db"
                  "02258717921a4881")
-DECK_NOTES_SHA256 = ("f509acf68efa6f7d75c3b91570920f9baf96fe3078046"
-                     "b2a7444d8606260ec40")
+DECK_NOTES_SHA256 = ("0f2b4f4147200dc02766a0cd559455cf"
+                     "078cf8fa46e128678ed8b5a2ca0416dd")
 
 # the bodies, the headings and the link names of the sample vaults: no
 # reply but the read-back may carry them

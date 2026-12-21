@@ -2,9 +2,10 @@
 
 The consecutive footnote definitions of the sample render as two
 footnotes, the reply carries the engine's own three counts, the
-omitted option answers the same bytes as before (no counts ride), the
-wrong word refuses with the closed one, the option rides all three
-export forms, and the original note keeps its bytes."""
+omitted option answers the engine's render word (the counts ride),
+the raw word keeps the definitions with no counts, the wrong word
+refuses with the closed one, the option rides all three export
+forms, and the original note keeps its bytes."""
 
 import pytest
 
@@ -31,26 +32,43 @@ def test_fnx070_the_render_answers_the_measured_counts(fn_dir, out_dir):
     assert [f["name"] for f in reply["files"]] == ["fn.html"]
 
 
-def test_fnx070_the_omitted_option_rides_no_counts(fn_dir, out_dir):
-    layer = layer_for(fn_dir, out_dir)
-    reply = layer.call("export_notes", {"path": "fx/fn.md",
-                                        "format": "html"})
-    assert reply["ok"] is True
-    assert "footnotes" not in reply
-
-
-def test_fnx070_the_raw_word_rides_no_counts_and_the_same_bytes(
+def test_fnx070_the_omitted_option_answers_the_render_word(
         fn_dir, out_dir):
     layer = layer_for(fn_dir, out_dir)
-    plain = layer.call("export_notes", {"path": "fx/fn.md",
-                                        "format": "html"})
+    omitted = layer.call("export_notes", {"path": "fx/fn.md",
+                                          "format": "html"})
+    render = layer.call("export_notes", {"path": "fx/fn.md",
+                                         "format": "html",
+                                         "footnotes": "render"})
+    assert omitted["ok"] is True
+    assert omitted["footnotes"] == {"rendered": 2, "undefined": 0,
+                                    "unused": 0}
+    omitted_html = (out_dir / omitted["output_dir"] / "handoff"
+                    / "fn.html").read_bytes()
+    render_html = (out_dir / render["output_dir"] / "handoff"
+                   / "fn.html").read_bytes()
+    assert omitted_html == render_html
+    assert b'<section class="footnotes">' in omitted_html
+
+
+def test_fnx070_the_raw_word_rides_no_counts(fn_dir, out_dir):
+    layer = layer_for(fn_dir, out_dir)
+    render = layer.call("export_notes", {"path": "fx/fn.md",
+                                         "format": "html",
+                                         "footnotes": "render"})
     raw = layer.call("export_notes", {"path": "fx/fn.md",
                                       "format": "html",
                                       "footnotes": "raw"})
     assert "footnotes" not in raw
-    run_plain = out_dir / plain["output_dir"] / "handoff" / "fn.html"
     run_raw = out_dir / raw["output_dir"] / "handoff" / "fn.html"
-    assert run_plain.read_bytes() == run_raw.read_bytes()
+    run_render = (out_dir / render["output_dir"] / "handoff"
+                  / "fn.html")
+    raw_html = run_raw.read_bytes()
+    # the raw word keeps the source definitions in the body and the
+    # render word draws the footnotes section
+    assert b"[^a]" in raw_html
+    assert b'<section class="footnotes">' not in raw_html
+    assert b'<section class="footnotes">' in run_render.read_bytes()
 
 
 def test_fnx070_the_option_rides_all_three_forms(fn_dir, out_dir):
@@ -87,7 +105,8 @@ def test_fnx070_the_wrong_word_refuses(fn_dir, out_dir):
                                         "format": "html",
                                         "footnotes": None})
     assert reply["ok"] is True
-    assert "footnotes" not in reply
+    assert reply["footnotes"] == {"rendered": 2, "undefined": 0,
+                                  "unused": 0}
 
 
 def test_fnx070_the_note_keeps_its_bytes(fn_dir, out_dir):

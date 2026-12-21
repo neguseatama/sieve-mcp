@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve-MCP v0.11.0 (sieve-mcp-server)
+# Sieve-MCP v0.11.1 (sieve-mcp-server)
 
 **The MCP server that hands local files to AI tools in a form ready to share**
 
@@ -21,7 +21,7 @@ as `sieve-mcp-server`; the product name is Sieve-MCP.
 pip install sieve-mcp-server
 ```
 
-The runtime dependencies are `sieve-notes>=0.24.1,<1`,
+The runtime dependencies are `sieve-notes>=0.26.2,<1`,
 `sieve-tray>=2.33.0,<3` and `sieve-probe>=0.6.0,<1` (installed
 automatically, no extra needed). Requires Python >= 3.10.
 
@@ -71,6 +71,10 @@ configuration for you.
 > file at the repository root carries the registered shape).
 
 ## The tools
+
+The per-tool listing (the arguments, the reply keys, the refusal words
+and the call examples, generated from the running server) rides
+[docs/tools.md](docs/tools.md) and [docs/tools.ja.md](docs/tools.ja.md).
 
 | Tool | What it does | What the reply carries |
 | --- | --- | --- |
@@ -130,8 +134,9 @@ kind.
 - Test suite: `python -m pytest -v` (the protocol tests also ride the
   official SDK; `pip install ".[test]"`).
 - Public-text watch: `python tools/check_public_text.py`.
-- The docs: `docs/tools.md` (the tool shapes) and `docs/protocol.md`
-  (the protocol versions and their sources).
+- The docs: `docs/tools.md` and `docs/tools.ja.md` (the generated
+  tool listing) and `docs/protocol.md` (the protocol versions and
+  their sources).
 
 ---
 

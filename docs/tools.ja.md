@@ -1,0 +1,268 @@
+# docs/tools.ja.md - 道具の一覧
+
+`tools/gen_tools_docs.py` が、動いているサーバーから作る。道具の名前・
+引数のスキーマ・並びは `tools/list` から、応答の鍵と断りの語は、最小の
+サンプルの木の上で道具ごとに 1 回ずつ実測した呼び出しから。作り直しは
+`python tools/gen_tools_docs.py`。このファイルは手で直さず、生成器の
+ほうを直す。
+
+サーバーは `sieve-mcp-server --root DIR --out DIR` で起動する。道具は
+root の中だけを読み、出力フォルダの下だけに書く。応答は
+`structuredContent` に乗り、同じ中身の JSON が `content` にも 1 つの
+テキストとして乗る。
+
+## 断り
+
+断りは、閉じた 8 語のうちの 1 語と、固定の 1 文で答える。例外の文面・
+パス・ファイル名は入らない。
+
+| 語 | 固定文 |
+| --- | --- |
+| `path_not_allowed` | The path is not allowed. |
+| `not_found` | The path does not exist. |
+| `not_a_regular_file` | The path is not a regular file. |
+| `too_large` | The file or the folder exceeds the size limits. |
+| `unsupported_type` | The file type is not supported. |
+| `invalid_arguments` | The tool arguments are invalid. |
+| `run_failed` | The engine run failed. |
+| `read_not_allowed` | Reading this file is not allowed. |
+
+エンジンに渡る前に上がった断りは、次の形で答える（空の呼び出しでの
+実測）:
+
+    {"code": "invalid_arguments", "message": "The tool arguments are invalid.", "ok": false}
+
+エンジン自身の語が応答の `error` に乗る場合と、1 行の文が `detail` に
+乗る場合がある。各道具の項目には、実測した断りが答えた語と、その語の
+乗った鍵を書く。
+
+## prepare_for_sharing
+
+ファイルやフォルダを、隠れた文字を除き同じ値を同じ記号で覆って、新しい出力フォルダに写す。写したものはその下の `handoff/` で読み返せる。
+
+- 引数: `path`（必須）・`name`（省略可）・`same_value`（省略可）
+- 応答の鍵: `handoff_files`・`hidden_kinds`・`items`・`ok`・`output_dir`・`record_digest`・`redactions`・`tool`
+- 断り: `not_found`
+- 呼び出し例:
+
+    {"path": "sample.txt"}
+
+## read_handoff
+
+前の実行の `handoff/` の UTF-8 のテキストを、区切って・予算の塊で・ダイエットを通して読む。
+
+- 引数: `path`（必須）・`offset`（省略可）・`limit`（省略可）・`chunk`（省略可）・`max_tokens`（省略可）・`diet`（省略可）
+- 応答の鍵: `content`・`next_offset`・`ok`・`path`・`tool`・`total_chars`
+- 断り: `unsupported_type`
+- 呼び出し例:
+
+    {"path": "0001/handoff/sample.txt.visible.txt"}
+
+## observe_hidden_text
+
+ファイルやフォルダを、何も書かずに観測し、隠れた文字と見えない文字を見つける。
+
+- 引数: `path`（必須）・`only_hidden`（省略可）
+- 応答の鍵: `check_version`・`excluded_dirs`・`items`・`kind`・`summary`・`tool`
+- 断り: `not_found`
+- 呼び出し例:
+
+    {"path": "sample.txt"}
+
+## verify_record
+
+実行の処理記録をフォルダに対して確かめ直し、`match`・`differs`・`not_verifiable` と閉じた語の理由で答える。
+
+- 引数: `record`（必須）・`against`（必須）
+- 応答の鍵: `ok`・`overall`・`reasons`・`scope`・`tool`
+- 断り: `invalid_arguments`
+- 呼び出し例:
+
+    {"against": "0001", "record": "0001/handoff/gate-receipt.json"}
+
+## remove_metadata
+
+JPEG・PNG・Office・PDF からメタデータを除いたコピーを、新しい出力フォルダに作る。
+
+- 引数: `path`（必須）・`name`（省略可）
+- 応答の鍵: `items`・`ok`・`output_dir`・`record_digest`・`record_path`・`tool`
+- 断り: `not_found`
+- 呼び出し例:
+
+    {"path": "photo.png"}
+
+## create_file_list
+
+ファイルやフォルダを、ファイルごとのハッシュと木全体のチェックサムつきの一覧にする。
+
+- 引数: `path`（必須）・`name`（省略可）
+- 応答の鍵: `file_count`・`ok`・`output_dir`・`overall_sha256`・`record_path`・`tool`
+- 断り: `not_found`
+- 呼び出し例:
+
+    {"path": "notes"}
+
+## inspect_token_budget
+
+読む前に handoff のテキストを測る。大きさ・概算トークン・ダイエットの効果・分割の計画が数値で出る。
+
+- 引数: `path`（必須）・`max_tokens`（省略可）
+- 応答の鍵: `diet`・`metrics`・`ok`・`path`・`tool`
+- 断り: `invalid_arguments`
+- 呼び出し例:
+
+    {"path": "0001/handoff/sample.txt.visible.txt"}
+
+## analyze_handoff_structure
+
+handoff の markdown・テキストのブロックの種類・見出し・部分の構造を、部分ごとのダイジェストつきで写し取る。
+
+- 引数: `path`（必須）
+- 応答の鍵: `blocks`・`headings`・`ok`・`path`・`section_count`・`sections`・`tool`
+- 断り: `unsupported_type`
+- 呼び出し例:
+
+    {"path": "0001/handoff/sample.txt.visible.txt"}
+
+## pack_handoff
+
+ノートの選択範囲を 1 つの共有できる材料にまとめ、トークンの予算では番号つきの部分に分割し、受領書を添える。
+
+- 引数: `path`（必須）・`roots`（必須）・`hops`（省略可）・`direction`（省略可）・`component`（省略可）・`where`（省略可）・`exclude`（省略可）・`granularity`（省略可）・`template`（省略可）・`asks`（省略可）・`goal`（省略可）・`constraints`（省略可）・`budget_tokens`（省略可）・`diet`（省略可）
+- 応答の鍵: `handoff_files`・`hidden_kinds`・`inspection`・`notes`・`ok`・`output_dir`・`parts`・`receipt_digest`・`redactions`・`tokens`・`tool`
+- 断り: `not_found`
+- 呼び出し例:
+
+    {"path": "vault", "roots": ["index.md"]}
+
+## check_reply
+
+返答の文を前の実行の材料と照らし、どの引用と数式が一致するかを、本文を出さずに報告する。
+
+- 引数: `output_dir`（必須）・`paths`（省略可）・`reply`（必須）・`min_chars`（省略可）
+- 応答の鍵: `math`・`ok`・`quotes`・`tool`・`totals`
+- 断り: `not_found`
+- 呼び出し例:
+
+    {"output_dir": "0002", "reply": "The answer quotes the material here."}
+
+## observe_vault
+
+ノートのフォルダを何も書かずに観測する。索引の合計・リンクの状態・診断の件数・ノートごとの検出。
+
+- 引数: `path`（必須）・`aliases`（省略可）・`checks`（省略可）
+- 応答の鍵: `counts`・`findings`・`link_states`・`path`・`totals`
+- 断り: `invalid_arguments`
+- 呼び出し例:
+
+    {"checks": ["markdown", "attachments", "duplicates"], "path": "vault"}
+
+## export_notes
+
+ノートのフォルダまたは 1 ノートを `html`・`epub`・`slides` で、実行フォルダの `handoff/` へエンジンが書いたまま書き出す。
+
+- 引数: `path`（必須）・`format`（必須）・`aliases`（省略可）・`theme`（省略可）・`math`（省略可）・`embeds`（省略可）・`toc`（省略可）・`tag_pages`（省略可）・`date_pages`（省略可）・`speaker_notes`（省略可）・`highlight`（省略可）・`paper`（省略可）・`orientation`（省略可）・`margin`（省略可）・`author`（省略可）・`description`（省略可）・`cover`（省略可）・`publisher`（省略可）・`rights`（省略可）・`name`（省略可）
+- 応答の鍵: `command`・`embeds`・`exit_code`・`files`・`footnotes`・`notes_version`・`ok`・`output_dir`・`path`・`tool`
+- 断り: `invalid_arguments`
+- 呼び出し例:
+
+    {"format": "html", "path": "vault/note.md"}
+
+## list_vault_tags
+
+ノートのフォルダのタグを、何も書かずに地図にする。頼めばノートごとの表も付く。
+
+- 引数: `path`（必須）・`with_notes`（省略可）
+- 応答の鍵: `note_tags`・`path`・`tags`・`totals`
+- 断り: `not_found`
+- 呼び出し例:
+
+    {"path": "vault", "with_notes": true}
+
+## list_vault_attachments
+
+ノートのフォルダの添付を、何も書かずに地図にする。参照されるもの・単独のもの・同じバイトのもの。
+
+- 引数: `path`（必須）
+- 応答の鍵: `attachments`・`duplicates`・`path`・`totals`
+- 断り: `not_found`
+- 呼び出し例:
+
+    {"path": "vault"}
+
+## map_vault_graph
+
+ノートのフォルダのつながりを、何も書かずに地図にする。`links`・`folders`・`tree` の視点。
+
+- 引数: `path`（必須）・`view`（必須）・`aliases`（省略可）
+- 応答の鍵: `components`・`cycles`・`isolated`・`path`・`totals`・`view`
+- 断り: `invalid_arguments`
+- 呼び出し例:
+
+    {"path": "vault", "view": "links"}
+
+## compare_submissions
+
+フォルダの中の文書・ソースコード・テキストを総当たりで比べ、どの組が似ているかを返す。
+
+- 引数: `path`（必須）・`exclude_quotes`（省略可）・`exclude_bibliography`（省略可）・`name`（省略可）
+- 応答の鍵: `digest`・`handoff_files`・`ok`・`output_dir`・`pairs`・`summary`・`tool`
+- 断り: `not_a_regular_file`
+- 呼び出し例:
+
+    {"path": "submissions"}
+
+## probe_observe
+
+1 語回答の分布が宣言した参照の分布にどれだけ近いかを観測する（`compare`・`stability`・`coverage`・`series`）。
+
+- 引数: `analysis`（必須）・`observations`（必須）・`references`（省略可）・`declare`（省略可）・`min_samples`（省略可）・`min_cells`（省略可）・`top`（省略可）・`gaps`（省略可）
+- 応答の鍵: `analysis`・`exit_code`・`inputs`・`result`
+- 断り: `invalid_arguments`
+- 呼び出し例:
+
+    {"analysis": "compare", "declare": "A", "observations": ["recording.json"], "references": [{"name": "A", "path": "reference-a.json"}, {"name": "B", "path": "reference-b.json"}]}
+
+## rearrange_pdf
+
+PDF を分割・結合・回転して、エンジン自身の名前の規則で新しい出力フォルダに書く。
+
+- 引数: `operation`（必須）・`path`（省略可）・`paths`（省略可）・`pages`（省略可）・`angle`（省略可）・`name`（省略可）
+- 応答の鍵: `files`・`ok`・`operation`・`output_dir`・`tool`
+- 断り: `unreadable`（語は `error` に乗る）
+- 呼び出し例:
+
+    {"operation": "split", "pages": "1-2,3-5", "path": "document.pdf"}
+
+## ocr_pages
+
+PDF のページや PNG・JPEG の画像を、OS 標準の文字認識でテキストファイルに書く。応答はファイルの名前とページごとの文字数を運び、本文は `read_handoff` で読み返す。
+
+- 引数: `path`（必須）・`pages`（省略可）・`language`（省略可）・`name`（省略可）
+- 応答の鍵: `error`・`language`・`ok`・`route`・`system_version`・`tool`（`unreadable` の断りでの実測）
+- 断り: `invalid_arguments`
+- 呼び出し例:
+
+    {"pages": "1-3", "path": "document.pdf"}
+
+## mask_folder
+
+フォルダ全体を、エンジンの規則の行でマスキングして新しい出力フォルダに書く。バイナリと vault のフォルダは外れる。
+
+- 引数: `path`（必須）・`rules`（必須）・`name`（省略可）
+- 応答の鍵: `files`・`ok`・`output_dir`・`symbols`・`tool`・`totals`
+- 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
+- 呼び出し例:
+
+    {"path": "folder", "rules": ["鈴木一郎:same-value", "builtin:phone-jp:same-value"]}
+
+## verify_anonymization
+
+匿名化した表を設定に対して判定する（`k` と `l` の上書きを含む）。何も書かない。
+
+- 引数: `path`（必須）・`config`（必須）・`k`（省略可）・`l`（省略可）
+- 応答の鍵: `classes`・`classes_below_k`・`identifier_columns_present`・`k`・`l`・`ok`・`path`・`reasons`・`records`・`rows_below_k`・`sensitive`・`smallest_class`・`status`・`tool`・`unique_rows`・`version`
+- 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
+- 呼び出し例:
+
+    {"config": "crowd.json", "path": "people.csv"}

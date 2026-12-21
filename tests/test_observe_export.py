@@ -13,8 +13,8 @@ import pytest
 from helpers import VA2_DUP_CHECKSUM, build_vault_fixture, layer_for, \
     tree_files
 
-VA2_EPUB_SHA256 = ("bacafaaec45975582e284860ee5335ba"
-                   "53ba444cb4000d9ce7fad91e1836df11")
+VA2_EPUB_SHA256 = ("5e609c1310828fd3a12e646ce98010fe"
+                   "95226fee41bdbb4fcc0bc4644e51c54c")
 
 # the bodies, the headings and the link names of the sample vault: no
 # reply but the read-back may carry them

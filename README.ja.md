@@ -1,6 +1,6 @@
 [English](README.md) | **日本語**
 
-# Sieve-MCP v0.11.0（sieve-mcp-server）
+# Sieve-MCP v0.11.1（sieve-mcp-server）
 
 **ローカルのファイルを、共有できる形で AI ツールへ渡す MCP サーバー**
 
@@ -10,7 +10,7 @@ Sieve-MCP は、Claude Desktop・Claude Code などの MCP クライアント向
 pip install sieve-mcp-server
 ```
 
-実行時の依存は `sieve-notes>=0.24.1,<1` と `sieve-tray>=2.33.0,<3` と `sieve-probe>=0.6.0,<1` の 3 つ（自動で入る・extra は不要）。Python は 3.10 以上です。
+実行時の依存は `sieve-notes>=0.26.2,<1` と `sieve-tray>=2.33.0,<3` と `sieve-probe>=0.6.0,<1` の 3 つ（自動で入る・extra は不要）。Python は 3.10 以上です。
 
 ## 設定
 
@@ -45,6 +45,10 @@ claude mcp add sieve-mcp -- sieve-mcp-server --root /path/to/your/folder --out /
 > 公式の MCP レジストリにもこのサーバーを登録してあります。レジストリに対応したクライアントはそこから入れます（リポジトリ直下の `server.json` がその登録の形です）。
 
 ## 道具の一覧
+
+道具ごとの一覧（引数・応答の鍵・断りの語・呼び出し例。動いている
+サーバーから生成します）は [docs/tools.ja.md](docs/tools.ja.md) と
+[docs/tools.md](docs/tools.md) にあります。
 
 | 道具 | すること | 応答の中身 |
 | --- | --- | --- |
@@ -84,7 +88,8 @@ claude mcp add sieve-mcp -- sieve-mcp-server --root /path/to/your/folder --out /
 
 - Test suite: `python -m pytest -v`（プロトコルの試験は公式 SDK でも走ります。`pip install ".[test]"`）。
 - 公開面の点検: `python tools/check_public_text.py`。
-- docs: `docs/tools.md`（道具の形）と `docs/protocol.md`（プロトコルの版と出所）。
+- docs: `docs/tools.md` と `docs/tools.ja.md`（生成された道具の
+  一覧）と `docs/protocol.md`（プロトコルの版と出所）。
 
 ---
 

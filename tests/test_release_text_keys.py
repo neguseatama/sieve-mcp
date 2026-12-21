@@ -61,6 +61,7 @@ FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                "<元の名前>_rotated.pdf", "<元の名前>_p003.txt",
                "<元の名前>.txt",
                "sieve-notes>=0.24.1,<1", "sieve-tray>=2.33.0,<3",
+               "sieve-notes>=0.26.2,<1",
                # the mask and the verify chapters' spec spellings and
                # the receipt file name the engine fixes itself
                "builtin:phone-jp:same-value", "receipt.json",
@@ -68,7 +69,10 @@ FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                # the verify judgment words the engine writes into the
                # findings (no constant names them)
                "satisfied", "not_satisfied",
-               "PATTERN:MODE", "csv, json, xml and xlsx"}
+               "PATTERN:MODE", "csv, json, xml and xlsx",
+               # the generated listing's own paths, which the README
+               # and the CHANGELOG link
+               "docs/tools.md", "docs/tools.ja.md"}
 
 
 def _unpacked_wheel(tmp: Path) -> Path:
