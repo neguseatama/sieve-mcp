@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1] - 2026-12-21
+
+### Added
+- The tool listing (`docs/tools.md`, `docs/tools.ja.md`) is generated
+  from the running server and covers every tool's arguments, reply
+  keys, refusal words and call example.
+
 ## [0.11.0] - 2026-12-18
 
 ### Added
