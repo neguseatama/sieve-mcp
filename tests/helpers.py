@@ -396,6 +396,440 @@ def build_margin_fixture(root: Path) -> None:
     (mv / "figures" / "u.png").write_bytes(b"x")
 
 
+# --- the Office samples -------------------------------------------------
+# the minimal OOXML packages the office observation and the Word
+# masking ride: byte-stable (no clock, no generator marks), the hidden
+# texts carry no marker a reply may name
+
+_DOCX_OVERRIDES = (
+    ("/word/document.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "wordprocessingml.document.main+xml"),
+    ("/word/comments.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "wordprocessingml.comments+xml"),
+    ("/docProps/core.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "package.core-properties+xml"),
+    ("/_rels/.rels",
+     "application/vnd.openxmlformats-officedocument."
+     "package.relationships+xml"),
+    ("/word/_rels/document.xml.rels",
+     "application/vnd.openxmlformats-officedocument."
+     "package.relationships+xml"),
+)
+
+
+def build_ooxml(entries: dict, overrides) -> bytes:
+    """One minimal OOXML package: the content-types part plus the
+    written parts."""
+    import io
+    import zipfile
+    types = ("<?xml version=\"1.0\" encoding=\"UTF-8\" "
+             "standalone=\"yes\"?>"
+             "<Types xmlns=\"http://schemas.openxmlformats.org/package/"
+             "2006/content-types\">%s</Types>"
+             % "".join("<Override PartName=\"%s\" ContentType=\"%s\"/>"
+                       % pair for pair in overrides))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", types)
+        for name, data in entries.items():
+            z.writestr(name, data)
+    return buf.getvalue()
+
+
+def build_docx_sample() -> bytes:
+    """The Word sample: one visible paragraph, one comment (the anchor
+    rides the body), one tracked insertion and two core properties."""
+    document = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<w:document xmlns:w=\"http://schemas.openxmlformats.org/"
+        "wordprocessingml/2006/main\"><w:body>"
+        "<w:p><w:r><w:t>公開する本文です。</w:t></w:r>"
+        "<w:commentRangeStart w:id=\"1\"/>"
+        "<w:commentReference w:id=\"1\"/>"
+        "<w:commentRangeEnd w:id=\"1\"/></w:p>"
+        "<w:p><w:ins w:id=\"9\" w:author=\"Reviewer\""
+        " w:date=\"2026-01-01T00:00:00Z\"><w:r><w:t>追加分。</w:t></w:r>"
+        "</w:ins></w:p></w:body></w:document>")
+    comments = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<w:comments xmlns:w=\"http://schemas.openxmlformats.org/"
+        "wordprocessingml/2006/main\"><w:comment w:id=\"1\" "
+        "w:author=\"Reviewer\" w:date=\"2026-01-01T00:00:00Z\">"
+        "<w:p><w:r><w:t>ここを見直してください。</w:t></w:r></w:p>"
+        "</w:comment></w:comments>")
+    core = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/"
+        "package/2006/metadata/core-properties\" "
+        "xmlns:dc=\"http://purl.org/dc/elements/1.1/\">"
+        "<dc:title>計画書</dc:title><dc:creator>作成者</dc:creator>"
+        "</cp:coreProperties>")
+    return build_ooxml({
+        "_rels/.rels":
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/"
+            "package/2006/relationships\"><Relationship Id=\"rId1\" "
+            "Type=\"http://schemas.openxmlformats.org/officeDocument/"
+            "2006/relationships/officeDocument\" "
+            "Target=\"word/document.xml\"/></Relationships>",
+        "word/document.xml": document,
+        "word/_rels/document.xml.rels":
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/"
+            "package/2006/relationships\"><Relationship Id=\"rId10\" "
+            "Type=\"http://schemas.openxmlformats.org/officeDocument/"
+            "2006/relationships/comments\" Target=\"comments.xml\"/>"
+            "</Relationships>",
+        "word/comments.xml": comments,
+        "docProps/core.xml": core,
+    }, _DOCX_OVERRIDES)
+
+
+_XLSX_OVERRIDES = (
+    ("/xl/workbook.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "spreadsheetml.sheet.main+xml"),
+    ("/xl/worksheets/sheet1.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "spreadsheetml.worksheet+xml"),
+    ("/xl/worksheets/sheet2.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "spreadsheetml.worksheet+xml"),
+    ("/xl/comments1.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "spreadsheetml.comments+xml"),
+    ("/docProps/core.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "package.core-properties+xml"),
+    ("/_rels/.rels",
+     "application/vnd.openxmlformats-officedocument."
+     "package.relationships+xml"),
+    ("/xl/_rels/workbook.xml.rels",
+     "application/vnd.openxmlformats-officedocument."
+     "package.relationships+xml"),
+    ("/xl/worksheets/_rels/sheet1.xml.rels",
+     "application/vnd.openxmlformats-officedocument."
+     "package.relationships+xml"),
+)
+
+
+def build_xlsx_sample() -> bytes:
+    """The workbook sample: one hidden sheet, one hidden row, one
+    hidden column, one cell comment, one defined name and one core
+    property - the cell values stay out of every reply."""
+    workbook = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<workbook xmlns=\"http://schemas.openxmlformats.org/"
+        "spreadsheetml/2006/main\" xmlns:r=\"http://schemas."
+        "openxmlformats.org/officeDocument/2006/relationships\">"
+        "<sheets><sheet name=\"表\" sheetId=\"1\" r:id=\"rId1\"/>"
+        "<sheet name=\"裏\" sheetId=\"2\" state=\"hidden\" r:id=\"rId2\"/>"
+        "</sheets><definedNames><definedName name=\"範囲\">表!$A$1:$A$2"
+        "</definedName></definedNames></workbook>")
+    sheet1 = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<worksheet xmlns=\"http://schemas.openxmlformats.org/"
+        "spreadsheetml/2006/main\"><cols><col min=\"1\" max=\"1\" "
+        "width=\"9\" hidden=\"1\" customWidth=\"1\"/></cols><sheetData>"
+        "<row r=\"1\" hidden=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>"
+        "隠し行</t></is></c></row><row r=\"2\"><c r=\"A2\" "
+        "t=\"inlineStr\"><is><t>見える行</t></is></c></row></sheetData>"
+        "</worksheet>")
+    sheet2 = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<worksheet xmlns=\"http://schemas.openxmlformats.org/"
+        "spreadsheetml/2006/main\"><sheetData><row r=\"1\"><c r=\"A1\" "
+        "t=\"inlineStr\"><is><t>裏の値</t></is></c></row></sheetData>"
+        "</worksheet>")
+    comments = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<comments xmlns=\"http://schemas.openxmlformats.org/"
+        "spreadsheetml/2006/main\"><authors><author>Reviewer</author>"
+        "</authors><commentList><comment ref=\"A2\" authorId=\"0\">"
+        "<text><r><t>この行を確かめてください。</t></r></text></comment>"
+        "</commentList></comments>")
+    core = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/"
+        "package/2006/metadata/core-properties\" "
+        "xmlns:dc=\"http://purl.org/dc/elements/1.1/\">"
+        "<dc:title>台帳</dc:title></cp:coreProperties>")
+    return build_ooxml({
+        "_rels/.rels":
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/"
+            "package/2006/relationships\"><Relationship Id=\"rIdW\" "
+            "Type=\"http://schemas.openxmlformats.org/officeDocument/"
+            "2006/relationships/officeDocument\" "
+            "Target=\"xl/workbook.xml\"/></Relationships>",
+        "xl/workbook.xml": workbook,
+        "xl/_rels/workbook.xml.rels":
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/"
+            "package/2006/relationships\">"
+            "<Relationship Id=\"rId1\" Type=\"http://schemas."
+            "openxmlformats.org/officeDocument/2006/relationships/"
+            "worksheet\" Target=\"worksheets/sheet1.xml\"/>"
+            "<Relationship Id=\"rId2\" Type=\"http://schemas."
+            "openxmlformats.org/officeDocument/2006/relationships/"
+            "worksheet\" Target=\"worksheets/sheet2.xml\"/>"
+            "</Relationships>",
+        "xl/worksheets/sheet1.xml": sheet1,
+        "xl/worksheets/_rels/sheet1.xml.rels":
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/"
+            "package/2006/relationships\"><Relationship Id=\"rIdC\" "
+            "Type=\"http://schemas.openxmlformats.org/officeDocument/"
+            "2006/relationships/comments\" Target=\"../comments1.xml\"/>"
+            "</Relationships>",
+        "xl/worksheets/sheet2.xml": sheet2,
+        "xl/comments1.xml": comments,
+        "docProps/core.xml": core,
+    }, _XLSX_OVERRIDES)
+
+
+_PPTX_OVERRIDES = (
+    ("/ppt/presentation.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "presentationml.presentation.main+xml"),
+    ("/ppt/slides/slide1.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "presentationml.slide+xml"),
+    ("/ppt/slides/slide2.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "presentationml.slide+xml"),
+    ("/ppt/notesSlides/notesSlide1.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "presentationml.notesSlide+xml"),
+    ("/ppt/comments/comment1.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "presentationml.comments+xml"),
+    ("/docProps/core.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "package.core-properties+xml"),
+    ("/_rels/.rels",
+     "application/vnd.openxmlformats-officedocument."
+     "package.relationships+xml"),
+    ("/ppt/_rels/presentation.xml.rels",
+     "application/vnd.openxmlformats-officedocument."
+     "package.relationships+xml"),
+    ("/ppt/slides/_rels/slide1.xml.rels",
+     "application/vnd.openxmlformats-officedocument."
+     "package.relationships+xml"),
+)
+
+
+def build_pptx_sample() -> bytes:
+    """The deck sample: one speaker note, one hidden slide, one slide
+    comment and one core property - the slide texts stay out of every
+    reply."""
+    presentation = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<p:presentation xmlns:p=\"http://schemas.openxmlformats.org/"
+        "presentationml/2006/main\" xmlns:r=\"http://schemas."
+        "openxmlformats.org/officeDocument/2006/relationships\">"
+        "<p:sldIdLst><p:sldId id=\"256\" r:id=\"rId1\"/>"
+        "<p:sldId id=\"257\" r:id=\"rId2\"/></p:sldIdLst>"
+        "</p:presentation>")
+    slide1 = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<p:sld xmlns:p=\"http://schemas.openxmlformats.org/"
+        "presentationml/2006/main\" xmlns:a=\"http://schemas."
+        "openxmlformats.org/drawingml/2006/main\"><p:cSld><p:spTree>"
+        "<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"表題\"/></p:nvSpPr>"
+        "<p:txBody><a:p><a:r><a:t>表題のスライド</a:t></a:r></a:p>"
+        "</p:txBody></p:sp></p:spTree></p:cSld></p:sld>")
+    slide2 = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<p:sld xmlns:p=\"http://schemas.openxmlformats.org/"
+        "presentationml/2006/main\" xmlns:a=\"http://schemas."
+        "openxmlformats.org/drawingml/2006/main\" show=\"0\"><p:cSld>"
+        "<p:spTree><p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"内緒\"/>"
+        "</p:nvSpPr><p:txBody><a:p><a:r><a:t>隠れたスライド</a:t></a:r>"
+        "</a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>")
+    notes1 = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<p:notes xmlns:p=\"http://schemas.openxmlformats.org/"
+        "presentationml/2006/main\" xmlns:a=\"http://schemas."
+        "openxmlformats.org/drawingml/2006/main\"><p:cSld><p:spTree>"
+        "<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"ノート\"/></p:nvSpPr>"
+        "<p:txBody><a:p><a:r><a:t>発表者のノートです。</a:t></a:r></a:p>"
+        "</p:txBody></p:sp></p:spTree></p:cSld></p:notes>")
+    comments = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<p:cmLst xmlns:p=\"http://schemas.openxmlformats.org/"
+        "presentationml/2006/main\"><p:cm authorId=\"0\" "
+        "dt=\"2026-01-01T00:00:00.000\" idx=\"1\"><p:text>直しておいて"
+        "</p:text></p:cm></p:cmLst>")
+    core = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/"
+        "package/2006/metadata/core-properties\" "
+        "xmlns:dc=\"http://purl.org/dc/elements/1.1/\">"
+        "<dc:title>発表資料</dc:title></cp:coreProperties>")
+    return build_ooxml({
+        "_rels/.rels":
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/"
+            "package/2006/relationships\"><Relationship Id=\"rIdP\" "
+            "Type=\"http://schemas.openxmlformats.org/officeDocument/"
+            "2006/relationships/officeDocument\" "
+            "Target=\"ppt/presentation.xml\"/></Relationships>",
+        "ppt/presentation.xml": presentation,
+        "ppt/_rels/presentation.xml.rels":
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/"
+            "package/2006/relationships\">"
+            "<Relationship Id=\"rId1\" Type=\"http://schemas."
+            "openxmlformats.org/officeDocument/2006/relationships/"
+            "slide\" Target=\"slides/slide1.xml\"/>"
+            "<Relationship Id=\"rId2\" Type=\"http://schemas."
+            "openxmlformats.org/officeDocument/2006/relationships/"
+            "slide\" Target=\"slides/slide2.xml\"/></Relationships>",
+        "ppt/slides/slide1.xml": slide1,
+        "ppt/slides/_rels/slide1.xml.rels":
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/"
+            "package/2006/relationships\">"
+            "<Relationship Id=\"rIdN\" Type=\"http://schemas."
+            "openxmlformats.org/officeDocument/2006/relationships/"
+            "notesSlide\" Target=\"../notesSlides/notesSlide1.xml\"/>"
+            "<Relationship Id=\"rIdC\" Type=\"http://schemas."
+            "openxmlformats.org/officeDocument/2006/relationships/"
+            "comments\" Target=\"../comments/comment1.xml\"/>"
+            "</Relationships>",
+        "ppt/slides/slide2.xml": slide2,
+        "ppt/notesSlides/notesSlide1.xml": notes1,
+        "ppt/comments/comment1.xml": comments,
+        "docProps/core.xml": core,
+    }, _PPTX_OVERRIDES)
+
+
+# the two versions the comparison rides and the confirmation record
+# that marks the new version's price sentence checked (the record's
+# key is the sentence's own hash)
+DIFF_V1 = (
+    "本製品はすべての利用者に提供されます。\n"
+    "料金は月額1000円です。\n"
+    "返金は受け付けます。\n"
+    "詳細は別紙を参照してください。\n")
+DIFF_V2 = (
+    "本製品はすべての利用者に提供されます。\n"
+    "料金は月額1200円です。\n"
+    "返金は受け付けません。\n"
+    "詳細は別紙を参照してください。\n"
+    "本製品は必ず動作します。\n")
+DIFF_REVIEW = {
+    "8b4d751a1f139f70f6cd5d6d928a23711fc9a4cf0aae28c1d2a4696a7f048423":
+        {"status": "checked", "note": None},
+}
+
+# the published table and the external table the match rides, with the
+# config the published table was produced with
+LINK_PUBLIC = (
+    "age,zip,sex,diagnosis\n"
+    "20-24,15100**,F,cold\n"
+    "20-24,15100**,F,flu\n"
+    "30-34,16000**,M,none\n"
+    "40-44,17000**,F,none\n")
+LINK_EXTERNAL = (
+    "name,age,zip,sex\n"
+    "A,21,1510011,F\n"
+    "B,22,1510012,F\n"
+    "C,31,1600001,M\n"
+    "D,70,9999999,M\n")
+LINK_CONFIG = (
+    "{\n"
+    " \"k\": 5,\n"
+    " \"columns\": {\n"
+    "  \"age\": { \"role\": \"qi\", \"type\": \"numeric\", "
+    "\"widths\": [5, 10, 20] },\n"
+    "  \"zip\": { \"role\": \"qi\", \"type\": \"prefix\", "
+    "\"length\": 4 },\n"
+    "  \"sex\": { \"role\": \"qi\", \"type\": \"exact\" }\n"
+    " }\n"
+    "}\n")
+
+# the property notes the two readings and the edit ride, with the
+# definition file the findings ride
+PROPS_NOTES = {
+    "a.md": "---\nstatus: draft\ntags: [x]\n---\n\n本文A\n",
+    "b.md": "---\nstatus: published\nTags: [y]\n---\n\n本文B\n",
+    "c.md": "---\nstatus: draft\n---\n\n本文C\n",
+    "n1.md": (
+        "---\ntitle: \"Plan: 2027\"   # keep\ntags: [a, b]\n"
+        "draft: true\npriority: 3\ndue: 2027-01-15\naliases:\n"
+        "  - alpha\n  - beta\nmeta:\n  x: 1\nnote: |\n  body line\n"
+        "---\n\n# 本文\n\nテスト本文。\n"),
+}
+PROPS_SCHEMA = (
+    "{\n"
+    " \"schema\": 1,\n"
+    " \"keys\": {\n"
+    "  \"status\": { \"type\": \"string\", \"required\": true },\n"
+    "  \"tags\": { \"type\": \"list\" },\n"
+    "  \"priority\": { \"type\": \"number\" }\n"
+    " }\n"
+    "}\n")
+
+# the operations the property edit rides and the head of the edited
+# copy, line for line
+PROPS_OPS = [
+    {"op": "set", "key": "priority", "type": "number", "value": 4},
+    {"op": "list_add", "key": "tags", "value": "c"},
+    {"op": "list_add", "key": "aliases", "value": "gamma"},
+    {"op": "remove", "key": "draft"},
+    {"op": "rename_key", "key": "title", "new_key": "name"},
+]
+PROPS_EDITED_HEAD = [
+    "---",
+    "name: \"Plan: 2027\"   # keep",
+    "tags: [a, b, c]",
+    "priority: 4",
+    "due: 2027-01-15",
+]
+
+
+def build_version_fixture(root: Path) -> None:
+    """The sample the comparison, the match, the property tools and
+    the office observation ride: the two versions with the record, the
+    two tables with the config, the property vault with the definition
+    file and the three Office documents."""
+    (root / "compare").mkdir()
+    (root / "compare" / "v1.md").write_text(DIFF_V1, encoding="utf-8",
+                                            newline="\n")
+    (root / "compare" / "v2.md").write_text(DIFF_V2, encoding="utf-8",
+                                            newline="\n")
+    (root / "review.json").write_text(
+        json.dumps(DIFF_REVIEW, ensure_ascii=False, indent=1) + "\n",
+        encoding="utf-8", newline="\n")
+    (root / "public.csv").write_text(LINK_PUBLIC, encoding="utf-8",
+                                     newline="\n")
+    (root / "external.csv").write_text(LINK_EXTERNAL, encoding="utf-8",
+                                       newline="\n")
+    (root / "config.json").write_text(LINK_CONFIG, encoding="utf-8",
+                                      newline="\n")
+    (root / "config-bad.json").write_text(
+        '{"k": 5, "columns": {"birth_date": {"role": "qi",'
+        ' "type": "exact"}}}', encoding="utf-8", newline="\n")
+    (root / "props").mkdir()
+    for name, text in PROPS_NOTES.items():
+        (root / "props" / name).write_text(text, encoding="utf-8",
+                                           newline="\n")
+    (root / "props" / "properties.json").write_text(
+        PROPS_SCHEMA, encoding="utf-8", newline="\n")
+    (root / "props" / "properties-bad.json").write_text(
+        '{"status": {"type": "string"}}\n', encoding="utf-8",
+        newline="\n")
+    (root / "office").mkdir()
+    (root / "office" / "memo.docx").write_bytes(build_docx_sample())
+    (root / "office" / "ledger.xlsx").write_bytes(build_xlsx_sample())
+    (root / "office" / "deck.pptx").write_bytes(build_pptx_sample())
+
+
 class ServerProc:
     """A raw byte-level server process: no text mode, no newline
     translation, explicit UTF-8 everywhere."""

@@ -60,15 +60,17 @@ def test_mct17_the_dependencies_declare_upper_bounds():
     lines = text.splitlines()
     dep = next(ln for ln in lines
                if ln.strip().startswith("dependencies"))
-    # the floor moves with the 2.33.0 Tray (the mask page's folder
-    # lane and the crowd page's verify the two new tools call) and
-    # stays inside the 2.x line, so a
+    # the floor moves with the 2.37.0 Tray (the bundled engines carry
+    # the Word masking lane and the external-table match the tools
+    # call) and stays inside the 2.x line, so a
     # 3.x rewrite never enters an install of this server unasked; the
-    # notes floor rides the 0.26.2 release whose export rendering the
-    # replies measure, and the probe floor rides the 0.6.0 release
-    # whose CLI the observation calls
-    assert '"sieve-tray>=2.33.0,<3"' in dep
-    assert '"sieve-notes>=0.26.2,<1"' in dep
+    # notes floor rides the 0.27.0 release whose property tools the
+    # tools call, the referee floor rides the 1.7.0 release whose diff
+    # lane the comparison calls, and the probe floor rides the 0.6.0
+    # release whose CLI the observation calls
+    assert '"sieve-tray>=2.37.0,<3"' in dep
+    assert '"sieve-notes>=0.27.0,<1"' in dep
     assert '"sieve-probe>=0.6.0,<1"' in dep
+    assert '"sieve-referee>=1.7.0,<2"' in dep
     # the runtime side stays the Sieve dependencies without extras
-    assert dep.count('"') == 6, dep
+    assert dep.count('"') == 8, dep

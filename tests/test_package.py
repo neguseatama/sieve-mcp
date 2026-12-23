@@ -46,15 +46,17 @@ def test_mct11_wheel_metadata_declares_the_runtime_dependencies(
     # the extras (pytest, mcp) ride the test extra - the runtime side
     # is the Sieve dependencies without an extra marker
     runtime = [ln for ln in requires if "extra ==" not in ln]
-    assert len(runtime) == 3, requires
+    assert len(runtime) == 4, requires
     # the specifier order follows the wheel's own normalization, so the
     # bounds ride the line without a fixed ordering
     notes = next(ln for ln in runtime if "sieve-notes" in ln)
     tray = next(ln for ln in runtime if "sieve-tray" in ln)
     probe = next(ln for ln in runtime if "sieve-probe" in ln)
-    for ln, floor, ceiling in ((notes, "0.26.2", "<1"),
-                               (tray, "2.33.0", "<3"),
-                               (probe, "0.6.0", "<1")):
+    referee = next(ln for ln in runtime if "sieve-referee" in ln)
+    for ln, floor, ceiling in ((notes, "0.27.0", "<1"),
+                               (tray, "2.37.0", "<3"),
+                               (probe, "0.6.0", "<1"),
+                               (referee, "1.7.0", "<2")):
         assert floor in ln and ceiling in ln, ln
     assert "Requires-Python: >=3.10" in meta
     entries = _wheel_texts(wheel)["entry_points.txt"]

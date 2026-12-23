@@ -156,12 +156,13 @@ def test_the_sixteen_established_tools_answer_the_060_bytes(tmp_path):
                          "method": "tools/list"}))
         names_new = [t["name"] for t in listed_new["result"]["tools"]]
         names_old = [t["name"] for t in listed_old["result"]["tools"]]
-        # the sixteen established names ride in order, the newer one
-        # answers this tree alone
+        # the sixteen established names ride in order, the newer ones
+        # answer this tree alone
         assert names_new[:len(names_old)] == names_old
         assert names_new[len(names_old):] == [
             "probe_observe", "rearrange_pdf", "ocr_pages", "mask_folder",
-            "verify_anonymization"]
+            "verify_anonymization", "diff_versions", "link_tables",
+            "list_properties", "observe_properties", "edit_properties"]
 
         request_id = 10
         prepared = None
