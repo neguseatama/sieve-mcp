@@ -60,7 +60,7 @@ root の中だけを読み、出力フォルダの下だけに書く。応答は
 
 ## observe_hidden_text
 
-ファイルやフォルダを、何も書かずに観測し、隠れた文字と見えない文字を見つける。
+ファイルやフォルダを、何も書かずに観測し、隠れた文字と見えない文字を見つける。Word・Excel・PowerPoint は、コメント・挿入・プロパティ・隠れたシート・行・列・名前・発表者ノート・隠れたスライドの種類で答える。
 
 - 引数: `path`（必須）・`only_hidden`（省略可）
 - 応答の鍵: `check_version`・`excluded_dirs`・`items`・`kind`・`summary`・`tool`
@@ -249,8 +249,8 @@ PDF のページや PNG・JPEG の画像を、OS 標準の文字認識でテキ�
 
 フォルダ全体を、エンジンの規則の行でマスキングして新しい出力フォルダに書く。バイナリと vault のフォルダは外れる。
 
-- 引数: `path`（必須）・`rules`（必須）・`name`（省略可）
-- 応答の鍵: `files`・`ok`・`output_dir`・`symbols`・`tool`・`totals`
+- 引数: `path`（必須）・`rules`（必須）・`keep_comments`（省略可）・`keep_properties`（省略可）・`name`（省略可）
+- 応答の鍵: `docx`・`files`・`ok`・`output_dir`・`symbols`・`tool`・`totals`
 - 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
 - 呼び出し例:
 
@@ -266,3 +266,58 @@ PDF のページや PNG・JPEG の画像を、OS 標準の文字認識でテキ�
 - 呼び出し例:
 
     {"config": "crowd.json", "path": "people.csv"}
+
+## diff_versions
+
+文書の新旧を並べて、どの文が変わったかを、観測のタグつきで答える。確認の記録があると、確認済みの文は次も確認済みのまま。
+
+- 引数: `old`（必須）・`new`（必須）・`lang`（省略可）・`review`（省略可）・`name`（省略可）
+- 応答の鍵: `counts`・`json_path`・`ok`・`output_dir`・`pending`・`tags`・`tool`
+- 断り: `not_found`
+- 呼び出し例:
+
+    {"lang": "ja", "new": "compare/v2.md", "old": "compare/v1.md"}
+
+## link_tables
+
+公開した表に、外の表がどれだけ届くかを、突き合わせの列で観測する。何も書かない。
+
+- 引数: `public`（必須）・`external`（必須）・`config`（必須）・`columns`（必須）・`name`（省略可）
+- 応答の鍵: `external`・`external_records`・`leave_one_out`・`matches`・`ok`・`on`・`one_match_permille`・`path`・`public_records`・`tool`
+- 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
+- 呼び出し例:
+
+    {"columns": ["age", "zip"], "config": "link/config.json", "external": "link/external.csv", "public": "link/public.csv"}
+
+## list_properties
+
+ノートのフォルダのプロパティを、何も書かずに一覧にする。キー・型・表記ゆれの組、頼めば値の上位。
+
+- 引数: `path`（必須）・`with_values`（省略可）・`top`（省略可）
+- 応答の鍵: `key_variants`・`keys`・`ok`・`path`・`tool`・`totals`
+- 断り: `not_found`
+- 呼び出し例:
+
+    {"path": "props", "with_values": true}
+
+## observe_properties
+
+ノートのフォルダのプロパティを、定義ファイルに対して、何も書かずに観測する。所見の種類と、ノートごとのキー名。
+
+- 引数: `path`（必須）・`schema`（省略可）
+- 応答の鍵: `counts`・`notes`・`ok`・`path`・`tool`
+- 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
+- 呼び出し例:
+
+    {"path": "props", "schema": "props/properties.json"}
+
+## edit_properties
+
+選んだノートのプロパティを、コピーに対して編集する。コピーは新しい出力フォルダにでき、原本は 1 バイトも変わらない。
+
+- 引数: `path`（必須）・`ops`（必須）・`notes`（省略可）・`name`（省略可）
+- 応答の鍵: `changed`・`notes`・`ok`・`output_dir`・`reject_words`・`rejected`・`tool`
+- 断り: `not_found`
+- 呼び出し例:
+
+    {"notes": ["n1.md"], "ops": [{"key": "tags", "op": "list_add", "value": "c"}], "path": "props"}

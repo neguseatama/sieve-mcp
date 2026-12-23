@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve-MCP v0.11.1 (sieve-mcp-server)
+# Sieve-MCP v0.12.0 (sieve-mcp-server)
 
 **The MCP server that hands local files to AI tools in a form ready to share**
 
@@ -21,9 +21,10 @@ as `sieve-mcp-server`; the product name is Sieve-MCP.
 pip install sieve-mcp-server
 ```
 
-The runtime dependencies are `sieve-notes>=0.26.2,<1`,
-`sieve-tray>=2.33.0,<3` and `sieve-probe>=0.6.0,<1` (installed
-automatically, no extra needed). Requires Python >= 3.10.
+The runtime dependencies are `sieve-notes>=0.27.0,<1`,
+`sieve-tray>=2.37.0,<3`, `sieve-referee>=1.7.0,<2` and
+`sieve-probe>=0.6.0,<1` (installed automatically, no extra
+needed). Requires Python >= 3.10.
 
 ## Configure
 
@@ -60,7 +61,7 @@ exits 0 when everything matches.
 
 ### Claude Desktop (the .mcpb bundle)
 
-Download `sieve-mcp-0.5.0.mcpb` from the release page of the
+Download `sieve-mcp-0.12.0.mcpb` from the release page of the
 repository and drag it into the Claude Desktop window. The installer
 asks for the two folders (the allowed folder and the output folder;
 two different folders, neither containing the other) and writes the
@@ -82,7 +83,7 @@ and the call examples, generated from the running server) rides
 | `read_handoff` | Reads a UTF-8 text from a previous output's `handoff/` in slices, in token-budget pieces, or through the text diet | The text slice, the total length, the continuation offset |
 | `inspect_token_budget` | Measures a handoff text before reading it: the size, the estimated tokens, the diet effect, the chunk plan | Numbers only - no text, no headings, no keywords |
 | `analyze_handoff_structure` | Maps the block kinds, the headings and the sections of a handoff markdown or text file | Numbers and digests only - the section texts stay out |
-| `observe_hidden_text` | Observes a file or a folder for hidden text, writing nothing | The check shape (`check_version: 1`): per-file status words and kind counts |
+| `observe_hidden_text` | Observes a file or a folder for hidden text, writing nothing; the Word, workbook and deck documents answer their own kinds (the comments, the tracked insertions, the properties, the hidden sheets, rows, columns and slides, the defined names, the speaker notes) | The check shape (`check_version: 1`): per-file status words and kind counts |
 | `verify_record` | Re-checks a run record against a folder | `match` / `differs` / `not_verifiable` with the closed reason words |
 | `remove_metadata` | Copies a JPEG, PNG, Office or PDF file with its metadata stripped | The eight metadata categories before and after, the re-observation, the output path |
 | `create_file_list` | Lists a tree with per-file hashes and the whole-tree checksum | The file count, the overall checksum, the record path |
@@ -97,8 +98,13 @@ and the call examples, generated from the running server) rides
 | `probe_observe` | Observes how close a recording's distribution of one-word answers stays to declared reference recordings, writing nothing (the compare, stability, coverage and series analyses) | The distances, the noise, the margin, the ranks and the per-cell numbers as the engine gave them, the exit code, the input file names with their checksums - the answer strings never enter the reply, and the engine's error words ride the detail field |
 | `rearrange_pdf` | Splits, merges or rotates a PDF into a fresh output folder (`handoff/`) with the engine's own output names: one file per written range, the listed files joined in the given order, or the written pages turned | The output file names with their page counts and sha256 digests, the operation word - no page text, and the refusals ride the engine's own words |
 | `ocr_pages` | Reads a PDF's pages or a PNG/JPEG image into text files in a fresh output folder through the OS's own text recognition (macOS Vision, Windows WinRT; Linux has no standard route and the tool says so) - the recognition is an observation that can differ with the OS version and the language | The route word, the OS version, the language and per-page char counts with file names and digests - the recognized text stays in the files, which `read_handoff` reads |
-| `mask_folder` | Masks a whole folder with the engine's own rule lines (a value or a builtin pattern, the engine's own grammar) into a fresh output folder's `handoff/`; the binaries and the vault folders stay out, and the same input and rules answer the same bytes | The totals (files, redactions, skips, name matches), the replacement symbols with their occurrence and file counts, the per-file rows - never a file path, a body text or a masked value |
+| `mask_folder` | Masks a whole folder with the engine's own rule lines (a value or a builtin pattern, the engine's own grammar) into a fresh output folder's `handoff/`; Word documents mask through the same rules, the binaries and the vault folders stay out, the same input and rules answer the same bytes, and the two keep choices leave the comments and the properties in the output | The totals (files, redactions, skips, name matches), the replacement symbols with their occurrence and file counts, the per-file rows, the Word comment and property counts - never a file path, a body text or a masked value |
 | `verify_anonymization` | Checks an anonymized table against its config without writing anything (the k and l overrides included) | The engine's own judgment word (`satisfied` / `not_satisfied`) and findings: the records, the classes, the smallest class, the unique rows, the rows below k, the columns that stay identifiers, the sensitive-column diversity - no cell value |
+| `diff_versions` | Lines up two versions of a document (.txt or .md files, or folders) and answers which sentences changed, with the engine's observation tags; a confirmation record keeps the checked sentences checked | The change counts, the tag counts, the items still to confirm, the output folder - the engine's sentence-bearing JSON rides the run's `handoff/` alone |
+| `link_tables` | Observes how far an external table reaches into a published table on the matched columns, writing nothing | The 0 / 1 / 2-or-more match counts, the per-mille share, the leave-one-out counts, the column pairs - no cell value |
+| `list_properties` | Inventories a note folder's properties without writing anything | The keys with usage counts and types, the key variant pairs, the totals, the top values on request |
+| `observe_properties` | Observes a note folder's properties against a definition file without writing anything | The finding kind counts, the per-note key names - no property value |
+| `edit_properties` | Edits the chosen notes' properties on their copies in a fresh output folder; the originals never change | The changed and the rejected note counts, the engine's own reason words, the per-note line counts, the output folder |
 
 ## How the answers stay safe
 

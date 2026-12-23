@@ -467,7 +467,7 @@ def test_mct27_the_errors_stay_the_fixed_sentences(root_dir, out_dir):
 
 # --- MC-T28: the registry of the tools ---------------------------------
 
-def test_mct28_the_registry_carries_the_twenty_one_tools():
+def test_mct28_the_registry_carries_the_twenty_six_tools():
     from sieve_mcp_server.protocol import TOOL_DEFS
     names = [t["name"] for t in TOOL_DEFS]
     assert names == ["prepare_for_sharing", "read_handoff",
@@ -479,7 +479,10 @@ def test_mct28_the_registry_carries_the_twenty_one_tools():
                      "list_vault_tags", "list_vault_attachments",
                      "map_vault_graph", "compare_submissions",
                      "probe_observe", "rearrange_pdf", "ocr_pages",
-                     "mask_folder", "verify_anonymization"]
+                     "mask_folder", "verify_anonymization",
+                     "diff_versions", "link_tables",
+                     "list_properties", "observe_properties",
+                     "edit_properties"]
 
 
 def test_mct28_the_new_schemas_are_closed_and_the_old_ones_unmoved():

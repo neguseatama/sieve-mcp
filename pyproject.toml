@@ -16,23 +16,23 @@ requires-python = ">=3.10"
 # ceiling keeps a 3.x rewrite of the engines out of an install of this
 # server: the tools ride the 2.x receipt shapes and the 2.x walks.  The
 # notes engine carries the text tools the measurement tools, the diet
-# reads, the pack templates, the reply check, the vault observation and
-# the readable exports ride (the 0.18.0 release is the first one that
-# lists the themes, the diagnose checks and the epub export).  The
-# cohort of the submissions comparison rides the Tray's run_cohort,
-# which the 2.6.0 wheel already carries with the signature the tool
-# calls (verified across every released 2.x wheel, the receipt shape
-# and the reply values match from that floor to the newest release).
-# The distribution observation rides the probe CLI in this process:
-# the 0.6.0 floor is the release whose compare, stability, coverage
-# and series commands the tool assembles.  The 2.33.0 Tray floor is
-# the release whose mask page carries the folder-wide lane the folder
-# masking calls and whose crowd page carries the table verification
-# the final check calls (the 2.32.1 release fixes the pack receipt's
-# delimiter along the way), and the notes floor moves with
-# the 0.26.2 release whose export rendering the replies and the
-# self-check measure
-dependencies = ["sieve-notes>=0.26.2,<1", "sieve-tray>=2.33.0,<3", "sieve-probe>=0.6.0,<1"]
+# reads, the pack templates, the reply check, the vault observation,
+# the readable exports and the property tools ride (the 0.27.0 release
+# is the one whose property inventory, property edit and property
+# findings the tools call).  The cohort of the submissions comparison
+# rides the Tray's run_cohort, which the 2.6.0 wheel already carries
+# with the signature the tool calls (verified across every released 2.x
+# wheel, the receipt shape and the reply values match from that floor
+# to the newest release).  The distribution observation rides the probe
+# CLI in this process: the 0.6.0 floor is the release whose compare,
+# stability, coverage and series commands the tool assembles.  The
+# 2.37.0 Tray floor is the release whose bundled engines carry the
+# Word masking lane the folder masking calls (the keep choices and the
+# docx receipt included) and the external-table match the table match
+# calls, and whose floors carry the observation engine the office
+# kinds ride.  The 1.7.0 Referee floor is the release whose diff lane
+# the version comparison calls
+dependencies = ["sieve-notes>=0.27.0,<1", "sieve-tray>=2.37.0,<3", "sieve-probe>=0.6.0,<1", "sieve-referee>=1.7.0,<2"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

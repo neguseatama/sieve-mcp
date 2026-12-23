@@ -1,4 +1,4 @@
-"""The twenty-one tool handlers.
+"""The twenty-six tool handlers.
 
 Every handler takes the arguments object, returns the response payload
 (a plain dict - the protocol layer sends it as ``structuredContent`` and
@@ -30,7 +30,15 @@ error words alone - the answer strings never leave the engine.  The
 two page tools of the 0.10.0 round call the Tray's pdf page and the
 Tray's OCR page and carry the engines' own rows and refusal words:
 the page operations write the outputs under a run folder's handoff/,
-and the recognized text stays in the handoff files alone.
+and the recognized text stays in the handoff files alone.  The five
+tools of the 0.12.0 round keep the rule: the version comparison
+writes the engine's sentence-bearing JSON into the run's handoff/
+alone and the reply carries the counts and the tag words, the table
+match carries the bucket counts and the column names with no cell
+value, the two property readings carry the closed finding words and
+the usage numbers, and the property edit writes the engine's own
+operation document beside the copies it edits - the copies of the
+chosen notes under the run's handoff/, never the originals.
 """
 
 import hashlib
@@ -111,6 +119,70 @@ PDF_OPERATIONS = ("split", "merge", "rotate")
 # missing
 MERGE_OUTPUT_NAME = "merged"
 
+# the languages of the version comparison (the engine's own closed set;
+# the omitted word rides the engine's auto resolution)
+DIFF_LANGS = ("auto", "ja", "en")
+
+# the document kinds the version comparison reads (the two text forms
+# the Tray's compare page names; the engine itself takes the texts)
+DIFF_SUFFIXES = (".txt", ".md")
+
+# the Office kinds the observation's reply carries (the engine's own
+# closed vocabulary, read at call time - no copy here)
+def _office_kinds():
+    import sieve_lens
+    return set(sieve_lens.OFFICE_EVIDENCE_KINDS)
+
+
+def _office_suffixes():
+    """The document kinds whose observation carries the office kinds:
+    the suffixes the engine's own kind words name (docx_comment rides
+    .docx, xlsx_hidden_sheet rides .xlsx, pptx_note rides .pptx)."""
+    return {"." + word.split("_", 1)[0] for word in _office_kinds()}
+
+
+def _suffix_of(path_str) -> str:
+    if not isinstance(path_str, str) or not path_str:
+        return ""
+    return Path(path_str).suffix.lower()
+
+
+def _import_lens():
+    """The observation engine, read at call time (the same seat the
+    canon import rides)."""
+    import sieve_lens
+    return sieve_lens
+
+
+def _import_diff_engine():
+    """The diff module of the version comparison, read at call time."""
+    from sieve_referee import diff_engine
+    return diff_engine
+
+
+def _import_crowd_link():
+    """The table match module, read at call time (the engine's own
+    lazy seat - the run and the plan never pull it in)."""
+    from sieve_crowd import link
+    return link
+
+
+class _ObserveOnce:
+    """The observe-once seat: the check route's own judge reads the
+    observation through this seat, which caches it, so the Office kind
+    counts of the same observation ride the reply without a second
+    read of the file."""
+
+    def __init__(self, engine, path: Path):
+        self._engine = engine
+        self._path = str(path)
+        self.obs = None
+
+    def observe(self, _path) -> object:
+        if self.obs is None:
+            self.obs = self._engine.observe(self._path)
+        return self.obs
+
 
 def _import_tray_pdf():
     """The Tray's pdf page module, read at call time (the server also
@@ -182,6 +254,11 @@ TOOL_NAMES = (
     "ocr_pages",
     "mask_folder",
     "verify_anonymization",
+    "diff_versions",
+    "link_tables",
+    "list_properties",
+    "observe_properties",
+    "edit_properties",
 )
 
 
@@ -361,6 +438,11 @@ class ToolLayer:
             "ocr_pages": self.ocr_pages,
             "mask_folder": self.mask_folder,
             "verify_anonymization": self.verify_anonymization,
+            "diff_versions": self.diff_versions,
+            "link_tables": self.link_tables,
+            "list_properties": self.list_properties,
+            "observe_properties": self.observe_properties,
+            "edit_properties": self.edit_properties,
         }
         handler = handlers.get(name)
         if handler is None:
@@ -1846,6 +1928,35 @@ class ToolLayer:
         result = _run_engine(
             lambda: sieve_tray.check_paths([str(target)],
                                            only_hidden=only_hidden))
+        # the Office documents ride the engine's own office kinds: the
+        # check route's reply does not carry them yet, so the item of
+        # every Office file is rebuilt through the route's own judge
+        # and the counts join the kinds (no second read: the seat
+        # caches the observation).  The summary counts the same items
+        # the reply carries, so a rebuilt item rides its own status
+        # there too (the recount answers the engine's own numbers when
+        # no Office file rode the run).
+        suffixes = _office_suffixes()
+        office = [item for item in result.get("items") or []
+                  if item.get("status") != "unobservable"
+                  and _suffix_of(item.get("path")) in suffixes]
+        if office:
+            engine = _run_engine(sieve_tray._gate_build_engine)
+            for item in result["items"]:
+                path_str = item.get("path")
+                if (isinstance(path_str, str) and item.get("status")
+                        != "unobservable"
+                        and _suffix_of(path_str) in suffixes):
+                    rebuilt = self._office_item(
+                        engine, Path(path_str), path_str, only_hidden)
+                    item.clear()
+                    item.update(rebuilt)
+            counters = {"found": 0, "clean": 0, "unobservable": 0,
+                        "not_applicable": 0}
+            for item in result.get("items") or []:
+                counters[item.get("status")] = \
+                    counters.get(item.get("status"), 0) + 1
+            result["summary"] = counters
         # check_paths echoes the given path back into the items - the
         # reply carries the root-relative POSIX form, or the four-digit
         # per-reply form when the numbered names ride (the observation
@@ -1859,6 +1970,52 @@ class ToolLayer:
                 else:
                     item["path"] = self._relativize(p, target_str, rel)
         return result
+
+    @staticmethod
+    def _office_item(engine, real: Path, display: str,
+                     only_hidden: bool) -> dict:
+        """One Office file's reply item: the check route's own judge
+        over the cached observation, plus the engine's office kind
+        counts joined into the kinds (the words the route's reply does
+        not carry yet).  No body text, no position text, no value."""
+        lens = _import_lens()
+
+        def run():
+            seat = _ObserveOnce(engine, real)
+            item = sieve_tray._check_observe(seat, real, only_hidden)
+            obs = seat.obs
+            words = set(lens.OFFICE_EVIDENCE_KINDS)
+            diag = {word: int(count)
+                    for word, count
+                    in (getattr(obs, "diagnostics", None) or {}).items()
+                    if word in words and count}
+            return item, diag
+
+        item, diag = _run_engine(run)
+        if diag and item.get("status") in ("clean", "found"):
+            counts = {}
+            pages = {}
+            for kind in item["hidden_text"]["kinds"]:
+                counts[kind["word"]] = counts.get(kind["word"], 0) \
+                    + kind["count"]
+                for page in kind.get("pages") or []:
+                    pages.setdefault(kind["word"], set()).add(int(page))
+            for word, count in diag.items():
+                counts[word] = counts.get(word, 0) + count
+            item["hidden_text"] = {
+                "count": sum(counts.values()),
+                "kinds": [{"word": word, "count": counts[word],
+                           "pages": sorted(pages.get(word, set()))}
+                          for word in sorted(counts,
+                                             key=lambda w: w.encode("utf-8"))],
+            }
+            if item["hidden_text"]["count"] \
+                    or item["invisible"]["kinds"]:
+                item["status"] = "found"
+            else:
+                item["status"] = "clean"
+        item["path"] = display
+        return item
 
     @staticmethod
     def _relativize(path_str: str, target_str: str, rel: str) -> str:
@@ -2316,14 +2473,20 @@ class ToolLayer:
         runs the Redact engine over one folder and writes the masked
         tree into a fresh run folder's handoff/ - the reply carries the
         receipt's totals, symbols and per-file rows over the engine's
-        own names, and never a file path, a body text or a masked
-        value."""
-        _reject_unknown(args, {"path", "rules", "name"})
+        own names, the Word documents' comment and property counts
+        over the engine's own receipt keys, and never a file path, a
+        body text or a masked value.  The two keep choices ride the
+        engine's own flags and leave the properties and the comments
+        in the output when they are on."""
+        _reject_unknown(args, {"path", "rules", "keep_comments",
+                               "keep_properties", "name"})
         path_arg = _req_str(args, "path")
         rules = args.get("rules")
         if not isinstance(rules, list) or any(
                 not isinstance(item, str) for item in rules):
             raise ToolError("invalid_arguments")
+        keep_comments = _opt_bool(args, "keep_comments") or False
+        keep_properties = _opt_bool(args, "keep_properties") or False
         name = _opt_str(args, "name")
         target, _rel = resolve_data(path_arg, self.spaces, need="dir")
         count = _count_folder_files(target, exclude_vault=True)
@@ -2340,8 +2503,11 @@ class ToolLayer:
             # from a file, the file dies with the run
             config_path = Path(td) / "rules.txt"
             config_path.write_text(config_text, encoding="utf-8")
-            result = _run_engine(lambda: sieve_tray.mask_folder_run(
-                target, config_path, handoff))
+            result = _run_engine(
+                lambda: sieve_tray.mask_folder_run(
+                    target, config_path, handoff,
+                    keep_properties=keep_properties,
+                    keep_comments=keep_comments))
         if result.get("config_error"):
             # the kind-level sentences embed the scratch config's own
             # path, so the closed word answers alone - the entry checks
@@ -2355,11 +2521,23 @@ class ToolLayer:
             if result.get("rc") == 2 and line and "\n" not in line:
                 raise ToolError("invalid_arguments", detail=line)
             raise ToolError("run_failed")
-        rows = sieve_tray.mask_folder_rows(result.get("receipt") or {})
+        receipt = result.get("receipt") or {}
+        rows = sieve_tray.mask_folder_rows(receipt)
         totals = {}
         for key, value in rows.get("totals") or []:
             totals[key] = value
+        # the Word documents' own counts, summed over the receipt's
+        # files with the engine's own receipt keys (zeros when no Word
+        # document rode the run)
+        docx = {"removed_comments": 0, "emptied_properties": 0}
+        for record in receipt.get("files") or []:
+            item = record.get("docx") or {}
+            docx["removed_comments"] += int(item.get("removed_comments")
+                                            or 0)
+            docx["emptied_properties"] += int(
+                item.get("emptied_properties") or 0)
         reply = {
+            "docx": docx,
             "files": rows.get("files") or [],
             "ok": True,
             "output_dir": outdir.name,
@@ -2464,12 +2642,419 @@ class ToolLayer:
             raise ToolError("invalid_arguments", detail=box["refusal"])
         return read_out
 
+    # --- diff_versions -----------------------------------------------------
+
+    def diff_versions(self, args) -> dict:
+        """The version comparison: the diff engine lines up two
+        versions of one document (the two text kinds, or the two
+        folders' text files in name order) and answers which sentences
+        changed.  The reply carries the change counts, the tag words
+        with their counts and the items still to confirm - the engine's
+        own JSON, the sentence texts included, rides the run's
+        handoff/ alone, which read_handoff reads back."""
+        _reject_unknown(args, {"old", "new", "lang", "review", "name"})
+        old_arg = _req_str(args, "old")
+        new_arg = _req_str(args, "new")
+        lang = _opt_str(args, "lang")
+        if lang is not None and lang not in DIFF_LANGS:
+            raise ToolError("invalid_arguments")
+        review_arg = _opt_str(args, "review")
+        name = _opt_str(args, "name")
+        old, _old_rel = resolve_data(old_arg, self.spaces, need="either")
+        new, _new_rel = resolve_data(new_arg, self.spaces, need="either")
+        if old.is_dir() != new.is_dir():
+            raise ToolError("invalid_arguments")
+        suffixes = DIFF_SUFFIXES
+        if old.is_file():
+            if old.suffix.lower() not in suffixes \
+                    or new.suffix.lower() not in suffixes:
+                raise ToolError("unsupported_type")
+        else:
+            for folder in (old, new):
+                if not any(name.lower().endswith(suffixes)
+                           for name in os.listdir(folder)
+                           if (folder / name).is_file()):
+                    raise ToolError("unsupported_type")
+        review_entries = None
+        if review_arg is not None:
+            review_real, _review_rel = resolve_any(review_arg, self.spaces,
+                                                   need="file")
+            if review_real.stat().st_size > self.spaces.max_file_bytes:
+                raise ToolError("too_large")
+            review_entries = self._diff_review(review_real)
+        result = _run_engine(lambda: self._diff_run(
+            old, new, lang or DIFF_LANGS[0], review_entries))
+        payload = result["payload"]
+        outdir = self.spaces.next_output_dir(name)
+        handoff = outdir / "handoff"
+        handoff.mkdir()
+        json_bytes = (json.dumps(payload, ensure_ascii=False, indent=1,
+                                 sort_keys=True) + "\n").encode("utf-8")
+        (handoff / "diff.json").write_bytes(json_bytes)
+        counts = payload.get("counts") or {}
+        pending = sum(1 for row in payload.get("changes") or []
+                      if row.get("status") == "pending")
+        return {
+            "counts": {key: int(counts.get(key) or 0)
+                       for key in ("replaced", "added", "removed",
+                                   "moved", "unchanged")},
+            "json_path": "%s/handoff/diff.json" % outdir.name,
+            "ok": True,
+            "output_dir": outdir.name,
+            "pending": pending,
+            "tags": dict((counts.get("tags") or {})),
+            "tool": "diff_versions",
+        }
+
+    @staticmethod
+    def _diff_review(review_real: Path) -> dict:
+        """The confirmation record through the engine's own two
+        readers: the review state first, then the confirmation record,
+        whose sentences arrive as checked.  A file in neither shape
+        answers the closed word (the engine's own text never
+        leaves)."""
+        diff_engine = _import_diff_engine()
+        box = {}
+
+        def read():
+            first = None
+            try:
+                return diff_engine.load_review_file(str(review_real))
+            except diff_engine.DiffInputError as error:
+                first = error
+            try:
+                return diff_engine.audit_entries_as_review(
+                    diff_engine.load_diff_audit_tags(str(review_real)))
+            except (diff_engine.DiffInputError,
+                    diff_engine.TagFileError):
+                box["reason"] = str(first)
+                return None
+
+        entries = _run_engine(read)
+        if entries is None:
+            raise ToolError("invalid_arguments")
+        return entries
+
+    @staticmethod
+    def _diff_run(old: Path, new: Path, lang: str,
+                  review_entries) -> dict:
+        """One comparison over the engine's own diff lane: the two
+        inputs read as text (the byte-order mark accepted), the engine
+        called once.  The inputs are only read."""
+        diff_engine = _import_diff_engine()
+        old_documents, old_shas, old_is_dir = _diff_bundle(old)
+        new_documents, new_shas, new_is_dir = _diff_bundle(new)
+        result = diff_engine.diff_documents(
+            old_documents, new_documents,
+            lang=lang,
+            directory_mode=old_is_dir,
+            review_entries=review_entries or None,
+            order="position",
+            old_sha256=(old_shas if old_is_dir
+                        else list(old_shas.values())[0]),
+            new_sha256=(new_shas if new_is_dir
+                        else list(new_shas.values())[0]),
+            version=_diff_version())
+        return {"payload": result.payload,
+                "review_out": result.review_out,
+                "old_sentence_count": result.old_sentence_count,
+                "new_sentence_count": result.new_sentence_count}
+
+    # --- link_tables -------------------------------------------------------
+
+    def link_tables(self, args) -> dict:
+        """The external-table match: the engine observes how many rows
+        of the published table match the rows of one external table on
+        the matched columns.  The reply carries the bucket counts, the
+        per-mille share and the leave-one-out counts beside the column
+        names - no cell value ever enters the reply, and nothing is
+        written."""
+        _reject_unknown(args, {"public", "external", "config",
+                               "columns", "name"})
+        public_arg = _req_str(args, "public")
+        external_arg = _req_str(args, "external")
+        config_arg = _req_str(args, "config")
+        columns = args.get("columns")
+        if not isinstance(columns, list) or not columns or any(
+                not isinstance(item, str) or not item
+                for item in columns):
+            raise ToolError("invalid_arguments")
+        # the name is part of the argument set; the observation writes
+        # nothing, so no folder is made and the value stays unread
+        _opt_str(args, "name")
+        public, public_rel = resolve_data(public_arg, self.spaces,
+                                          need="file")
+        external, external_rel = resolve_data(external_arg, self.spaces,
+                                              need="file")
+        config_path, _config_rel = resolve_data(config_arg, self.spaces,
+                                                need="file")
+        if config_path.stat().st_size > self.spaces.max_file_bytes:
+            raise ToolError("too_large")
+        try:
+            config_text = config_path.read_bytes().decode("utf-8",
+                                                          "strict")
+        except UnicodeDecodeError:
+            raise ToolError("unsupported_type") from None
+        header, rows = self._crowd_table(public)
+        ext_header, ext_rows = self._crowd_table(external)
+        link = _import_crowd_link()
+
+        def run():
+            try:
+                cfg = sieve_tray.crowd_parse_config(config_text)
+            except _crowd_config_error() as exc:
+                return {"sentence": str(exc)}
+            try:
+                return link.link_table(header, rows, ext_header,
+                                       ext_rows, cfg, columns)
+            except _crowd_config_error() as exc:
+                return {"sentence": str(exc)}
+
+        result = _run_engine(run)
+        if "sentence" in result:
+            raise ToolError("invalid_arguments",
+                            detail=result["sentence"])
+        return {
+            "external": external_rel,
+            "external_records": int(result.get("external_records") or 0),
+            "leave_one_out": [{"without": row.get("without"),
+                               "single_match": int(row.get("single_match")
+                                                    or 0)}
+                              for row in result.get("leave_one_out") or []],
+            "matches": dict(result.get("matches") or {}),
+            "ok": True,
+            "on": [{"table": pair.get("table"),
+                    "external": pair.get("external")}
+                   for pair in result.get("on") or []],
+            "one_match_permille": int(result.get("one_match_permille")
+                                      or 0),
+            "path": public_rel,
+            "public_records": int(result.get("public_records") or 0),
+            "tool": "link_tables",
+        }
+
+    # --- list_properties ---------------------------------------------------
+
+    def list_properties(self, args) -> dict:
+        """The property inventory of a note folder, read-only: the key
+        words with their usage counts and types, the key variant pairs
+        and, when asked, the top values with their counts - the note
+        bodies stay out."""
+        _reject_unknown(args, {"path", "with_values", "top"})
+        path_arg = _req_str(args, "path")
+        with_values = _opt_bool(args, "with_values") or False
+        top = _opt_int_min1(args, "top")
+        target, rel = resolve_data(path_arg, self.spaces, need="dir")
+        result = _run_engine(
+            lambda: sieve_notes.props_inventory_vault(
+                str(target), top=top if top is not None else 20))
+        if result.get("error"):
+            raise ToolError("invalid_arguments")
+        keys = []
+        for row in result.get("keys") or []:
+            entry = {"key": row.get("key"),
+                     "notes": int(row.get("notes") or 0),
+                     "types": list(row.get("types") or [])}
+            if with_values:
+                entry["values"] = [{"value": item.get("value"),
+                                    "count": int(item.get("count") or 0)}
+                                   for item in row.get("values") or []]
+            keys.append(entry)
+        totals = result.get("totals") or {}
+        return {
+            "key_variants": [list(pair) for pair
+                             in result.get("key_variants") or []],
+            "keys": keys,
+            "ok": True,
+            "path": rel,
+            "totals": {"notes": int(totals.get("notes") or 0),
+                       "keys": int(totals.get("keys") or 0),
+                       "key_variants": int(totals.get("key_variants")
+                                           or 0)},
+            "tool": "list_properties",
+        }
+
+    # --- observe_properties ------------------------------------------------
+
+    def observe_properties(self, args) -> dict:
+        """The property findings of a note folder against the
+        definition file, read-only: the finding kind words with their
+        counts and the per-note findings with the key names - the
+        property values never enter the reply."""
+        _reject_unknown(args, {"path", "schema"})
+        path_arg = _req_str(args, "path")
+        schema_arg = _opt_str(args, "schema")
+        target, rel = resolve_data(path_arg, self.spaces, need="dir")
+        schema_real = None
+        if schema_arg is not None:
+            schema_real, _schema_rel = resolve_data(schema_arg,
+                                                    self.spaces,
+                                                    need="file")
+            if schema_real.stat().st_size > self.spaces.max_file_bytes:
+                raise ToolError("too_large")
+        result = _run_engine(
+            lambda: sieve_notes.diagnose_vault(
+                str(target), properties=True,
+                properties_schema=(str(schema_real)
+                                   if schema_real is not None else None)))
+        if result.get("error"):
+            # the definition file's own reason word (the engine's
+            # closed set) rides the detail field
+            raise ToolError("invalid_arguments",
+                            detail=(result.get("reason") or "-"))
+        kinds = set(sieve_notes.PROP_FINDING_KINDS)
+        counts = {word: int((result.get("counts") or {}).get(word) or 0)
+                  for word in sieve_notes.PROP_FINDING_KINDS}
+        notes = []
+        for finding in result.get("findings") or []:
+            if finding.get("kind") not in kinds:
+                continue
+            row = {"kind": finding.get("kind")}
+            if finding.get("name") is not None:
+                row["name"] = finding.get("name")
+            if notes and notes[-1]["note"] == finding.get("note"):
+                notes[-1]["findings"].append(row)
+            else:
+                notes.append({"note": finding.get("note"),
+                              "findings": [row]})
+        return {
+            "counts": counts,
+            "notes": notes,
+            "ok": True,
+            "path": rel,
+            "tool": "observe_properties",
+        }
+
+    # --- edit_properties ---------------------------------------------------
+
+    def edit_properties(self, args) -> dict:
+        """The property edit: the chosen notes' copies are made into a
+        fresh run folder's handoff/ and the operations apply to the
+        copies only - the originals never change.  The reply carries
+        the changed and the rejected note counts with the engine's own
+        reason words and the per-note line counts; the engine's own
+        operation document rides the run's handoff/ beside the
+        copies."""
+        _reject_unknown(args, {"path", "ops", "notes", "name"})
+        path_arg = _req_str(args, "path")
+        ops = args.get("ops")
+        if not isinstance(ops, list) or any(
+                not isinstance(item, dict) for item in ops):
+            raise ToolError("invalid_arguments")
+        name = _opt_str(args, "name")
+        vault, _vault_rel = resolve_data(path_arg, self.spaces, need="dir")
+        rels = self._props_note_rels(args, vault)
+        outdir = self.spaces.next_output_dir(name)
+        handoff = outdir / "handoff"
+        handoff.mkdir()
+        local = outdir / "local"
+        local.mkdir()
+        for rel in rels:
+            source = vault.joinpath(*rel.split("/"))
+            dest = handoff.joinpath(*rel.split("/"))
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, dest)
+        # the engine's own operation document rides the run's handoff/
+        # (the same shape the engine's --ops file carries)
+        ops_bytes = (json.dumps({"schema": 1, "ops": ops},
+                                ensure_ascii=False, indent=1,
+                                sort_keys=True) + "\n").encode("utf-8")
+        (handoff / "props-ops.json").write_bytes(ops_bytes)
+        result = _run_engine(
+            lambda: sieve_notes.props_apply_vault(
+                str(handoff), ops=ops, notes=(), where=(), execute=True,
+                undo_log_path=str(local / "undo.json")))
+        if result.get("error"):
+            raise ToolError("invalid_arguments")
+        if result.get("blocked"):
+            raise ToolError("run_failed")
+        reject_words = {}
+        notes_rows = []
+        for row in result.get("notes") or []:
+            entry = {"path": row.get("path"),
+                     "changed_lines": len(row.get("changes") or [])}
+            for reject in row.get("rejects") or []:
+                word = reject.get("word")
+                reject_words[word] = reject_words.get(word, 0) + 1
+                entry["reject"] = word
+            notes_rows.append(entry)
+        totals = result.get("totals") or {}
+        return {
+            "changed": int(totals.get("changed") or 0),
+            "notes": notes_rows,
+            "ok": True,
+            "output_dir": outdir.name,
+            "reject_words": {word: reject_words[word]
+                             for word in sorted(reject_words)},
+            "rejected": int(totals.get("rejected") or 0),
+            "tool": "edit_properties",
+        }
+
+    def _props_note_rels(self, args, vault: Path) -> list:
+        """The chosen notes' relative paths: the given paths resolved
+        inside the vault, or the engine's own note enumeration when no
+        path rides.  Every rel is a vault-relative POSIX form."""
+        raw = args.get("notes")
+        if raw is None or raw == []:
+            result = _run_engine(
+                lambda: sieve_notes.index_vault(str(vault)))
+            if result.get("error"):
+                raise ToolError("invalid_arguments")
+            return [row.get("path") for row in result.get("notes") or []]
+        if not isinstance(raw, list) or any(
+                not isinstance(item, str) or not item for item in raw):
+            raise ToolError("invalid_arguments")
+        rels = []
+        for item in raw:
+            real, _base, rel = (
+                _resolve_relative(item, [vault])
+                if not Path(item).is_absolute()
+                else _resolve_absolute(item, [vault]))
+            _finish(real, _base, rel, "file")
+            rels.append(rel.as_posix())
+        return rels
+
 
 def _crowd_config_error():
     """The crowd config error class, read at call time (the server
     keeps no copy of the engine's own exception names)."""
     from sieve_crowd import ConfigError
     return ConfigError
+
+
+def _diff_version() -> str:
+    import sieve_referee
+    return sieve_referee.__version__
+
+
+def _diff_bundle(path: Path) -> tuple:
+    """One comparison input as (name -> text, name -> sha256, is_dir):
+    a single file arrives under its own name, a folder's text files in
+    the folder's own listing order (the match survives a
+    case-insensitive file system).  The text is UTF-8, the byte-order
+    mark accepted; a non-UTF-8 input answers the closed word.  The
+    inputs are only read."""
+    if path.is_dir():
+        documents = {}
+        shas = {}
+        names = sorted(name for name in os.listdir(path)
+                       if name.lower().endswith(DIFF_SUFFIXES)
+                       and (path / name).is_file())
+        for name in names:
+            raw = (path / name).read_bytes()
+            documents[name] = _diff_text(raw, name)
+            shas[name] = hashlib.sha256(raw).hexdigest()
+        return documents, shas, True
+    raw = path.read_bytes()
+    return {path.name: _diff_text(raw, path.name)}, \
+        {path.name: hashlib.sha256(raw).hexdigest()}, False
+
+
+def _diff_text(raw: bytes, _name: str) -> str:
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise ToolError("unsupported_type") from None
 
 
 def split_sections(text: str) -> list:

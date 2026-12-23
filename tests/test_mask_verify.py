@@ -79,8 +79,8 @@ def test_mkf100_the_folder_answers_the_measured_totals(
     layer = layer_for(mask_root, out_dir)
     payload = layer.call("mask_folder", {"path": "notes", "rules": RULES})
     assert payload["ok"] is True
-    assert list(payload.keys()) == ["files", "ok", "output_dir", "symbols",
-                                    "tool", "totals"]
+    assert list(payload.keys()) == ["docx", "files", "ok", "output_dir",
+                                    "symbols", "tool", "totals"]
     assert list(payload["totals"].keys()) == list(
         sieve_tray.MASK_FOLDER_TOTALS_ORDER)
     assert payload["totals"] == {"files": 4, "name_matches": 1,

@@ -1,6 +1,6 @@
 """The release text and the shipped code agree: the wheel unpacks and
-its registry answers twenty-one tools, and every tool, argument, reply
-key and word the CHANGELOG's newest section and the eleven tool
+its registry answers twenty-six tools, and every tool, argument, reply
+key and word the CHANGELOG's newest section and the sixteen tool
 chapters of the docs name exists in the shipped registry, the argument
 schemas, the live replies or the engine's own vocabulary."""
 
@@ -13,15 +13,19 @@ from pathlib import Path
 
 import pytest
 
-from helpers import REPO_ROOT, build_footnotes_fixture, \
+from helpers import REPO_ROOT, PROPS_OPS, build_footnotes_fixture, \
     build_paper_fixture, build_probe_fixture, build_submissions_fixture, \
-    build_vault_fixture, layer_for
+    build_vault_fixture, build_version_fixture, layer_for
+
+PROPS_OPS_LIST = PROPS_OPS
 
 NEW_TOOLS = ("observe_vault", "export_notes",
              "list_vault_tags", "list_vault_attachments",
              "map_vault_graph", "compare_submissions",
              "probe_observe", "rearrange_pdf", "ocr_pages",
-             "mask_folder", "verify_anonymization")
+             "mask_folder", "verify_anonymization",
+             "diff_versions", "link_tables", "list_properties",
+             "observe_properties", "edit_properties")
 PAGE_TOOLS = ("rearrange_pdf", "ocr_pages")
 CLI_FLAGS = {"--root", "--out", "--numbered-names", "--self-check",
              "--print-config", "--max-read-chars", "--max-file-bytes",
@@ -70,6 +74,14 @@ FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                # findings (no constant names them)
                "satisfied", "not_satisfied",
                "PATTERN:MODE", "csv, json, xml and xlsx",
+               # the comparison's own spellings: the language words the
+               # argument names, the handoff JSON the run writes and
+               # the operation document the edit rides
+               "auto", "handoff/diff.json", "handoff/props-ops.json",
+               "diff.json", "props-ops.json",
+               # the newest release's dependency floors
+               "sieve-notes>=0.27.0,<1", "sieve-tray>=2.37.0,<3",
+               "sieve-referee>=1.7.0,<2",
                # the generated listing's own paths, which the README
                # and the CHANGELOG link
                "docs/tools.md", "docs/tools.ja.md"}
@@ -148,6 +160,7 @@ def _live_reply_keys(tmp: Path) -> set:
     build_probe_fixture(root)
     build_footnotes_fixture(root)
     build_paper_fixture(root)
+    build_version_fixture(root)
     # the page tools ride their own sample: one blank two-page PDF and
     # one pdf-shaped broken file (the refusal walks answer without the
     # OS recognition, so the keys stay the same on every system)
@@ -280,6 +293,38 @@ def _live_reply_keys(tmp: Path) -> set:
                                   "pages": "1"}))
     walk(layer.call("mask_folder",
                     {"path": "mf", "rules": ["鈴木一郎:same-value"]}))
+    walk(layer.call("mask_folder",
+                    {"path": "office", "rules": [],
+                     "keep_comments": True, "keep_properties": True}))
+    walk(layer.call("diff_versions",
+                    {"old": "compare/v1.md", "new": "compare/v2.md",
+                     "lang": "ja"}))
+    walk(layer.call("diff_versions",
+                    {"old": "compare/v1.md", "new": "compare/v2.md",
+                     "lang": "ja", "review": "review.json"}))
+    walk(layer.call("diff_versions",
+                    {"old": "compare", "new": "compare",
+                     "lang": "auto"}))
+    walk(layer.call("link_tables",
+                    {"public": "public.csv", "external": "external.csv",
+                     "config": "config.json", "columns": ["age", "zip"]}))
+    walk(layer.call("link_tables",
+                    {"public": "public.csv", "external": "external.csv",
+                     "config": "config.json",
+                     "columns": ["age=age"]}))
+    walk(layer.call("list_properties", {"path": "props"}))
+    walk(layer.call("list_properties", {"path": "props",
+                                        "with_values": True, "top": 5}))
+    walk(layer.call("observe_properties",
+                    {"path": "props", "schema": "props/properties.json"}))
+    walk(layer.call("observe_properties", {"path": "props"}))
+    walk(layer.call("edit_properties",
+                    {"path": "props", "notes": ["n1.md"],
+                     "ops": PROPS_OPS_LIST}))
+    walk(layer.call("edit_properties",
+                    {"path": "props",
+                     "ops": [{"op": "list_add", "key": "tags",
+                              "value": "c"}]}))
 
     def walk_refusal(call):
         # the refusals ride the raised closed word with the engine's
@@ -303,6 +348,25 @@ def _live_reply_keys(tmp: Path) -> set:
     walk_refusal(lambda: layer.call(
         "verify_anonymization",
         {"path": "mf/a.txt", "config": "mv/crowd.json"}))
+    walk_refusal(lambda: layer.call(
+        "diff_versions",
+        {"old": "compare/v1.md", "new": "compare/v2.md",
+         "lang": "guess"}))
+    walk_refusal(lambda: layer.call(
+        "diff_versions",
+        {"old": "missing.md", "new": "compare/v2.md"}))
+    walk_refusal(lambda: layer.call(
+        "link_tables",
+        {"public": "public.csv", "external": "external.csv",
+         "config": "config-bad.json", "columns": ["age"]}))
+    walk_refusal(lambda: layer.call(
+        "observe_properties",
+        {"path": "props", "schema": "props/properties-bad.json"}))
+    walk_refusal(lambda: layer.call(
+        "edit_properties",
+        {"path": "props", "notes": ["missing.md"],
+         "ops": [{"op": "list_add", "key": "tags",
+                  "value": "c"}]}))
     return keys
 
 
@@ -348,7 +412,9 @@ def _section_text(head: Path) -> str:
 
 
 def test_the_release_text_names_what_the_wheel_ships(tmp_path):
+    import sieve_lens
     import sieve_notes
+    import sieve_referee
     import sieve_tray
     import sieve_tray_ocr
     import sieve_tray_pdf
@@ -360,12 +426,17 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     sdist_registry = _registry_of(_unpacked_sdist(tmp_path))
     assert sdist_registry["names"] == registry["names"]
     assert sdist_registry["schemas"] == registry["schemas"]
-    # the registry's tail carries the two page tools and the two new
-    # tools, the seven additions before them stay in their own order
-    assert registry["names"][-2:] == ["mask_folder",
-                                      "verify_anonymization"]
-    assert registry["names"][-4:-2] == list(PAGE_TOOLS)
-    assert registry["names"][:-4][-7:] == list(NEW_TOOLS[:-4])
+    # the registry's tail carries the two page tools, the masking and
+    # the verification, and the five new tools, the seven additions
+    # before them stay in their own order
+    assert registry["names"][-5:] == ["diff_versions", "link_tables",
+                                      "list_properties",
+                                      "observe_properties",
+                                      "edit_properties"]
+    assert registry["names"][-7:-5] == ["mask_folder",
+                                        "verify_anonymization"]
+    assert registry["names"][-9:-7] == list(PAGE_TOOLS)
+    assert registry["names"][:-9][-7:] == list(NEW_TOOLS[:-9])
     schemas = registry["schemas"]
     live_keys = _live_reply_keys(tmp_path)
     engine_words = set(sieve_notes.DIAGNOSE_CHECKS) \
@@ -378,10 +449,17 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
         | set(sieve_notes.EXPORT_ORIENTATION) \
         | set(sieve_notes.EXPORT_MARGIN) \
         | set(getattr(sieve_notes, "GRAPH_VIEWS", ())) \
+        | set(sieve_notes.PROP_OPS) \
+        | set(sieve_notes.PROP_TYPES) \
+        | set(sieve_notes.PROP_REJECTS) \
+        | set(sieve_notes.PROP_FINDING_KINDS) \
+        | set(sieve_notes.PROP_DEF_ERROR_REASONS) \
         | _probe_words() \
         | set(sieve_tray_pdf.ERROR_WORDS) \
         | set(sieve_tray_ocr.RESULT_WORDS) \
         | set(sieve_tray_ocr.ROUTE_WORDS) \
+        | set(sieve_lens.OFFICE_EVIDENCE_KINDS) \
+        | set(sieve_referee.diff_engine.ALL_TAGS) \
         | {str(angle) for angle in sieve_tray_pdf.ANGLE_CHOICES}
     engine_named = {name for name in (
         "index_vault", "diagnose_vault", "export_html", "export_epub",
@@ -391,17 +469,20 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
         "EXPORT_SLIDES_SPEAKER_NOTES", "GRAPH_VIEWS",
         "EXPORT_FOOTNOTES", "EXPORT_HIGHLIGHT", "EXPORT_PAPER",
         "EXPORT_ORIENTATION", "EXPORT_MARGIN", "run_cohort",
+        "props_inventory_vault", "props_apply_vault",
+        "load_properties_definition", "PROPERTIES_DEFINITION_RELPATH",
         "mask_folder_run", "mask_folder_rows", "crowd_verify",
         "crowd_parse_config", "crowd_read_table")
         if getattr(sieve_notes, name, None) is not None
         or getattr(sieve_tray, name, None) is not None}
     text = _section_text(tmp_path)
     tokens = set(re.findall(r"`([^`]+)`", text))
-    # the newest section names the newest additions (the observe_vault
-    # chapter rides the check beside them)
-    assert {"highlight", "paper", "orientation", "author",
-            "description", "cover", "margin", "publisher",
-            "rights"} <= tokens
+    # the newest section names the newest additions
+    assert {"diff_versions", "link_tables", "list_properties",
+            "observe_properties", "edit_properties",
+            "observe_hidden_text", "mask_folder",
+            "sieve-notes>=0.27.0,<1", "sieve-tray>=2.37.0,<3",
+            "sieve-referee>=1.7.0,<2"} <= tokens
     # the other way around: the chapters of the docs name every
     # argument the shipped schemas carry for the new tools
     for name in NEW_TOOLS:

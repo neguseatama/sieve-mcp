@@ -21,10 +21,12 @@ sizes - so the same tree answers the same bytes on every system.
 
 import argparse
 import difflib
+import io
 import json
 import struct
 import sys
 import tempfile
+import zipfile
 import zlib
 from pathlib import Path
 
@@ -65,9 +67,15 @@ WHAT = {
     },
     "observe_hidden_text": {
         "en": "Observes a file or a folder for hidden and invisible "
-              "text without writing anything.",
-        "ja": "ファイルやフォルダを、何も書かずに観測し、隠れた文字と"
-              "見えない文字を見つける。",
+              "text without writing anything: the Word, the workbook "
+              "and the deck documents answer their own kinds (the "
+              "comments, the tracked insertions, the properties, the "
+              "hidden sheets, rows, columns and slides, the defined "
+              "names, the speaker notes).",
+        "ja": "ファイルやフォルダを、何も書かずに観測し、隠れた文字と見えない"
+              "文字を見つける。Word・Excel・PowerPoint は、コメント・挿入・"
+              "プロパティ・隠れたシート・行・列・名前・発表者ノート・隠れた"
+              "スライドの種類で答える。",
     },
     "verify_record": {
         "en": "Re-checks a run record against its folder and answers "
@@ -191,6 +199,42 @@ WHAT = {
         "ja": "匿名化した表を設定に対して判定する（`k` と `l` の上書きを"
               "含む）。何も書かない。",
     },
+    "diff_versions": {
+        "en": "Lines up two versions of one document and answers which "
+              "sentences changed, with the engine's own observation "
+              "tags; the confirmation record keeps the checked "
+              "sentences checked.",
+        "ja": "文書の新旧を並べて、どの文が変わったかを、観測のタグつきで"
+              "答える。確認の記録があると、確認済みの文は次も確認済みの"
+              "まま。",
+    },
+    "link_tables": {
+        "en": "Observes how far one external table reaches into a "
+              "published table on the matched columns, without writing "
+              "anything.",
+        "ja": "公開した表に、外の表がどれだけ届くかを、突き合わせの列で"
+              "観測する。何も書かない。",
+    },
+    "list_properties": {
+        "en": "Inventories the properties of a note folder without "
+              "writing anything: the keys, the types, the key variants "
+              "and, when asked, the top values.",
+        "ja": "ノートのフォルダのプロパティを、何も書かずに一覧にする。"
+              "キー・型・表記ゆれの組、頼めば値の上位。",
+    },
+    "observe_properties": {
+        "en": "Observes a note folder's properties against a definition "
+              "file without writing anything: the finding kinds and the "
+              "per-note key names.",
+        "ja": "ノートのフォルダのプロパティを、定義ファイルに対して、何も"
+              "書かずに観測する。所見の種類と、ノートごとのキー名。",
+    },
+    "edit_properties": {
+        "en": "Edits the properties of the chosen notes on their copies "
+              "in a fresh output folder - the originals never change.",
+        "ja": "選んだノートのプロパティを、コピーに対して編集する。コピー"
+              "は新しい出力フォルダにでき、原本は 1 バイトも変わらない。",
+    },
 }
 
 # The minimal call examples (hand-written): one arguments object per
@@ -231,6 +275,18 @@ CALLS = {
                     "rules": ["鈴木一郎:same-value",
                               "builtin:phone-jp:same-value"]},
     "verify_anonymization": {"path": "people.csv", "config": "crowd.json"},
+    "diff_versions": {"old": "compare/v1.md", "new": "compare/v2.md",
+                      "lang": "ja"},
+    "link_tables": {"public": "link/public.csv",
+                    "external": "link/external.csv",
+                    "config": "link/config.json",
+                    "columns": ["age", "zip"]},
+    "list_properties": {"path": "props", "with_values": True},
+    "observe_properties": {"path": "props",
+                           "schema": "props/properties.json"},
+    "edit_properties": {"path": "props", "notes": ["n1.md"],
+                        "ops": [{"op": "list_add", "key": "tags",
+                                 "value": "c"}]},
 }
 
 # The refusal scenarios (hand-written, deterministic on every system):
@@ -263,6 +319,17 @@ REFUSALS = {
     "mask_folder": {"path": "mf", "rules": ["foo"]},
     "verify_anonymization": {"path": "mv/people.csv",
                              "config": "mv/crowd-mismatch.json"},
+    "diff_versions": {"old": "missing.md", "new": "compare/v2.md"},
+    "link_tables": {"public": "link/public.csv",
+                    "external": "link/external.csv",
+                    "config": "link/config-bad.json",
+                    "columns": ["age"]},
+    "list_properties": {"path": "missing"},
+    "observe_properties": {"path": "props",
+                           "schema": "props/properties-bad.json"},
+    "edit_properties": {"path": "props", "notes": ["missing.md"],
+                        "ops": [{"op": "list_add", "key": "tags",
+                                 "value": "c"}]},
 }
 
 # The measured success calls: one minimal call per tool over the
@@ -273,7 +340,7 @@ REFUSALS = {
 SUCCESS = {
     "prepare_for_sharing": {"path": "sample.txt"},
     "read_handoff": {"path": "{visible}"},
-    "observe_hidden_text": {"path": "sample.txt"},
+    "observe_hidden_text": {"path": "memo.docx"},
     "verify_record": {"record": "{receipt}", "against": "{run1}"},
     "remove_metadata": {"path": "meta.png"},
     "create_file_list": {"path": "va2"},
@@ -298,6 +365,18 @@ SUCCESS = {
     "mask_folder": {"path": "mf", "rules": ["鈴木一郎:same-value"]},
     "verify_anonymization": {"path": "mv/people.csv",
                              "config": "mv/crowd.json"},
+    "diff_versions": {"old": "compare/v1.md", "new": "compare/v2.md",
+                      "lang": "ja"},
+    "link_tables": {"public": "link/public.csv",
+                    "external": "link/external.csv",
+                    "config": "link/config.json",
+                    "columns": ["age", "zip"]},
+    "list_properties": {"path": "props", "with_values": True, "top": 5},
+    "observe_properties": {"path": "props",
+                           "schema": "props/properties.json"},
+    "edit_properties": {"path": "props", "notes": ["n1.md"],
+                        "ops": [{"op": "rename_key", "key": "title",
+                                 "new_key": "name"}]},
 }
 
 HEAD = {
@@ -509,6 +588,157 @@ def _sample_tree(root: Path) -> None:
         '{"k": 2, "columns": {"group": {"role": "qi", "type": "exact"},'
         ' "flag": {"role": "sensitive"}, "age": {"role": "qi",'
         ' "type": "exact"}}}', encoding="utf-8")
+    # the two versions the comparison rides, with the confirmation
+    # record that marks the new version's price sentence checked
+    compare = root / "compare"
+    compare.mkdir()
+    (compare / "v1.md").write_text(
+        "本製品はすべての利用者に提供されます。\n"
+        "料金は月額1000円です。\n"
+        "返金は受け付けます。\n"
+        "詳細は別紙を参照してください。\n", encoding="utf-8", newline="\n")
+    (compare / "v2.md").write_text(
+        "本製品はすべての利用者に提供されます。\n"
+        "料金は月額1200円です。\n"
+        "返金は受け付けません。\n"
+        "詳細は別紙を参照してください。\n"
+        "本製品は必ず動作します。\n", encoding="utf-8", newline="\n")
+    (root / "review.json").write_text(
+        '{"8b4d751a1f139f70f6cd5d6d928a23711fc9a4cf0aae28c1d2a4696a7f04'
+        '8423": {"status": "checked", "note": null}}\n',
+        encoding="utf-8", newline="\n")
+    # the published table and the external table the match rides, with
+    # its config and one config that names an absent column
+    link = root / "link"
+    link.mkdir()
+    (link / "public.csv").write_text(
+        "age,zip,sex,diagnosis\n"
+        "20-24,15100**,F,cold\n"
+        "20-24,15100**,F,flu\n"
+        "30-34,16000**,M,none\n"
+        "40-44,17000**,F,none\n", encoding="utf-8", newline="\n")
+    (link / "external.csv").write_text(
+        "name,age,zip,sex\n"
+        "A,21,1510011,F\n"
+        "B,22,1510012,F\n"
+        "C,31,1600001,M\n"
+        "D,70,9999999,M\n", encoding="utf-8", newline="\n")
+    (link / "config.json").write_text(
+        '{\n'
+        ' "k": 5,\n'
+        ' "columns": {\n'
+        '  "age": { "role": "qi", "type": "numeric",'
+        ' "widths": [5, 10, 20] },\n'
+        '  "zip": { "role": "qi", "type": "prefix", "length": 4 },\n'
+        '  "sex": { "role": "qi", "type": "exact" }\n'
+        ' }\n'
+        '}\n', encoding="utf-8", newline="\n")
+    (link / "config-bad.json").write_text(
+        '{"k": 5, "columns": {"birth_date": {"role": "qi",'
+        ' "type": "exact"}}}', encoding="utf-8", newline="\n")
+    # the property notes the two readings and the edit ride, with the
+    # definition file and one definition file that is not one
+    props = root / "props"
+    props.mkdir()
+    (props / "a.md").write_text(
+        "---\nstatus: draft\ntags: [x]\n---\n\n本文A\n",
+        encoding="utf-8", newline="\n")
+    (props / "b.md").write_text(
+        "---\nstatus: published\nTags: [y]\n---\n\n本文B\n",
+        encoding="utf-8", newline="\n")
+    (props / "c.md").write_text(
+        "---\nstatus: draft\n---\n\n本文C\n",
+        encoding="utf-8", newline="\n")
+    (props / "n1.md").write_text(
+        "---\ntitle: \"Plan: 2027\"   # keep\ntags: [a, b]\n"
+        "draft: true\npriority: 3\ndue: 2027-01-15\naliases:\n"
+        "  - alpha\n  - beta\nmeta:\n  x: 1\nnote: |\n  body line\n"
+        "---\n\n# 本文\n\nテスト本文。\n", encoding="utf-8", newline="\n")
+    (props / "properties.json").write_text(
+        '{\n'
+        ' "schema": 1,\n'
+        ' "keys": {\n'
+        '  "status": { "type": "string", "required": true },\n'
+        '  "tags": { "type": "list" },\n'
+        '  "priority": { "type": "number" }\n'
+        ' }\n'
+        '}\n', encoding="utf-8", newline="\n")
+    (props / "properties-bad.json").write_text(
+        '{"status": {"type": "string"}}\n', encoding="utf-8",
+        newline="\n")
+    # the Word document the observation's office kinds ride: one
+    # comment (the anchor rides the body), one tracked insertion and
+    # two core properties - the comment text stays out of every reply
+    docx_entries = {
+        "_rels/.rels":
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/"
+            "package/2006/relationships\"><Relationship Id=\"rId1\" "
+            "Type=\"http://schemas.openxmlformats.org/officeDocument/"
+            "2006/relationships/officeDocument\" "
+            "Target=\"word/document.xml\"/></Relationships>",
+        "word/document.xml":
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+            "<w:document xmlns:w=\"http://schemas.openxmlformats.org/"
+            "wordprocessingml/2006/main\"><w:body>"
+            "<w:p><w:r><w:t>公開する本文です。</w:t></w:r>"
+            "<w:commentRangeStart w:id=\"1\"/>"
+            "<w:commentReference w:id=\"1\"/>"
+            "<w:commentRangeEnd w:id=\"1\"/></w:p>"
+            "<w:p><w:ins w:id=\"9\" w:author=\"Reviewer\""
+            " w:date=\"2026-01-01T00:00:00Z\"><w:r><w:t>追加分。</w:t>"
+            "</w:r></w:ins></w:p></w:body></w:document>",
+        "word/_rels/document.xml.rels":
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/"
+            "package/2006/relationships\"><Relationship Id=\"rId10\" "
+            "Type=\"http://schemas.openxmlformats.org/officeDocument/"
+            "2006/relationships/comments\" Target=\"comments.xml\"/>"
+            "</Relationships>",
+        "word/comments.xml":
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+            "<w:comments xmlns:w=\"http://schemas.openxmlformats.org/"
+            "wordprocessingml/2006/main\"><w:comment w:id=\"1\" "
+            "w:author=\"Reviewer\" w:date=\"2026-01-01T00:00:00Z\">"
+            "<w:p><w:r><w:t>ここを見直してください。</w:t></w:r></w:p>"
+            "</w:comment></w:comments>",
+        "docProps/core.xml":
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+            "<cp:coreProperties xmlns:cp=\"http://schemas."
+            "openxmlformats.org/package/2006/metadata/core-properties\" "
+            "xmlns:dc=\"http://purl.org/dc/elements/1.1/\">"
+            "<dc:title>計画書</dc:title><dc:creator>作成者</dc:creator>"
+            "</cp:coreProperties>",
+    }
+    docx_types = "".join(
+        "<Override PartName=\"%s\" ContentType=\"%s\"/>" % pair
+        for pair in (
+            ("/word/document.xml",
+             "application/vnd.openxmlformats-officedocument."
+             "wordprocessingml.document.main+xml"),
+            ("/word/comments.xml",
+             "application/vnd.openxmlformats-officedocument."
+             "wordprocessingml.comments+xml"),
+            ("/docProps/core.xml",
+             "application/vnd.openxmlformats-officedocument."
+             "package.core-properties+xml"),
+            ("/_rels/.rels",
+             "application/vnd.openxmlformats-officedocument."
+             "package.relationships+xml"),
+            ("/word/_rels/document.xml.rels",
+             "application/vnd.openxmlformats-officedocument."
+             "package.relationships+xml")))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(
+            "[Content_Types].xml",
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" "
+            "standalone=\"yes\"?><Types xmlns=\"http://schemas."
+            "openxmlformats.org/package/2006/content-types\">%s</Types>"
+            % docx_types)
+        for name, data in docx_entries.items():
+            z.writestr(name, data)
+    (root / "memo.docx").write_bytes(buf.getvalue())
 
 
 # ---------------------------------------------------------------------

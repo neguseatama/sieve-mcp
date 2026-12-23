@@ -545,13 +545,18 @@ def test_pob070_the_wire_answers_the_measured_values(tmp_path):
                      "method": "notifications/initialized"})
         server.send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         listed = server.recv()["result"]["tools"]
-        assert len(listed) == 21
-        assert listed[-5]["name"] == "probe_observe"
-        assert listed[-4]["name"] == "rearrange_pdf"
-        assert listed[-3]["name"] == "ocr_pages"
-        assert listed[-2]["name"] == "mask_folder"
-        assert listed[-1]["name"] == "verify_anonymization"
-        schema = listed[-5]["inputSchema"]
+        assert len(listed) == 26
+        assert listed[-10]["name"] == "probe_observe"
+        assert listed[-9]["name"] == "rearrange_pdf"
+        assert listed[-8]["name"] == "ocr_pages"
+        assert listed[-7]["name"] == "mask_folder"
+        assert listed[-6]["name"] == "verify_anonymization"
+        assert listed[-5]["name"] == "diff_versions"
+        assert listed[-4]["name"] == "link_tables"
+        assert listed[-3]["name"] == "list_properties"
+        assert listed[-2]["name"] == "observe_properties"
+        assert listed[-1]["name"] == "edit_properties"
+        schema = listed[-10]["inputSchema"]
         assert set(schema["properties"]) == {
             "analysis", "observations", "references", "declare",
             "min_samples", "min_cells", "top", "gaps"}

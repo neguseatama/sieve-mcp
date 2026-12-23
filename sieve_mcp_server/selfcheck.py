@@ -1,5 +1,5 @@
 """The ``--self-check`` auxiliary command: the whole flow in one
-process - the protocol handshake, the tool list, the twenty-one tools over
+process - the protocol handshake, the tool list, the twenty-six tools over
 bundled samples, and the standard error forms - with the exit contract
 0 (all matched) / 1 (a difference) / 2 (the check could not run)."""
 
@@ -1272,8 +1272,9 @@ def _run_mask_checks(runner) -> None:
     payload = (masked.get("result") or {}).get("structuredContent") or {}
     runner.expect(
         list(payload.keys()) == sorted(payload.keys())
-        and set(payload.keys()) == {"files", "ok", "output_dir", "symbols",
-                                    "tool", "totals"},
+        and set(payload.keys()) == {"files", "ok", "output_dir",
+                                    "symbols", "tool", "totals",
+                                    "docx"},
         "mask_folder: the reply keys do not ride in the ascending order")
     runner.expect(payload.get("ok") is True,
                   "mask_folder: the run failed")
@@ -1437,6 +1438,708 @@ def _run_mask_checks(runner) -> None:
         "the masking and the verification changed the originals")
 
 
+def _ooxml_bytes(entries: dict, overrides: list) -> bytes:
+    """One minimal OOXML package: the content-types part plus the
+    written parts, byte-stable (no clock, no generator marks)."""
+    import zipfile
+    import io
+    parts = "".join(
+        "<Override PartName=\"%s\" ContentType=\"%s\"/>" % (pn, ct)
+        for pn, ct in overrides)
+    types = ("<?xml version=\"1.0\" encoding=\"UTF-8\" "
+             "standalone=\"yes\"?>"
+             "<Types xmlns=\"http://schemas.openxmlformats.org/package/"
+             "2006/content-types\">%s</Types>" % parts)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", types)
+        for name, data in entries.items():
+            z.writestr(name, data)
+    return buf.getvalue()
+
+
+_DOCX_OVERRIDES = [
+    ("/word/document.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "wordprocessingml.document.main+xml"),
+    ("/word/comments.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "wordprocessingml.comments+xml"),
+    ("/docProps/core.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "package.core-properties+xml"),
+    ("/_rels/.rels",
+     "application/vnd.openxmlformats-officedocument."
+     "package.relationships+xml"),
+    ("/word/_rels/document.xml.rels",
+     "application/vnd.openxmlformats-officedocument."
+     "package.relationships+xml"),
+]
+
+
+def _docx_bytes() -> bytes:
+    """The Word sample: one visible paragraph, one comment (the anchor
+    rides the body), one tracked insertion and two core properties -
+    the comment text carries no marker the reply may never name."""
+    document = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<w:document xmlns:w=\"http://schemas.openxmlformats.org/"
+        "wordprocessingml/2006/main\"><w:body>"
+        "<w:p><w:r><w:t>公開する本文です。</w:t></w:r>"
+        "<w:commentRangeStart w:id=\"1\"/>"
+        "<w:commentReference w:id=\"1\"/>"
+        "<w:commentRangeEnd w:id=\"1\"/></w:p>"
+        "<w:p><w:ins w:id=\"9\" w:author=\"Reviewer\""
+        " w:date=\"2026-01-01T00:00:00Z\"><w:r><w:t>追加分。</w:t></w:r>"
+        "</w:ins></w:p></w:body></w:document>")
+    comments = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<w:comments xmlns:w=\"http://schemas.openxmlformats.org/"
+        "wordprocessingml/2006/main\">"
+        "<w:comment w:id=\"1\" w:author=\"Reviewer\""
+        " w:date=\"2026-01-01T00:00:00Z\"><w:p><w:r>"
+        "<w:t>ここを見直してください。</w:t></w:r></w:p></w:comment>"
+        "</w:comments>")
+    core = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/"
+        "package/2006/metadata/core-properties\" "
+        "xmlns:dc=\"http://purl.org/dc/elements/1.1/\">"
+        "<dc:title>計画書</dc:title><dc:creator>作成者</dc:creator>"
+        "</cp:coreProperties>")
+    rels = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<Relationships xmlns=\"http://schemas.openxmlformats.org/"
+        "package/2006/relationships\"><Relationship Id=\"rId1\" "
+        "Type=\"http://schemas.openxmlformats.org/officeDocument/2006/"
+        "relationships/officeDocument\" Target=\"word/document.xml\"/>"
+        "</Relationships>")
+    doc_rels = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<Relationships xmlns=\"http://schemas.openxmlformats.org/"
+        "package/2006/relationships\"><Relationship Id=\"rId10\" "
+        "Type=\"http://schemas.openxmlformats.org/officeDocument/2006/"
+        "relationships/comments\" Target=\"comments.xml\"/>"
+        "</Relationships>")
+    return _ooxml_bytes({
+        "_rels/.rels": rels,
+        "word/document.xml": document,
+        "word/_rels/document.xml.rels": doc_rels,
+        "word/comments.xml": comments,
+        "docProps/core.xml": core,
+    }, _DOCX_OVERRIDES)
+
+
+_XLSX_OVERRIDES = [
+    ("/xl/workbook.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "spreadsheetml.sheet.main+xml"),
+    ("/xl/worksheets/sheet1.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "spreadsheetml.worksheet+xml"),
+    ("/xl/worksheets/sheet2.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "spreadsheetml.worksheet+xml"),
+    ("/xl/comments1.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "spreadsheetml.comments+xml"),
+    ("/docProps/core.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "package.core-properties+xml"),
+    ("/_rels/.rels",
+     "application/vnd.openxmlformats-officedocument."
+     "package.relationships+xml"),
+    ("/xl/_rels/workbook.xml.rels",
+     "application/vnd.openxmlformats-officedocument."
+     "package.relationships+xml"),
+    ("/xl/worksheets/_rels/sheet1.xml.rels",
+     "application/vnd.openxmlformats-officedocument."
+     "package.relationships+xml"),
+]
+
+
+def _xlsx_bytes() -> bytes:
+    """The workbook sample: one hidden sheet, one hidden row, one
+    hidden column, one cell comment, one defined name and one core
+    property - the cell values stay out of every reply."""
+    workbook = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<workbook xmlns=\"http://schemas.openxmlformats.org/"
+        "spreadsheetml/2006/main\" xmlns:r=\"http://schemas."
+        "openxmlformats.org/officeDocument/2006/relationships\">"
+        "<sheets><sheet name=\"表\" sheetId=\"1\" r:id=\"rId1\"/>"
+        "<sheet name=\"裏\" sheetId=\"2\" state=\"hidden\" r:id=\"rId2\"/>"
+        "</sheets><definedNames><definedName name=\"範囲\">表!$A$1:$A$2"
+        "</definedName></definedNames></workbook>")
+    sheet1 = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<worksheet xmlns=\"http://schemas.openxmlformats.org/"
+        "spreadsheetml/2006/main\"><cols><col min=\"1\" max=\"1\" "
+        "width=\"9\" hidden=\"1\" customWidth=\"1\"/></cols><sheetData>"
+        "<row r=\"1\" hidden=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>"
+        "隠し行</t></is></c></row><row r=\"2\"><c r=\"A2\" "
+        "t=\"inlineStr\"><is><t>見える行</t></is></c></row></sheetData>"
+        "</worksheet>")
+    sheet2 = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<worksheet xmlns=\"http://schemas.openxmlformats.org/"
+        "spreadsheetml/2006/main\"><sheetData><row r=\"1\"><c r=\"A1\" "
+        "t=\"inlineStr\"><is><t>裏の値</t></is></c></row></sheetData>"
+        "</worksheet>")
+    comments = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<comments xmlns=\"http://schemas.openxmlformats.org/"
+        "spreadsheetml/2006/main\"><authors><author>Reviewer</author>"
+        "</authors><commentList><comment ref=\"A2\" authorId=\"0\">"
+        "<text><r><t>この行を確かめてください。</t></r></text></comment>"
+        "</commentList></comments>")
+    core = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/"
+        "package/2006/metadata/core-properties\" "
+        "xmlns:dc=\"http://purl.org/dc/elements/1.1/\">"
+        "<dc:title>台帳</dc:title></cp:coreProperties>")
+    rels = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<Relationships xmlns=\"http://schemas.openxmlformats.org/"
+        "package/2006/relationships\">"
+        "<Relationship Id=\"rId1\" Type=\"http://schemas."
+        "openxmlformats.org/officeDocument/2006/relationships/worksheet\""
+        " Target=\"worksheets/sheet1.xml\"/>"
+        "<Relationship Id=\"rId2\" Type=\"http://schemas."
+        "openxmlformats.org/officeDocument/2006/relationships/worksheet\""
+        " Target=\"worksheets/sheet2.xml\"/></Relationships>")
+    sheet1_rels = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<Relationships xmlns=\"http://schemas.openxmlformats.org/"
+        "package/2006/relationships\"><Relationship Id=\"rIdC\" "
+        "Type=\"http://schemas.openxmlformats.org/officeDocument/2006/"
+        "relationships/comments\" Target=\"../comments1.xml\"/>"
+        "</Relationships>")
+    root_rels = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<Relationships xmlns=\"http://schemas.openxmlformats.org/"
+        "package/2006/relationships\"><Relationship Id=\"rIdW\" "
+        "Type=\"http://schemas.openxmlformats.org/officeDocument/2006/"
+        "relationships/officeDocument\" Target=\"xl/workbook.xml\"/>"
+        "</Relationships>")
+    return _ooxml_bytes({
+        "_rels/.rels": root_rels,
+        "xl/workbook.xml": workbook,
+        "xl/_rels/workbook.xml.rels": rels,
+        "xl/worksheets/sheet1.xml": sheet1,
+        "xl/worksheets/_rels/sheet1.xml.rels": sheet1_rels,
+        "xl/worksheets/sheet2.xml": sheet2,
+        "xl/comments1.xml": comments,
+        "docProps/core.xml": core,
+    }, _XLSX_OVERRIDES)
+
+
+_PPTX_OVERRIDES = [
+    ("/ppt/presentation.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "presentationml.presentation.main+xml"),
+    ("/ppt/slides/slide1.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "presentationml.slide+xml"),
+    ("/ppt/slides/slide2.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "presentationml.slide+xml"),
+    ("/ppt/notesSlides/notesSlide1.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "presentationml.notesSlide+xml"),
+    ("/ppt/comments/comment1.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "presentationml.comments+xml"),
+    ("/docProps/core.xml",
+     "application/vnd.openxmlformats-officedocument."
+     "package.core-properties+xml"),
+    ("/_rels/.rels",
+     "application/vnd.openxmlformats-officedocument."
+     "package.relationships+xml"),
+    ("/ppt/_rels/presentation.xml.rels",
+     "application/vnd.openxmlformats-officedocument."
+     "package.relationships+xml"),
+    ("/ppt/slides/_rels/slide1.xml.rels",
+     "application/vnd.openxmlformats-officedocument."
+     "package.relationships+xml"),
+]
+
+
+def _pptx_bytes() -> bytes:
+    """The deck sample: one speaker note, one hidden slide, one slide
+    comment and one core property - the slide texts stay out of every
+    reply."""
+    presentation = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<p:presentation xmlns:p=\"http://schemas.openxmlformats.org/"
+        "presentationml/2006/main\" xmlns:r=\"http://schemas."
+        "openxmlformats.org/officeDocument/2006/relationships\">"
+        "<p:sldIdLst><p:sldId id=\"256\" r:id=\"rId1\"/>"
+        "<p:sldId id=\"257\" r:id=\"rId2\"/></p:sldIdLst>"
+        "</p:presentation>")
+    slide1 = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<p:sld xmlns:p=\"http://schemas.openxmlformats.org/"
+        "presentationml/2006/main\" xmlns:a=\"http://schemas."
+        "openxmlformats.org/drawingml/2006/main\"><p:cSld><p:spTree>"
+        "<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"表題\"/></p:nvSpPr>"
+        "<p:txBody><a:p><a:r><a:t>表題のスライド</a:t></a:r></a:p>"
+        "</p:txBody></p:sp></p:spTree></p:cSld></p:sld>")
+    slide2 = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<p:sld xmlns:p=\"http://schemas.openxmlformats.org/"
+        "presentationml/2006/main\" xmlns:a=\"http://schemas."
+        "openxmlformats.org/drawingml/2006/main\" show=\"0\"><p:cSld>"
+        "<p:spTree><p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"内緒\"/>"
+        "</p:nvSpPr><p:txBody><a:p><a:r><a:t>隠れたスライド</a:t></a:r>"
+        "</a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>")
+    notes1 = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<p:notes xmlns:p=\"http://schemas.openxmlformats.org/"
+        "presentationml/2006/main\" xmlns:a=\"http://schemas."
+        "openxmlformats.org/drawingml/2006/main\"><p:cSld><p:spTree>"
+        "<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"ノート\"/></p:nvSpPr>"
+        "<p:txBody><a:p><a:r><a:t>発表者のノートです。</a:t></a:r></a:p>"
+        "</p:txBody></p:sp></p:spTree></p:cSld></p:notes>")
+    comments = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<p:cmLst xmlns:p=\"http://schemas.openxmlformats.org/"
+        "presentationml/2006/main\"><p:cm authorId=\"0\" "
+        "dt=\"2026-01-01T00:00:00.000\" idx=\"1\"><p:text>直しておいて"
+        "</p:text></p:cm></p:cmLst>")
+    core = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/"
+        "package/2006/metadata/core-properties\" "
+        "xmlns:dc=\"http://purl.org/dc/elements/1.1/\">"
+        "<dc:title>発表資料</dc:title></cp:coreProperties>")
+    pres_rels = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<Relationships xmlns=\"http://schemas.openxmlformats.org/"
+        "package/2006/relationships\">"
+        "<Relationship Id=\"rId1\" Type=\"http://schemas."
+        "openxmlformats.org/officeDocument/2006/relationships/slide\""
+        " Target=\"slides/slide1.xml\"/>"
+        "<Relationship Id=\"rId2\" Type=\"http://schemas."
+        "openxmlformats.org/officeDocument/2006/relationships/slide\""
+        " Target=\"slides/slide2.xml\"/></Relationships>")
+    slide1_rels = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<Relationships xmlns=\"http://schemas.openxmlformats.org/"
+        "package/2006/relationships\">"
+        "<Relationship Id=\"rIdN\" Type=\"http://schemas."
+        "openxmlformats.org/officeDocument/2006/relationships/"
+        "notesSlide\" Target=\"../notesSlides/notesSlide1.xml\"/>"
+        "<Relationship Id=\"rIdC\" Type=\"http://schemas."
+        "openxmlformats.org/officeDocument/2006/relationships/comments\""
+        " Target=\"../comments/comment1.xml\"/></Relationships>")
+    root_rels = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<Relationships xmlns=\"http://schemas.openxmlformats.org/"
+        "package/2006/relationships\"><Relationship Id=\"rIdP\" "
+        "Type=\"http://schemas.openxmlformats.org/officeDocument/2006/"
+        "relationships/officeDocument\" Target=\"ppt/presentation.xml\"/>"
+        "</Relationships>")
+    return _ooxml_bytes({
+        "_rels/.rels": root_rels,
+        "ppt/presentation.xml": presentation,
+        "ppt/_rels/presentation.xml.rels": pres_rels,
+        "ppt/slides/slide1.xml": slide1,
+        "ppt/slides/slide2.xml": slide2,
+        "ppt/slides/_rels/slide1.xml.rels": slide1_rels,
+        "ppt/notesSlides/notesSlide1.xml": notes1,
+        "ppt/comments/comment1.xml": comments,
+        "docProps/core.xml": core,
+    }, _PPTX_OVERRIDES)
+
+
+# the two versions the comparison rides (the same sentences the Tray's
+# compare sample carries) and the confirmation record that marks the
+# price sentence of the new version checked (the record's key is the
+# sentence's own hash)
+VERSION_V1 = (
+    "本製品はすべての利用者に提供されます。\n"
+    "料金は月額1000円です。\n"
+    "返金は受け付けます。\n"
+    "詳細は別紙を参照してください。\n")
+VERSION_V2 = (
+    "本製品はすべての利用者に提供されます。\n"
+    "料金は月額1200円です。\n"
+    "返金は受け付けません。\n"
+    "詳細は別紙を参照してください。\n"
+    "本製品は必ず動作します。\n")
+VERSION_REVIEW = {
+    "8b4d751a1f139f70f6cd5d6d928a23711fc9a4cf0aae28c1d2a4696a7f048423":
+        {"status": "checked", "note": None},
+}
+
+# the published table and the external table the match rides (the
+# same rows the guide's external-table sample carries) with the config
+# the published table was produced with
+LINK_PUBLIC = (
+    "age,zip,sex,diagnosis\n"
+    "20-24,15100**,F,cold\n"
+    "20-24,15100**,F,flu\n"
+    "30-34,16000**,M,none\n"
+    "40-44,17000**,F,none\n")
+LINK_EXTERNAL = (
+    "name,age,zip,sex\n"
+    "A,21,1510011,F\n"
+    "B,22,1510012,F\n"
+    "C,31,1600001,M\n"
+    "D,70,9999999,M\n")
+LINK_CONFIG = (
+    "{\n"
+    " \"k\": 5,\n"
+    " \"columns\": {\n"
+    "  \"age\": { \"role\": \"qi\", \"type\": \"numeric\", "
+    "\"widths\": [5, 10, 20] },\n"
+    "  \"zip\": { \"role\": \"qi\", \"type\": \"prefix\", "
+    "\"length\": 4 },\n"
+    "  \"sex\": { \"role\": \"qi\", \"type\": \"exact\" }\n"
+    " }\n"
+    "}\n")
+
+# the property notes the two property readings and the edit ride, with
+# the definition file the findings ride
+PROPS_NOTES = {
+    "a.md": "---\nstatus: draft\ntags: [x]\n---\n\n本文A\n",
+    "b.md": "---\nstatus: published\nTags: [y]\n---\n\n本文B\n",
+    "c.md": "---\nstatus: draft\n---\n\n本文C\n",
+    "n1.md": (
+        "---\ntitle: \"Plan: 2027\"   # keep\ntags: [a, b]\n"
+        "draft: true\npriority: 3\ndue: 2027-01-15\naliases:\n"
+        "  - alpha\n  - beta\nmeta:\n  x: 1\nnote: |\n  body line\n"
+        "---\n\n# 本文\n\nテスト本文。\n"),
+}
+PROPS_SCHEMA = (
+    "{\n"
+    " \"schema\": 1,\n"
+    " \"keys\": {\n"
+    "  \"status\": { \"type\": \"string\", \"required\": true },\n"
+    "  \"tags\": { \"type\": \"list\" },\n"
+    "  \"priority\": { \"type\": \"number\" }\n"
+    " }\n"
+    "}\n")
+
+# the operations the property edit rides (the engine's own shapes) and
+# the head of the edited copy, line for line
+PROPS_OPS = [
+    {"op": "set", "key": "priority", "type": "number", "value": 4},
+    {"op": "list_add", "key": "tags", "value": "c"},
+    {"op": "list_add", "key": "aliases", "value": "gamma"},
+    {"op": "remove", "key": "draft"},
+    {"op": "rename_key", "key": "title", "new_key": "name"},
+]
+PROPS_EDITED_HEAD = [
+    "---",
+    "name: \"Plan: 2027\"   # keep",
+    "tags: [a, b, c]",
+    "priority: 4",
+    "due: 2027-01-15",
+]
+
+
+def _build_version_fixture(base: Path) -> Path:
+    """The sample the comparison, the match, the property tools, the
+    office observation and the Word masking ride: the two versions,
+    the two tables with the config, the property vault with the
+    definition file and the three Office documents."""
+    root = base / "version-root"
+    root.mkdir()
+    (root / "compare").mkdir()
+    (root / "compare" / "v1.md").write_text(VERSION_V1, encoding="utf-8",
+                                            newline="\n")
+    (root / "compare" / "v2.md").write_text(VERSION_V2, encoding="utf-8",
+                                            newline="\n")
+    (root / "review.json").write_text(
+        json.dumps(VERSION_REVIEW, ensure_ascii=False, indent=1) + "\n",
+        encoding="utf-8")
+    (root / "public.csv").write_text(LINK_PUBLIC, encoding="utf-8",
+                                     newline="\n")
+    (root / "external.csv").write_text(LINK_EXTERNAL, encoding="utf-8",
+                                       newline="\n")
+    (root / "link-config.json").write_text(LINK_CONFIG, encoding="utf-8",
+                                           newline="\n")
+    for name, text in PROPS_NOTES.items():
+        (root / "props" / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / "props" / name).write_text(text, encoding="utf-8",
+                                           newline="\n")
+    (root / "props" / "properties.json").write_text(
+        PROPS_SCHEMA, encoding="utf-8", newline="\n")
+    (root / "office").mkdir()
+    (root / "office" / "memo.docx").write_bytes(_docx_bytes())
+    (root / "office" / "ledger.xlsx").write_bytes(_xlsx_bytes())
+    (root / "office" / "deck.pptx").write_bytes(_pptx_bytes())
+    return root
+
+
+def _run_version_checks(runner) -> None:
+    """The representatives of the comparison, the match, the property
+    readings and the edit, the office observation and the Word
+    masking: the measured counts and words, the sentence texts and the
+    cell values stay out of every reply, and the originals never
+    change."""
+    root = runner.spaces.roots[0]
+    before = _tree_digest(root)
+
+    diffed = runner.request({
+        "jsonrpc": "2.0", "id": 100, "method": "tools/call",
+        "params": {"name": "diff_versions",
+                   "arguments": {"old": "compare/v1.md",
+                                 "new": "compare/v2.md",
+                                 "lang": "ja"}},
+    })
+    payload = (diffed.get("result") or {}).get("structuredContent") or {}
+    runner.expect(
+        payload.get("ok") is True
+        and payload.get("counts") == {"replaced": 2, "added": 1,
+                                      "removed": 0, "moved": 0,
+                                      "unchanged": 2},
+        "diff_versions: the change counts do not match the sample")
+    runner.expect(
+        payload.get("tags", {}).get("NUMBER_CHANGED") == 1
+        and payload.get("tags", {}).get("POLARITY_FLIPPED") == 1
+        and payload.get("tags", {}).get("ADDED_SENTENCE") == 1
+        and payload.get("tags", {}).get("DATE_CHANGED") == 0,
+        "diff_versions: the tag counts do not match the sample")
+    runner.expect(payload.get("pending") == 3,
+                  "diff_versions: the items to confirm do not match")
+    blob = json.dumps(payload, ensure_ascii=False)
+    runner.expect("料金" not in blob and "月額" not in blob,
+                  "diff_versions: a sentence text entered the reply")
+    out_rel = payload.get("output_dir")
+    diff_doc = runner.spaces.out / out_rel / "handoff" / "diff.json"
+    runner.expect(diff_doc.is_file(),
+                  "diff_versions: the engine JSON is missing")
+    runner.expect("料金" in diff_doc.read_text(encoding="utf-8"),
+                  "diff_versions: the engine JSON lost the sentences")
+    read = runner.request({
+        "jsonrpc": "2.0", "id": 101, "method": "tools/call",
+        "params": {"name": "read_handoff",
+                   "arguments": {"path": "%s/handoff/diff.json" % out_rel}},
+    })
+    runner.expect((read.get("result") or {}).get("structuredContent")
+                  is not None and (read.get("result") or {})
+                  .get("structuredContent", {}).get("code") is not None,
+                  "diff_versions: the JSON does not refuse the read")
+
+    inherited = runner.request({
+        "jsonrpc": "2.0", "id": 102, "method": "tools/call",
+        "params": {"name": "diff_versions",
+                   "arguments": {"old": "compare/v1.md",
+                                 "new": "compare/v2.md",
+                                 "lang": "ja",
+                                 "review": "review.json"}},
+    })
+    payload = (inherited.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(payload.get("pending") == 2,
+                  "diff_versions: the record does not carry the "
+                  "checked sentence")
+
+    matched = runner.request({
+        "jsonrpc": "2.0", "id": 103, "method": "tools/call",
+        "params": {"name": "link_tables",
+                   "arguments": {"public": "public.csv",
+                                 "external": "external.csv",
+                                 "config": "link-config.json",
+                                 "columns": ["age", "zip"]}},
+    })
+    payload = (matched.get("result") or {}).get("structuredContent") or {}
+    runner.expect(
+        payload.get("ok") is True
+        and payload.get("matches") == {"zero": 1, "one": 1,
+                                       "two_or_more": 2}
+        and payload.get("one_match_permille") == 250,
+        "link_tables: the match counts do not match the sample")
+    runner.expect(
+        [(row.get("without"), row.get("single_match"))
+         for row in payload.get("leave_one_out") or []]
+        == [("age", 1), ("zip", 1)],
+        "link_tables: the leave-one-out counts do not match")
+    blob = json.dumps(payload, ensure_ascii=False)
+    runner.expect(
+        all(word not in blob for word in ("1510011", "15100**", "cold",
+                                          "flu", "A,", "diagnosis")),
+        "link_tables: a cell value entered the reply")
+
+    inventoried = runner.request({
+        "jsonrpc": "2.0", "id": 104, "method": "tools/call",
+        "params": {"name": "list_properties",
+                   "arguments": {"path": "props", "with_values": True,
+                                 "top": 5}},
+    })
+    payload = (inventoried.get("result") or {}).get(
+        "structuredContent") or {}
+    keys = {row.get("key"): row for row in payload.get("keys") or []}
+    runner.expect(
+        payload.get("ok") is True
+        and keys.get("status", {}).get("notes") == 3
+        and keys.get("status", {}).get("types") == ["string"]
+        and [pair for pair in payload.get("key_variants") or []]
+        == [["Tags", "tags"]],
+        "list_properties: the inventory does not match the sample")
+    runner.expect(
+        [(v.get("value"), v.get("count"))
+         for v in keys.get("status", {}).get("values") or []]
+        == [("draft", 2), ("published", 1)],
+        "list_properties: the values do not match the sample")
+    blob = json.dumps(payload, ensure_ascii=False)
+    runner.expect("本文" not in blob,
+                  "list_properties: a note text entered the reply")
+
+    observed = runner.request({
+        "jsonrpc": "2.0", "id": 105, "method": "tools/call",
+        "params": {"name": "observe_properties",
+                   "arguments": {"path": "props", "schema":
+                                 "props/properties.json"}},
+    })
+    payload = (observed.get("result") or {}).get("structuredContent") or {}
+    counts = payload.get("counts") or {}
+    runner.expect(
+        payload.get("ok") is True
+        and counts.get("property_key_variant") == 1
+        and counts.get("property_missing_required") == 1
+        and counts.get("property_type_mismatch") == 0
+        and counts.get("property_value_not_allowed") == 0,
+        "observe_properties: the finding counts do not match")
+    runner.expect(
+        [(row.get("note"), [f.get("name") for f in row.get("findings")])
+         for row in payload.get("notes") or []]
+        == [("b.md", ["Tags"]), ("n1.md", ["status"])],
+        "observe_properties: the per-note findings do not match")
+    runner.expect("published" not in json.dumps(payload,
+                                                ensure_ascii=False),
+                  "observe_properties: a property value entered the "
+                  "reply")
+
+    edited = runner.request({
+        "jsonrpc": "2.0", "id": 106, "method": "tools/call",
+        "params": {"name": "edit_properties",
+                   "arguments": {"path": "props",
+                                 "notes": ["n1.md"],
+                                 "ops": PROPS_OPS}},
+    })
+    payload = (edited.get("result") or {}).get("structuredContent") or {}
+    runner.expect(
+        payload.get("ok") is True and payload.get("changed") == 1
+        and payload.get("rejected") == 0,
+        "edit_properties: the changed count does not match")
+    rows = {row.get("path"): row for row in payload.get("notes") or []}
+    runner.expect(
+        sorted(rows) == ["n1.md"]
+        and rows.get("n1.md", {}).get("changed_lines") == 5,
+        "edit_properties: the per-note line counts do not match")
+    out_rel = payload.get("output_dir")
+    copy = (runner.spaces.out / out_rel / "handoff" / "n1.md")
+    runner.expect(
+        copy.read_text(encoding="utf-8").splitlines()[:5]
+        == PROPS_EDITED_HEAD,
+        "edit_properties: the edited copy does not match the sample")
+    ops_doc = (runner.spaces.out / out_rel / "handoff"
+               / "props-ops.json")
+    runner.expect(
+        json.loads(ops_doc.read_text(encoding="utf-8"))
+        == {"schema": 1, "ops": PROPS_OPS},
+        "edit_properties: the operation document does not ride")
+    runner.expect(
+        (root / "props" / "n1.md").read_text(encoding="utf-8")
+        == PROPS_NOTES["n1.md"],
+        "edit_properties: the original note changed")
+
+    rejected = runner.request({
+        "jsonrpc": "2.0", "id": 107, "method": "tools/call",
+        "params": {"name": "edit_properties",
+                   "arguments": {"path": "props",
+                                 "notes": ["n1.md"],
+                                 "ops": [{"op": "set", "key": "note",
+                                          "type": "string",
+                                          "value": "x"}]}},
+    })
+    payload = (rejected.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(
+        payload.get("ok") is True and payload.get("changed") == 0
+        and payload.get("rejected") == 1
+        and payload.get("reject_words") == {"not_editable": 1},
+        "edit_properties: the rejection does not match")
+
+    office = runner.request({
+        "jsonrpc": "2.0", "id": 108, "method": "tools/call",
+        "params": {"name": "observe_hidden_text",
+                   "arguments": {"path": "office"}},
+    })
+    payload = (office.get("result") or {}).get("structuredContent") or {}
+    items = {item.get("path"): item for item in
+             (payload.get("items") or [])}
+    runner.expect(payload.get("summary") == {"found": 3, "clean": 0,
+                                             "unobservable": 0,
+                                             "not_applicable": 0},
+                  "observe_hidden_text: the office summary does not "
+                  "match")
+    kinds = {k.get("word"): k.get("count")
+             for k in (items.get("office/memo.docx") or {})
+             .get("hidden_text", {}).get("kinds") or []}
+    runner.expect(
+        kinds.get("docx_comment") == 1 and kinds.get("docx_insertion") == 1
+        and kinds.get("docx_property") == 1,
+        "observe_hidden_text: the Word kinds do not match")
+    kinds = {k.get("word"): k.get("count")
+             for k in (items.get("office/ledger.xlsx") or {})
+             .get("hidden_text", {}).get("kinds") or []}
+    runner.expect(
+        kinds.get("xlsx_hidden_sheet") == 1
+        and kinds.get("xlsx_hidden_row") == 1
+        and kinds.get("xlsx_hidden_col") == 1
+        and kinds.get("xlsx_comment") == 1
+        and kinds.get("xlsx_defined_name") == 1,
+        "observe_hidden_text: the workbook kinds do not match")
+    kinds = {k.get("word"): k.get("count")
+             for k in (items.get("office/deck.pptx") or {})
+             .get("hidden_text", {}).get("kinds") or []}
+    runner.expect(
+        kinds.get("pptx_note") == 1
+        and kinds.get("pptx_hidden_slide") == 1
+        and kinds.get("pptx_comment") == 1,
+        "observe_hidden_text: the deck kinds do not match")
+    blob = json.dumps(payload, ensure_ascii=False)
+    runner.expect(
+        all(word not in blob for word in ("見直し", "確かめて", "裏の値",
+                                          "隠し行", "直しておいて",
+                                          "発表者のノート")),
+        "observe_hidden_text: an office text entered the reply")
+
+    masked = runner.request({
+        "jsonrpc": "2.0", "id": 109, "method": "tools/call",
+        "params": {"name": "mask_folder",
+                   "arguments": {"path": "office", "rules": []}},
+    })
+    payload = (masked.get("result") or {}).get("structuredContent") or {}
+    runner.expect(
+        payload.get("ok") is True
+        and payload.get("docx") == {"removed_comments": 1,
+                                    "emptied_properties": 2},
+        "mask_folder: the Word counts do not match the sample")
+    kept = runner.request({
+        "jsonrpc": "2.0", "id": 110, "method": "tools/call",
+        "params": {"name": "mask_folder",
+                   "arguments": {"path": "office", "rules": [],
+                                 "keep_comments": True,
+                                 "keep_properties": True}},
+    })
+    payload = (kept.get("result") or {}).get("structuredContent") or {}
+    runner.expect(
+        payload.get("docx") == {"removed_comments": 0,
+                                "emptied_properties": 0},
+        "mask_folder: the keep choices do not keep the parts")
+
+    runner.expect(
+        _tree_digest(root) == before,
+        "the comparison and the property tools changed the originals")
+
+
 def _run() -> tuple:
     runner = None
     try:
@@ -1474,7 +2177,7 @@ def _run() -> tuple:
                                or [])]
             runner.expect(
                 names == [t["name"] for t in TOOL_DEFS],
-                "tools/list: the tool list does not match the twenty-one "
+                "tools/list: the tool list does not match the twenty-six "
                 "tools")
 
             prepared = runner.request({
@@ -1913,9 +2616,25 @@ def _run() -> tuple:
                 mask_runner.close()
             if mask_runner.problems:
                 raise _Difference(mask_runner.problems)
+
+            # the comparison, the match and the property tools ride
+            # their own sample root, so the established checks above
+            # keep theirs
+            version_root = _build_version_fixture(base)
+            version_out = base / "version-out"
+            version_out.mkdir()
+            version_runner = _Runner(
+                Spaces([str(version_root)], str(version_out)))
+            try:
+                _run_version_checks(version_runner)
+            finally:
+                version_runner.close()
+            if version_runner.problems:
+                raise _Difference(version_runner.problems)
             return (runner.checks + notes_runner.checks
                     + submissions_runner.checks + probe_runner.checks
-                    + pdf_runner.checks + mask_runner.checks,
+                    + pdf_runner.checks + mask_runner.checks
+                    + version_runner.checks,
                     first_dir)
     finally:
         if runner is not None:

@@ -47,7 +47,8 @@ def test_mct32_the_tag_map_answers_the_measured_rows(vault_dir, out_dir):
     assert reply["path"] == "vt"
     assert reply["totals"] == {"excluded_dirs": 0, "frontmatter_ignored": 0,
                                "notes": 3, "notes_with_tags": 2,
-                               "tag_occurrences": 3, "tags_distinct": 2}
+                               "tag_occurrences": 3, "tag_variants": 0,
+                               "tags_distinct": 2}
     assert reply["tags"] == [
         {"name": "idea", "notes": 2, "occurrences": 2,
          "inline": 1, "frontmatter": 1},

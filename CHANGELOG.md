@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.12.0] - 2026-12-23
+
+### Added
+- **`diff_versions`**: lines up two versions of a document (.txt or
+  .md files, or folders) and answers which sentences changed, with the
+  engine's observation tag words and the items still to confirm; a
+  confirmation record keeps the checked sentences checked, and the
+  engine's own JSON rides the run's handoff/ alone.
+- **`link_tables`**: observes how far one external table reaches into
+  a published table on the matched columns, without writing anything;
+  the reply carries the 0 / 1 / 2-or-more match counts, the per-mille
+  share and every column's leave-one-out count, and no cell value.
+- **`list_properties`**, **`observe_properties`** and
+  **`edit_properties`**: the property tools - the inventory answers
+  the keys, the types, the key variants and the top values of a note
+  folder, the findings answer the finding kinds against a definition
+  file, and the edit applies the engine's own operations to the
+  chosen notes' copies in a fresh output folder, with the originals
+  byte-identical.
+
+### Changed
+- The observation (`observe_hidden_text`) reads Word, workbook and
+  deck documents, whose comments, tracked insertions, properties,
+  hidden sheets, rows, columns and slides, defined names and speaker
+  notes answer as kind counts, and the folder masking
+  (`mask_folder`) masks Word documents with the removed-comment and
+  emptied-property counts and the two keep choices for the comments
+  and the properties.
+- The dependency floors move to `sieve-notes>=0.27.0,<1`,
+  `sieve-tray>=2.37.0,<3` and `sieve-referee>=1.7.0,<2` (the engines
+  the new tools call); the tag map's totals carry the key variant
+  count the newer notes engine answers, and `--self-check` walks the
+  comparison, the match, the property tools, the office observation
+  and the Word masking beside the established flow (197 checks).
+
 ## [0.11.1] - 2026-12-21
 
 ### Added

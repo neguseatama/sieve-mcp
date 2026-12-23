@@ -61,7 +61,7 @@ Reads a UTF-8 text file from a previous run's `handoff/` in slices, in token-bud
 
 ## observe_hidden_text
 
-Observes a file or a folder for hidden and invisible text without writing anything.
+Observes a file or a folder for hidden and invisible text without writing anything: the Word, the workbook and the deck documents answer their own kinds (the comments, the tracked insertions, the properties, the hidden sheets, rows, columns and slides, the defined names, the speaker notes).
 
 - Arguments: `path` (required), `only_hidden` (optional)
 - Reply keys: `check_version`, `excluded_dirs`, `items`, `kind`, `summary`, `tool`
@@ -250,8 +250,8 @@ Reads a PDF's pages or a PNG/JPEG image into text files through the OS's own tex
 
 Masks a whole folder with the engine's own rule lines into a fresh output folder, the binaries and the vault folders aside.
 
-- Arguments: `path` (required), `rules` (required), `name` (optional)
-- Reply keys: `files`, `ok`, `output_dir`, `symbols`, `tool`, `totals`
+- Arguments: `path` (required), `rules` (required), `keep_comments` (optional), `keep_properties` (optional), `name` (optional)
+- Reply keys: `docx`, `files`, `ok`, `output_dir`, `symbols`, `tool`, `totals`
 - Refusal: `invalid_arguments` (one engine line rides `detail`)
 - Example call:
 
@@ -267,3 +267,58 @@ Judges an anonymized table against its config, the `k` and `l` overrides include
 - Example call:
 
     {"config": "crowd.json", "path": "people.csv"}
+
+## diff_versions
+
+Lines up two versions of one document and answers which sentences changed, with the engine's own observation tags; the confirmation record keeps the checked sentences checked.
+
+- Arguments: `old` (required), `new` (required), `lang` (optional), `review` (optional), `name` (optional)
+- Reply keys: `counts`, `json_path`, `ok`, `output_dir`, `pending`, `tags`, `tool`
+- Refusal: `not_found`
+- Example call:
+
+    {"lang": "ja", "new": "compare/v2.md", "old": "compare/v1.md"}
+
+## link_tables
+
+Observes how far one external table reaches into a published table on the matched columns, without writing anything.
+
+- Arguments: `public` (required), `external` (required), `config` (required), `columns` (required), `name` (optional)
+- Reply keys: `external`, `external_records`, `leave_one_out`, `matches`, `ok`, `on`, `one_match_permille`, `path`, `public_records`, `tool`
+- Refusal: `invalid_arguments` (one engine line rides `detail`)
+- Example call:
+
+    {"columns": ["age", "zip"], "config": "link/config.json", "external": "link/external.csv", "public": "link/public.csv"}
+
+## list_properties
+
+Inventories the properties of a note folder without writing anything: the keys, the types, the key variants and, when asked, the top values.
+
+- Arguments: `path` (required), `with_values` (optional), `top` (optional)
+- Reply keys: `key_variants`, `keys`, `ok`, `path`, `tool`, `totals`
+- Refusal: `not_found`
+- Example call:
+
+    {"path": "props", "with_values": true}
+
+## observe_properties
+
+Observes a note folder's properties against a definition file without writing anything: the finding kinds and the per-note key names.
+
+- Arguments: `path` (required), `schema` (optional)
+- Reply keys: `counts`, `notes`, `ok`, `path`, `tool`
+- Refusal: `invalid_arguments` (one engine line rides `detail`)
+- Example call:
+
+    {"path": "props", "schema": "props/properties.json"}
+
+## edit_properties
+
+Edits the properties of the chosen notes on their copies in a fresh output folder - the originals never change.
+
+- Arguments: `path` (required), `ops` (required), `notes` (optional), `name` (optional)
+- Reply keys: `changed`, `notes`, `ok`, `output_dir`, `reject_words`, `rejected`, `tool`
+- Refusal: `not_found`
+- Example call:
+
+    {"notes": ["n1.md"], "ops": [{"key": "tags", "op": "list_add", "value": "c"}], "path": "props"}
