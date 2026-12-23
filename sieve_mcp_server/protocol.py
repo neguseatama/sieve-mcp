@@ -188,6 +188,38 @@ _TOOL_DESCRIPTIONS = {
         "stay identifiers and the sensitive-column diversity - and no "
         "cell value.  A table the config does not match answers with "
         "the engine's own sentence.",
+    "diff_versions":
+        "Line up two versions of one document (the two text kinds, or "
+        "the two folders' text files) and answer which sentences "
+        "changed, with the engine's own observation tags and the "
+        "confirmation record on request: the reply carries the change "
+        "counts, the tag counts and the items still to confirm - the "
+        "engine's own JSON, the sentence texts included, rides the "
+        "run's handoff/ alone.",
+    "link_tables":
+        "Observe how far one external table reaches into a published "
+        "table on the matched columns, without writing anything: the "
+        "reply carries the 0 / 1 / 2-or-more match counts, the "
+        "single-match share in per-mille and every column's "
+        "leave-one-out count - column names and aggregates only, no "
+        "cell value.",
+    "list_properties":
+        "Inventory the properties of a note folder without writing "
+        "anything: the key words with their usage counts and types, "
+        "the key variant pairs and, when asked, the top values with "
+        "their counts - no note text.",
+    "observe_properties":
+        "Observe a note folder's properties against a definition file "
+        "without writing anything: the finding kind words with their "
+        "counts and the per-note findings with the key names - the "
+        "property values stay out.",
+    "edit_properties":
+        "Edit the properties of the chosen notes on their copies: the "
+        "copies are made into a fresh output folder's handoff/ and the "
+        "engine's own operations apply to the copies only - the "
+        "originals never change.  The reply carries the changed and "
+        "the rejected note counts with the engine's own reason words "
+        "and the per-note line counts.",
 }
 
 _TOOL_SCHEMAS = {
@@ -617,6 +649,15 @@ _TOOL_SCHEMAS = {
                                      "grammar, one entry per line: a rule "
                                      "spec (PATTERN:MODE) or a builtin spec "
                                      "behind the builtin: prefix."},
+            "keep_comments": {"type": "boolean",
+                              "description": "Keep the Word comments in "
+                                             "the output (optional; the "
+                                             "default removes them)."},
+            "keep_properties": {"type": "boolean",
+                                "description": "Keep the document "
+                                               "properties in the output "
+                                               "(optional; the default "
+                                               "empties them)."},
             "name": {"type": "string",
                      "description": "The output folder name (optional)."},
         },
@@ -641,6 +682,114 @@ _TOOL_SCHEMAS = {
                                  "engine's own validation applies)."},
         },
         "required": ["path", "config"],
+        "additionalProperties": False,
+    },
+    "diff_versions": {
+        "type": "object",
+        "properties": {
+            "old": {"type": "string",
+                    "description": "The older version inside a root: "
+                                   "a .txt or .md file, or a folder of "
+                                   "them."},
+            "new": {"type": "string",
+                    "description": "The newer version inside a root: "
+                                   "the same kind as the older one."},
+            "lang": {"type": "string",
+                     "description": "auto, ja or en (optional; the "
+                                    "engine resolves auto)."},
+            "review": {"type": "string",
+                       "description": "The confirmation record file "
+                                      "inside a root or a previous "
+                                      "output (optional); the checked "
+                                      "sentences stay checked."},
+            "name": {"type": "string",
+                     "description": "The output folder name (optional)."},
+        },
+        "required": ["old", "new"],
+        "additionalProperties": False,
+    },
+    "link_tables": {
+        "type": "object",
+        "properties": {
+            "public": {"type": "string",
+                       "description": "The published table inside a "
+                                      "root (the formats the engine "
+                                      "reads: csv, json, xml and "
+                                      "xlsx)."},
+            "external": {"type": "string",
+                         "description": "The external table inside a "
+                                        "root (the same formats)."},
+            "config": {"type": "string",
+                       "description": "The config the published table "
+                                      "was produced with (the matched "
+                                      "columns share its "
+                                      "generalization)."},
+            "columns": {"type": "array", "items": {"type": "string"},
+                        "description": "The columns to match on: "
+                                       "COLUMN or PUBLIC=EXTERNAL, "
+                                       "one entry per pair."},
+            "name": {"type": "string",
+                     "description": "The output folder name (optional; "
+                                    "the observation writes nothing, so "
+                                    "no folder is made)."},
+        },
+        "required": ["public", "external", "config", "columns"],
+        "additionalProperties": False,
+    },
+    "list_properties": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The note folder inside a root."},
+            "with_values": {"type": "boolean",
+                            "description": "List the top values with "
+                                           "their counts (optional)."},
+            "top": {"type": "integer",
+                    "description": "The per-key value list cap "
+                                   "(optional)."},
+        },
+        "required": ["path"],
+        "additionalProperties": False,
+    },
+    "observe_properties": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The note folder inside a root."},
+            "schema": {"type": "string",
+                       "description": "The definition file inside a "
+                                      "root (optional; the folder's "
+                                      "own definition file when "
+                                      "omitted)."},
+        },
+        "required": ["path"],
+        "additionalProperties": False,
+    },
+    "edit_properties": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The note folder inside a root."},
+            "ops": {"type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "op": {"type": "string"},
+                        },
+                        "required": ["op"],
+                    },
+                    "description": "The engine's own operations, one "
+                                   "object per op (set, remove, "
+                                   "rename_key, list_add, "
+                                   "list_remove)."},
+            "notes": {"type": "array", "items": {"type": "string"},
+                      "description": "The note paths inside the folder "
+                                     "(optional; every note when "
+                                     "omitted)."},
+            "name": {"type": "string",
+                     "description": "The output folder name (optional)."},
+        },
+        "required": ["path", "ops"],
         "additionalProperties": False,
     },
 }
@@ -673,6 +822,11 @@ TOOL_DEFS = [
         "ocr_pages",
         "mask_folder",
         "verify_anonymization",
+        "diff_versions",
+        "link_tables",
+        "list_properties",
+        "observe_properties",
+        "edit_properties",
     )
 ]
 
