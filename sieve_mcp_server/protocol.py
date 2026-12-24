@@ -240,6 +240,36 @@ _TOOL_DESCRIPTIONS = {
         "and error rows and the drawn file's name with its size only - "
         "the labels and the code lines stay out, and a render the "
         "errors stop writes nothing.",
+    "list_searches":
+        "List the saved searches of a note folder without writing "
+        "anything: the names with the predicate counts, the "
+        "description flags and, when asked, the note counts the "
+        "searches match - a search the grammar refuses answers the "
+        "engine's own reason word instead of a count, and the "
+        "definition file's own defect records ride the errors field. "
+        "A predicate text and a description text never enter the "
+        "reply.",
+    "run_search":
+        "Run one saved search of a note folder without writing "
+        "anything: the matched notes' relative paths, cut at the top "
+        "cap with the whole count beside the list.  The name matches "
+        "exactly; a missing name and a broken search answer the "
+        "closed words.",
+    "list_views":
+        "List the saved views of a note folder without writing "
+        "anything: the names with the column forms as they are "
+        "written and, when asked, the row counts the views build - a "
+        "view whose conditions refuse answers the engine's own word "
+        "instead of a count, and the definition file's own defect "
+        "records ride the errors field.  A condition text and a "
+        "description text never enter the reply.",
+    "export_view":
+        "Export the table of one saved view as csv, markdown or html "
+        "into a fresh output folder's handoff/ under the engine's own "
+        "fixed name (view.csv, view.md, view.html) - the originals "
+        "never change, and the reply carries the row and column "
+        "counts, the output folder and the file size only.  The cell "
+        "values ride the file alone, which read_handoff reads back.",
 }
 
 _TOOL_SCHEMAS = {
@@ -847,6 +877,64 @@ _TOOL_SCHEMAS = {
         "required": ["path"],
         "additionalProperties": False,
     },
+    "list_searches": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The note folder inside a root."},
+            "counts": {"type": "boolean",
+                       "description": "Also count the notes every "
+                                      "search matches (optional)."},
+        },
+        "required": ["path"],
+        "additionalProperties": False,
+    },
+    "run_search": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The note folder inside a root."},
+            "name": {"type": "string",
+                     "description": "The saved search's exact name."},
+            "top": {"type": "integer",
+                    "description": "The maximum paths to answer, up to "
+                                   "1000 (optional, 200)."},
+        },
+        "required": ["path", "name"],
+        "additionalProperties": False,
+    },
+    "list_views": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The note folder inside a root."},
+            "counts": {"type": "boolean",
+                       "description": "Also count the rows every view "
+                                      "builds (optional)."},
+        },
+        "required": ["path"],
+        "additionalProperties": False,
+    },
+    "export_view": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The note folder inside a root."},
+            "name": {"type": "string",
+                     "description": "The saved view's exact name."},
+            "format": {"type": "string",
+                       "description": "csv, md or html - the file form "
+                                      "the run's handoff/ carries."},
+            "lang": {"type": "string",
+                     "description": "auto, ja or en - the heading words "
+                                    "of the table (optional)."},
+            "name_out": {"type": "string",
+                         "description": "The output folder name "
+                                        "(optional)."},
+        },
+        "required": ["path", "name", "format"],
+        "additionalProperties": False,
+    },
 }
 
 TOOL_DEFS = [
@@ -884,6 +972,10 @@ TOOL_DEFS = [
         "edit_properties",
         "list_diagrams",
         "render_diagram",
+        "list_searches",
+        "run_search",
+        "list_views",
+        "export_view",
     )
 ]
 

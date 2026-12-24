@@ -45,7 +45,15 @@ counts alone, and the render writes the drawn SVG into the run's
 handoff/ and answers the engine's own count items and the {kind,
 line} rows - the labels and the code lines stay out of every reply,
 and the math findings of the observation name the engine's own
-cannot-render words or the one `other` word.
+cannot-render words or the one `other` word.  The four tools of the
+0.14.0 round keep the rule: the two listing tools carry the saved
+searches and the saved views as the names, the counts and the closed
+reason words alone - a predicate text, a description text and a cell
+value never enter a reply - the saved-search run answers the matched
+relative paths beside the whole count, the view export writes the
+table into the run's handoff/ under the engine's own fixed name and
+answers the counts and the file size alone, and the cell values
+become readable through the read tool alone.
 """
 
 import hashlib
@@ -127,12 +135,44 @@ DIAGRAM_OUTPUT_NAME = "diagram.svg"
 # name the engine's words alone, never a name the note wrote
 MATH_OTHER_WORD = "other"
 
+# the two definition checks the vault observation accepts beside the
+# engine's own diagnose words: the engine carries them as its own
+# keyword arguments, no constant names them (the same seat the probe's
+# analyses and the pdf operations ride)
+VAULT_SEARCH_VIEW_CHECKS = ("searches", "views")
+
+# the languages of the view export (the engine's own closed set is
+# `ja`/`en`; the omitted word rides the engine's own default, the same
+# seat the diagram render's auto rides)
+VIEW_EXPORT_LANGS = ("auto", "ja", "en")
+
+# the export file names the engine fixes per format: the table lands
+# under one fixed name in the run's handoff/ folder (the names carry
+# no original name, so the numbered names leave them as they are, the
+# same seat the epub book rides)
+VIEW_EXPORT_FILE_NAMES = {"csv": "view.csv", "md": "view.md",
+                          "html": "view.html"}
+
+# the reply cap of the saved-search run: the default two hundred
+# paths, the argument's own maximum one thousand - the whole count
+# rides beside the cut list, the same seat the map tools ride
+RUN_SEARCH_TOP = 200
+RUN_SEARCH_TOP_MAX = 1000
+
 
 def _math_refused_words():
     """The engine's own closed cannot-render words (the commands and
     the environments), read at call time - no copy here."""
     return set(sieve_notes.MATH_REFUSED_COMMANDS) \
         | set(sieve_notes.MATH_REFUSED_ENVS)
+
+
+def _definition_finding_kinds():
+    """The engine's own saved-search and saved-view finding kinds,
+    read at call time - no copy here (an engine without the saved
+    searches carries none)."""
+    return set(getattr(sieve_notes, "SEARCH_FINDING_KINDS", ())) \
+        | set(getattr(sieve_notes, "VIEW_FINDING_KINDS", ()))
 
 
 # the analyses of the distribution observation (the closed set the
@@ -295,6 +335,10 @@ TOOL_NAMES = (
     "edit_properties",
     "list_diagrams",
     "render_diagram",
+    "list_searches",
+    "run_search",
+    "list_views",
+    "export_view",
 )
 
 
@@ -481,6 +525,10 @@ class ToolLayer:
             "edit_properties": self.edit_properties,
             "list_diagrams": self.list_diagrams,
             "render_diagram": self.render_diagram,
+            "list_searches": self.list_searches,
+            "run_search": self.run_search,
+            "list_views": self.list_views,
+            "export_view": self.export_view,
         }
         handler = handlers.get(name)
         if handler is None:
@@ -626,6 +674,12 @@ class ToolLayer:
             diet = False
             chunk = None
             max_tokens = None
+        if real.suffix.lower() == ".csv" and text.startswith("\ufeff"):
+            # the byte-order mark rides the csv exports (the engine
+            # writes it for the spreadsheet readers): the read hands
+            # the text without it - the mark is the file's transport
+            # detail, not one of its characters
+            text = text[1:]
         if diet:
             # the diet runs over the text in memory only - the file
             # itself stays byte-identical
@@ -757,11 +811,20 @@ class ToolLayer:
         _reject_unknown(args, {"path", "roots", "hops", "direction",
                                "component", "where", "exclude",
                                "granularity", "template", "asks", "goal",
-                               "constraints", "budget_tokens", "diet"})
+                               "constraints", "budget_tokens", "diet",
+                               "search"})
         path_arg = _req_str(args, "path")
         vault, _vault_rel = resolve_data(path_arg, self.spaces, need="dir")
         roots = self._pack_roots(args, vault)
         options = self._pack_options(args)
+        search = _opt_str(args, "search")
+        if search is not None:
+            # the saved search's predicates ride the where list first
+            # (AND, the engine's own combined-condition order): the
+            # engine's own reader and its own grammar judge answer
+            # before anything runs
+            options["where"] = self._saved_search_where(vault, search) \
+                + list(options.get("where") or [])
         result = _run_engine(lambda: sieve_notes.pack_vault(
             vault, roots=roots, **options))
         if (not isinstance(result, dict) or result.get("error")
@@ -769,6 +832,24 @@ class ToolLayer:
             raise ToolError("run_failed")
         outdir = self.spaces.next_output_dir()
         return self._pack_payload(result, outdir)
+
+    def _saved_search_where(self, vault: Path, name: str) -> list:
+        """The predicates of one saved search (the engine's own reader,
+        the exact name): the two fixed detail words answer when the
+        definition file does not read cleanly, the name misses or a
+        predicate breaks - the reply carries the words, never a
+        predicate text."""
+        read = _run_engine(lambda: sieve_notes.read_searches(str(vault)))
+        if read.get("errors"):
+            raise ToolError("invalid_arguments", detail="search_invalid")
+        row = next((item for item in read.get("searches") or []
+                    if item.get("name") == name), None)
+        if row is None:
+            raise ToolError("invalid_arguments",
+                            detail="name_not_found")
+        if sieve_notes._search_where_defect(row["where"]) is not None:
+            raise ToolError("invalid_arguments", detail="search_invalid")
+        return list(row["where"])
 
     def _pack_roots(self, args, vault: Path) -> list:
         """Every selection root must be an existing regular file inside
@@ -1027,8 +1108,11 @@ class ToolLayer:
         checks = _opt_str_list(args, "checks")
         if checks is not None:
             # the check words ride the engine's own constant, read at
-            # call time - no copy here
-            allowed = sieve_notes.DIAGNOSE_CHECKS
+            # call time - no copy here; the two definition words ride
+            # beside it (the engine carries them as its own keyword
+            # arguments, no constant names them)
+            allowed = tuple(sieve_notes.DIAGNOSE_CHECKS) \
+                + VAULT_SEARCH_VIEW_CHECKS
             for word in checks:
                 if word not in allowed:
                     raise ToolError("invalid_arguments")
@@ -1040,9 +1124,18 @@ class ToolLayer:
                 "max_files": self.spaces.max_files}
         index = _run_engine(lambda: sieve_notes.index_vault(
             target, aliases=aliases, **caps))
+        checks_ridden = tuple(checks) if checks is not None else ()
+        core = tuple(word for word in checks_ridden
+                     if word in sieve_notes.DIAGNOSE_CHECKS)
+        # the definition checks ride only when they are asked: the
+        # engine's own keyword arguments answer the two words, an
+        # engine without the saved searches answers nothing extra
+        definition = {"searches": True} if "searches" in checks_ridden \
+            else {}
+        if "views" in checks_ridden:
+            definition["views"] = True
         diagnose = _run_engine(lambda: sieve_notes.diagnose_vault(
-            target, aliases=aliases,
-            checks=tuple(checks) if checks is not None else (), **caps))
+            target, aliases=aliases, checks=core, **definition, **caps))
         if not isinstance(index, dict) or not isinstance(diagnose, dict) \
                 or "error" in index or "error" in diagnose:
             raise ToolError("run_failed")
@@ -1082,6 +1175,16 @@ class ToolLayer:
                 if command is not None:
                     entry["command"] = command
                 entry["note"] = self._observe_note(row.get("note"), numbers)
+            elif row.get("kind") in _definition_finding_kinds():
+                # the saved search and the saved view findings carry
+                # the file position (the line field) and the reason
+                # word the engine judged, and the name rides the note
+                # field - the grammar word rides when the engine names
+                # one, the empty findings carry none
+                if row.get("reason") is not None:
+                    entry["reason"] = row.get("reason")
+                entry["note"] = self._observe_note(row.get("note"),
+                                                   numbers)
             else:
                 # the link findings' own name field (the link text)
                 # stays out - the reply carries the note, the line and
@@ -3021,15 +3124,25 @@ class ToolLayer:
         reason words and the per-note line counts; the engine's own
         operation document rides the run's handoff/ beside the
         copies."""
-        _reject_unknown(args, {"path", "ops", "notes", "name"})
+        _reject_unknown(args, {"path", "ops", "notes", "name",
+                               "search"})
         path_arg = _req_str(args, "path")
         ops = args.get("ops")
         if not isinstance(ops, list) or any(
                 not isinstance(item, dict) for item in ops):
             raise ToolError("invalid_arguments")
         name = _opt_str(args, "name")
+        search = _opt_str(args, "search")
         vault, _vault_rel = resolve_data(path_arg, self.spaces, need="dir")
         rels = self._props_note_rels(args, vault)
+        where = ()
+        if search is not None:
+            # the saved search's predicates ride the engine's where
+            # list (AND, the engine's own combined-condition order):
+            # the refusals answer before the output folder exists, and
+            # the predicates judge the copies (byte-identical to the
+            # originals), so the matched notes alone take the ops
+            where = self._saved_search_where(vault, search)
         outdir = self.spaces.next_output_dir(name)
         handoff = outdir / "handoff"
         handoff.mkdir()
@@ -3048,7 +3161,8 @@ class ToolLayer:
         (handoff / "props-ops.json").write_bytes(ops_bytes)
         result = _run_engine(
             lambda: sieve_notes.props_apply_vault(
-                str(handoff), ops=ops, notes=(), where=(), execute=True,
+                str(handoff), ops=ops, notes=(), where=where,
+                execute=True,
                 undo_log_path=str(local / "undo.json")))
         if result.get("error"):
             raise ToolError("invalid_arguments")
@@ -3313,6 +3427,232 @@ class ToolLayer:
         if "series" in result:
             return {"series": result["series"], "points": result["points"]}
         return {"nodes": result["nodes"], "edges": result["edges"]}
+
+    # --- list_searches ------------------------------------------------------
+
+    def list_searches(self, args) -> dict:
+        """The saved searches of a note folder, read-only: one row per
+        well-formed search with the predicate count, the description
+        flag and, when asked, the note count the search matches in the
+        current vault - a predicate text and a description text never
+        enter the reply, and a search whose predicate breaks answers
+        the engine's own reason word instead of a count.  The
+        definition file's own defect records ride the `errors` field
+        when the file carries one.  The listing writes nothing."""
+        _reject_unknown(args, {"path", "counts"})
+        path_arg = _req_str(args, "path")
+        counts = _opt_bool(args, "counts") or False
+        target, rel = resolve_data(path_arg, self.spaces, need="dir")
+        read = _run_engine(lambda: sieve_notes.read_searches(str(target)))
+        rows = read.get("searches") or []
+        errors = read.get("errors") or []
+        # the evaluation rides the engine's own listing (one vault
+        # index serves every search): the file's own defects refuse it,
+        # so the rows answer their counts only when the file reads
+        # cleanly
+        evaluated = {}
+        if not errors:
+            result = _run_engine(
+                lambda: sieve_notes.searches_vault(
+                    str(target), counts=counts,
+                    max_file_bytes=self.spaces.max_file_bytes,
+                    max_files=self.spaces.max_files))
+            if not result.get("error"):
+                for item in result.get("searches") or []:
+                    evaluated[item.get("name")] = item
+        searches = []
+        for row in rows:
+            entry = {"has_description": row.get("description") is not None}
+            state = evaluated.get(row.get("name"))
+            if state is not None:
+                if state.get("invalid"):
+                    entry["invalid"] = state.get("reason")
+                elif counts:
+                    entry["notes"] = int(state.get("matches") or 0)
+            entry["name"] = row.get("name")
+            entry["where_count"] = len(row.get("where") or [])
+            searches.append(entry)
+        payload = {
+            "ok": True,
+            "path": rel,
+            "searches": searches,
+            "tool": "list_searches",
+            "totals": {"searches": len(searches)},
+        }
+        if errors:
+            payload["errors"] = errors
+        return payload
+
+    # --- run_search ---------------------------------------------------------
+
+    def run_search(self, args) -> dict:
+        """Run one saved search of a note folder, read-only: the
+        matched notes' relative paths (the engine's own `find`
+        interpretation), cut at the `top` cap with the whole count
+        beside the list - no note text enters the reply.  The name
+        matches exactly; a name the definition file does not carry and
+        a search the grammar refuses answer the closed words."""
+        _reject_unknown(args, {"path", "name", "top"})
+        path_arg = _req_str(args, "path")
+        name = _req_str(args, "name")
+        top = _opt_int_min1(args, "top")
+        if top is not None and top > RUN_SEARCH_TOP_MAX:
+            raise ToolError("invalid_arguments")
+        target, rel = resolve_data(path_arg, self.spaces, need="dir")
+        result = _run_engine(lambda: sieve_notes.run_search(
+            str(target), name,
+            max_file_bytes=self.spaces.max_file_bytes,
+            max_files=self.spaces.max_files))
+        if result.get("error"):
+            if result.get("error") == "name_not_found":
+                raise ToolError("invalid_arguments",
+                                detail="name_not_found")
+            # every other refusal of the definition file (the whole
+            # file's defect, a broken predicate) rides the one fixed
+            # word - the engine's own position fields stay out
+            raise ToolError("invalid_arguments", detail="search_invalid")
+        cap = top if top is not None else RUN_SEARCH_TOP
+        total = int((result.get("totals") or {}).get("notes") or 0)
+        paths = [row.get("path") for row in result.get("notes") or []]
+        payload = {
+            "notes": paths[:cap],
+            "ok": True,
+            "path": rel,
+            "tool": "run_search",
+            "totals": {"notes": total},
+        }
+        if cap < total:
+            payload["truncated"] = True
+        return payload
+
+    # --- list_views ---------------------------------------------------------
+
+    def list_views(self, args) -> dict:
+        """The saved views of a note folder, read-only: one row per
+        well-formed view with the column forms as they are written
+        (the closed forms the definition file carries) and, when asked,
+        the row count the view builds against the current vault - a
+        condition text and a description text never enter the reply,
+        and a view whose conditions refuse answer the engine's own
+        word instead of a count.  The definition file's own defect
+        records ride the `errors` field when the file carries one.
+        The listing writes nothing."""
+        _reject_unknown(args, {"path", "counts"})
+        path_arg = _req_str(args, "path")
+        counts = _opt_bool(args, "counts") or False
+        target, rel = resolve_data(path_arg, self.spaces, need="dir")
+        read = _run_engine(lambda: sieve_notes.read_views(str(target)))
+        rows = read.get("views") or []
+        errors = read.get("errors") or []
+        evaluated = {}
+        if not errors:
+            result = _run_engine(
+                lambda: sieve_notes.views_vault(
+                    str(target), counts=counts,
+                    max_file_bytes=self.spaces.max_file_bytes,
+                    max_files=self.spaces.max_files))
+            if not result.get("error"):
+                for item in result.get("views") or []:
+                    evaluated[item.get("name")] = item
+        views = []
+        for row in rows:
+            entry = {"columns": list(row.get("columns") or [])}
+            state = evaluated.get(row.get("name"))
+            if state is not None:
+                if state.get("invalid"):
+                    entry["invalid"] = state.get("reason")
+                elif counts:
+                    entry["rows"] = int(state.get("rows") or 0)
+            entry["name"] = row.get("name")
+            views.append(entry)
+        payload = {
+            "ok": True,
+            "path": rel,
+            "tool": "list_views",
+            "totals": {"views": len(views)},
+            "views": views,
+        }
+        if errors:
+            payload["errors"] = errors
+        return payload
+
+    # --- export_view --------------------------------------------------------
+
+    def export_view(self, args) -> dict:
+        """Export the table of one saved view into a fresh output
+        folder's handoff/ under the engine's own fixed name (the csv,
+        the markdown or the html form; the originals never change).
+        The reply carries the row and column counts, the output folder
+        and the written file's name with its size alone - a cell value
+        never enters the reply, the table reads back through the read
+        tool.  A name the definition file does not carry refuses; a
+        view whose conditions refuse answers ok: false with the
+        engine's own word, and no output folder is made (the table
+        builds before anything is written)."""
+        _reject_unknown(args, {"path", "name", "format", "lang",
+                               "name_out"})
+        path_arg = _req_str(args, "path")
+        name = _req_str(args, "name")
+        fmt = _req_str(args, "format")
+        if fmt not in sieve_notes.VIEW_EXPORT_FORMATS:
+            raise ToolError("invalid_arguments")
+        lang = _opt_str(args, "lang")
+        if lang is not None and lang not in VIEW_EXPORT_LANGS:
+            raise ToolError("invalid_arguments")
+        name_out = _opt_str(args, "name_out")
+        vault, rel = resolve_data(path_arg, self.spaces, need="dir")
+        final_name = VIEW_EXPORT_FILE_NAMES[fmt]
+        # the table builds into a staging folder outside the output
+        # tree first: a refusal leaves no output folder, the same
+        # order the diagram render rides
+        options = {} if lang in (None, "auto") else {"lang": lang}
+        with tempfile.TemporaryDirectory(
+                prefix="sieve-mcp-stage-") as td:
+            stage = Path(td)
+            result = _run_engine(
+                lambda: sieve_notes.export_view(
+                    str(vault), name, fmt, str(stage / final_name),
+                    max_file_bytes=self.spaces.max_file_bytes,
+                    max_files=self.spaces.max_files, **options))
+            if result.get("error"):
+                if result.get("error") == "name_not_found":
+                    raise ToolError("invalid_arguments",
+                                    detail="name_not_found")
+                if result.get("error") == "write_failed":
+                    raise ToolError("run_failed")
+                # the view's own refusal (the conditions, the file's
+                # own defect): the closed words ride the reply, no
+                # file and no output folder exist
+                payload = {"error": result.get("error"), "ok": False,
+                           "path": rel, "tool": "export_view"}
+                for key in ("predicate", "reason", "view"):
+                    if result.get(key) is not None:
+                        payload[key] = result.get(key)
+                return payload
+            outdir = self.spaces.next_output_dir(name_out)
+            handoff = outdir / "handoff"
+            handoff.mkdir()
+            data = (stage / final_name).read_bytes()
+            (handoff / final_name).write_bytes(data)
+        columns = 0
+        read = _run_engine(lambda: sieve_notes.read_views(str(vault)))
+        for row in read.get("views") or []:
+            if row.get("name") == name:
+                columns = len(row.get("columns") or [])
+                break
+        payload = {
+            "columns": columns,
+            "files": [{"bytes": len(data), "name": final_name}],
+            "format": fmt,
+            "ok": True,
+            "output_dir": outdir.name,
+            "path": rel,
+            "rows": int((result.get("totals") or {}).get("rows") or 0),
+            "tool": "export_view",
+        }
+        if result.get("truncated"):
+            payload["truncated"] = True
+        return payload
 
 
 def _crowd_config_error():
