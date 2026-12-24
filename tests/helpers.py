@@ -888,6 +888,83 @@ def tree_files(base: Path) -> dict:
     return out
 
 
+def build_search_view_fixture(root: Path) -> Path:
+    """The saved-search and saved-view sample: four notes (a, b, c and
+    the property-rich n1), five saved searches (the draft one with a
+    description, the tag-and-draft one, the orphan one, the empty one
+    and the one whose predicate the grammar refuses) and seven saved
+    views (the four-column list, the draft list, the priority and the
+    due sorts, the link counts, the odd property kinds, and the one
+    whose saved search the searches file does not carry).  The
+    definition files ride the engines' canonical bytes."""
+    import json
+    vault = root / "sv"
+    (vault / ".sieve-notes").mkdir(parents=True)
+    (vault / "a.md").write_text(
+        "---\nstatus: draft\ntags: [x]\n---\n\n本文A\n",
+        encoding="utf-8", newline="\n")
+    (vault / "b.md").write_text(
+        "---\nstatus: published\nTags: [y]\n---\n\n本文B\n",
+        encoding="utf-8", newline="\n")
+    (vault / "c.md").write_text(
+        "---\nstatus: draft\n---\n\n本文C\n",
+        encoding="utf-8", newline="\n")
+    (vault / "n1.md").write_text(
+        "---\ntitle: \"Plan: 2027\"   # keep\ntags: [a, b]\n"
+        "draft: true\npriority: 3\ndue: 2027-01-15\naliases:\n"
+        "  - alpha\n  - beta\nmeta:\n  x: 1\nnote: |\n  body line\n"
+        "---\n\n# 本文\n\nテスト本文。\n", encoding="utf-8", newline="\n")
+    searches = {
+        "schema": 1,
+        "searches": [
+            {"name": "下書き",
+             "where": ["property:status=draft"],
+             "description": "status が draft のノート"},
+            {"name": "下書きの x タグ",
+             "where": ["property:status=draft", "tag:x"]},
+            {"name": "孤立",
+             "where": ["orphan"],
+             "description": "どこからも参照されないノート"},
+            {"name": "空",
+             "where": ["tag:なし"]},
+            {"name": "誤り",
+             "where": ["foo:bar"]},
+        ],
+    }
+    (vault / ".sieve-notes" / "searches.json").write_text(
+        json.dumps(searches, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8", newline="\n")
+    views = {
+        "schema": 1,
+        "views": [
+            {"name": "一覧",
+             "columns": ["name", "property:status", "tags",
+                         "property:priority"]},
+            {"name": "下書き一覧",
+             "search": "下書き",
+             "columns": ["name", "property:status"]},
+            {"name": "優先度",
+             "columns": ["name", "property:priority"],
+             "sort": {"column": "property:priority", "order": "desc"}},
+            {"name": "期限",
+             "columns": ["name", "property:due"],
+             "sort": {"column": "property:due", "order": "asc"}},
+            {"name": "リンク",
+             "columns": ["name", "links_out", "links_in"]},
+            {"name": "その他",
+             "columns": ["name", "property:draft", "property:aliases",
+                         "property:meta"]},
+            {"name": "誤り",
+             "search": "存在しない検索",
+             "columns": ["name"]},
+        ],
+    }
+    (vault / ".sieve-notes" / "views.json").write_text(
+        json.dumps(views, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8", newline="\n")
+    return vault
+
+
 def layer_for(root: Path, out: Path):
     from sieve_mcp_server.paths import Spaces
     from sieve_mcp_server.tools import ToolLayer

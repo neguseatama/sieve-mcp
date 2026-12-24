@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import ServerProc
+from helpers import ServerProc, build_search_view_fixture
 
 INIT = {
     "jsonrpc": "2.0", "id": 1, "method": "initialize",
@@ -41,7 +41,9 @@ def _init_and_list(server):
                      "mask_folder", "verify_anonymization",
                      "diff_versions", "link_tables", "list_properties",
                      "observe_properties", "edit_properties",
-                     "list_diagrams", "render_diagram"]
+                     "list_diagrams", "render_diagram",
+                     "list_searches", "run_search", "list_views",
+                     "export_view"]
     return listed
 
 
@@ -86,7 +88,9 @@ def test_mct01_sdk_client_full_flow(root_dir, out_dir):
                                  "list_properties",
                                  "observe_properties",
                                  "edit_properties",
-                                 "list_diagrams", "render_diagram"]
+                                 "list_diagrams", "render_diagram",
+                                 "list_searches", "run_search",
+                                 "list_views", "export_view"]
                 for t in listed.tools:
                     assert t.description
                     assert t.input_schema["type"] == "object"
@@ -286,7 +290,7 @@ def test_mct13_real_run_gate_keeps_the_protocol_flow(root_dir, out_dir):
         assert read["structuredContent"]["ok"] is True
         server.send({"jsonrpc": "2.0", "id": 6, "method": "tools/list"})
         listed = server.recv()["result"]
-        assert len(listed["tools"]) == 28
+        assert len(listed["tools"]) == 32
         server.send({"jsonrpc": "2.0", "id": 7, "method": "ping"})
         assert server.recv()["result"] == {}
         rest_out, rest_err = server.finish()
@@ -297,6 +301,75 @@ def test_mct13_real_run_gate_keeps_the_protocol_flow(root_dir, out_dir):
     finally:
         server.close()
 
+
+
+def test_mct13_the_definition_tools_ride_the_wire(root_dir, out_dir):
+    # the four definition tools answer over the byte wire the same way
+    # the layer answers: the listing, the run and the export ride the
+    # measured sample, the table lands in the run's handoff/ and reads
+    # back through the read tool, and the refusals ride the fixed
+    # detail words
+    build_search_view_fixture(root_dir)
+    server = ServerProc(root_dir, out_dir)
+    try:
+        _init_and_list(server)
+        server.send({"jsonrpc": "2.0", "id": 8, "method": "tools/call",
+                     "params": {"name": "list_searches",
+                                "arguments": {"path": "sv",
+                                              "counts": True}}})
+        body = server.recv()["result"]
+        assert body.get("isError") is not True
+        payload = body["structuredContent"]
+        assert payload["totals"] == {"searches": 5}
+        assert payload["searches"][0]["notes"] == 2
+        assert payload["searches"][4]["invalid"] == "unknown_predicate"
+        server.send({"jsonrpc": "2.0", "id": 9, "method": "tools/call",
+                     "params": {"name": "run_search",
+                                "arguments": {"path": "sv",
+                                              "name": "下書き"}}})
+        body = server.recv()["result"]
+        payload = body["structuredContent"]
+        assert payload["notes"] == ["a.md", "c.md"]
+        assert payload["totals"] == {"notes": 2}
+        server.send({"jsonrpc": "2.0", "id": 10, "method": "tools/call",
+                     "params": {"name": "export_view",
+                                "arguments": {"path": "sv",
+                                              "name": "一覧",
+                                              "format": "csv"}}})
+        body = server.recv()["result"]
+        payload = body["structuredContent"]
+        assert payload["ok"] is True
+        assert payload["rows"] == 4 and payload["columns"] == 4
+        assert payload["files"] == [{"bytes": 81, "name": "view.csv"}]
+        csv_rel = "%s/handoff/view.csv" % payload["output_dir"]
+        assert (out_dir / csv_rel).is_file()
+        server.send({"jsonrpc": "2.0", "id": 11, "method": "tools/call",
+                     "params": {"name": "read_handoff",
+                                "arguments": {"path": csv_rel}}})
+        body = server.recv()["result"]
+        payload = body["structuredContent"]
+        assert payload["ok"] is True
+        assert payload["content"].startswith("名前,status")
+        assert 'n1,,"a, b",3' in payload["content"]
+        server.send({"jsonrpc": "2.0", "id": 12, "method": "tools/call",
+                     "params": {"name": "run_search",
+                                "arguments": {"path": "sv",
+                                              "name": "ない"}}})
+        body = server.recv()["result"]
+        assert body["structuredContent"]["detail"] == "name_not_found"
+        server.send({"jsonrpc": "2.0", "id": 13, "method": "tools/call",
+                     "params": {"name": "list_views",
+                                "arguments": {"path": "sv",
+                                              "counts": True}}})
+        body = server.recv()["result"]
+        payload = body["structuredContent"]
+        assert payload["totals"] == {"views": 7}
+        assert payload["views"][6]["invalid"] == "unknown_search"
+        rest_out, rest_err = server.finish()
+        assert b"property:status=draft" not in rest_out
+        assert rest_err == b""
+    finally:
+        server.close()
 
 def test_mct13_the_diagram_tools_ride_the_wire(root_dir, out_dir):
     # the two diagram tools answer over the byte wire the same way the

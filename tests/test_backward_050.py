@@ -163,7 +163,8 @@ def test_the_fifteen_established_tools_answer_the_050_bytes(tmp_path):
             "ocr_pages", "mask_folder", "verify_anonymization",
             "diff_versions", "link_tables", "list_properties",
             "observe_properties", "edit_properties",
-            "list_diagrams", "render_diagram"]
+            "list_diagrams", "render_diagram",
+            "list_searches", "run_search", "list_views", "export_view"]
 
         request_id = 10
         prepared = None

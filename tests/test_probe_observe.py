@@ -545,18 +545,21 @@ def test_pob070_the_wire_answers_the_measured_values(tmp_path):
                      "method": "notifications/initialized"})
         server.send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         listed = server.recv()["result"]["tools"]
-        assert len(listed) == 28
-        assert listed[-12]["name"] == "probe_observe"
-        assert listed[-11]["name"] == "rearrange_pdf"
-        assert listed[-10]["name"] == "ocr_pages"
-        assert listed[-9]["name"] == "mask_folder"
-        assert listed[-8]["name"] == "verify_anonymization"
-        assert listed[-7]["name"] == "diff_versions"
-        assert listed[-6]["name"] == "link_tables"
-        assert listed[-5]["name"] == "list_properties"
-        assert listed[-4]["name"] == "observe_properties"
-        assert listed[-3]["name"] == "edit_properties"
-        schema = listed[-12]["inputSchema"]
+        assert len(listed) == 32
+        assert listed[-16]["name"] == "probe_observe"
+        assert listed[-15]["name"] == "rearrange_pdf"
+        assert listed[-14]["name"] == "ocr_pages"
+        assert listed[-13]["name"] == "mask_folder"
+        assert listed[-12]["name"] == "verify_anonymization"
+        assert listed[-11]["name"] == "diff_versions"
+        assert listed[-10]["name"] == "link_tables"
+        assert listed[-9]["name"] == "list_properties"
+        assert listed[-8]["name"] == "observe_properties"
+        assert listed[-7]["name"] == "edit_properties"
+        assert [row["name"] for row in listed[-6:]] == [
+            "list_diagrams", "render_diagram", "list_searches",
+            "run_search", "list_views", "export_view"]
+        schema = listed[-16]["inputSchema"]
         assert set(schema["properties"]) == {
             "analysis", "observations", "references", "declare",
             "min_samples", "min_cells", "top", "gaps"}
