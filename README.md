@@ -14,7 +14,10 @@ relative paths. Before anything is read, the measurement tools tell you
 how big the material is (the estimated tokens) and how it can be split,
 without showing a single line of it. The notes themselves can ride as
 material: pack a selection into a shareable handoff, hand it to the AI,
-and check the reply's quotes and math against it. The package installs
+and check the reply's quotes and math against it. The notes' diagrams
+and math are visible too: the mermaid and chart fences list and draw
+as deterministic SVGs, the exports can carry them inline, and the math
+that cannot render names the word that stopped it. The package installs
 as `sieve-mcp-server`; the product name is Sieve-MCP.
 
 ```
