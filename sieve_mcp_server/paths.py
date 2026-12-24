@@ -91,7 +91,11 @@ class Spaces:
             dirname = name
         cand = self.out / dirname
         if cand.exists():
-            raise ToolError("invalid_arguments")
+            # the caller-chosen name never overwrites: the fixed short
+            # sentence rides the detail field (one sentence, no path)
+            raise ToolError("invalid_arguments", detail=(
+                "The output name already exists."
+                if name is not None else None))
         cand.mkdir()
         return cand
 
