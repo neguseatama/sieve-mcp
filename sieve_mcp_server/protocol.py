@@ -61,9 +61,10 @@ _TOOL_DESCRIPTIONS = {
         "paths.",
     "read_handoff":
         "Read a UTF-8 text file from the handoff folder of a previous "
-        "output (the plain text forms only), in slices with a "
-        "continuation offset, in token-budget pieces, or through the "
-        "text diet.",
+        "output (the plain text forms, and the drawn diagram SVG as "
+        "the XML text it is) in slices with a continuation offset, in "
+        "token-budget pieces, or through the text diet (the diet and "
+        "the budget pieces stay out of the SVG reads).",
     "inspect_token_budget":
         "Measure a handoff text before reading it: the size, the "
         "estimated tokens, the diet effect and, with a token budget, "
@@ -112,14 +113,19 @@ _TOOL_DESCRIPTIONS = {
         "closed check words, read at call time) and the per-note "
         "findings ride as numbers, words and relative paths only - "
         "the duplicate groups carry the member paths and the content "
-        "checksum, no link name, no heading and no note text.",
+        "checksum, no link name, no heading and no note text.  The "
+        "math findings carry the reason word and the command name the "
+        "engine's own cannot-render list names, the one `other` word "
+        "beside it.",
     "export_notes":
         "Export a note folder or one note as html, epub or slides "
         "into a fresh output folder's handoff/: the exports land as "
         "the engine wrote them and the html exports read back through "
         "read_handoff.  The folder html form can add the tag and the "
         "date pages, the slides form can split the speaker notes into "
-        "a companion file.  The reply carries the engine's return "
+        "a companion file, and the diagrams switch asks the html and "
+        "the epub forms to draw the mermaid and the chart fences as "
+        "the inline SVGs.  The reply carries the engine's return "
         "numbers and words, the output folder and the handoff file "
         "names with sizes only - no note text.",
     "list_vault_tags":
@@ -220,6 +226,20 @@ _TOOL_DESCRIPTIONS = {
         "originals never change.  The reply carries the changed and "
         "the rejected note counts with the engine's own reason words "
         "and the per-note line counts.",
+    "list_diagrams":
+        "List the mermaid and chart fences of one note or a note "
+        "folder without writing anything: the 1-based block numbers "
+        "the diagram render counts, the fence lines, the kind words "
+        "and the per-kind notice and error counts ride as numbers and "
+        "closed words only - no code line, no label.",
+    "render_diagram":
+        "Draw one mermaid or chart block of a note (or one bare code "
+        "file) as a deterministic SVG into a fresh output folder's "
+        "handoff/diagram.svg - the originals never change.  The reply "
+        "carries the engine's own count items, the {kind, line} notice "
+        "and error rows and the drawn file's name with its size only - "
+        "the labels and the code lines stay out, and a render the "
+        "errors stop writes nothing.",
 }
 
 _TOOL_SCHEMAS = {
@@ -414,7 +434,8 @@ _TOOL_SCHEMAS = {
             "checks": {"type": "array", "items": {"type": "string"},
                        "description": "The engine's diagnose checks: "
                                       "markdown, attachments, "
-                                      "duplicates (optional)."},
+                                      "duplicates, mermaid, math, chart "
+                                      "(optional)."},
         },
         "required": ["path"],
         "additionalProperties": False,
@@ -483,6 +504,11 @@ _TOOL_SCHEMAS = {
             "rights": {"type": "string",
                        "description": "The book rights - the epub "
                                       "form (optional)."},
+            "diagrams": {"type": "boolean",
+                         "description": "Draw the mermaid and the chart "
+                                        "fences as the inline SVGs - "
+                                        "the html and the epub forms "
+                                        "(optional)."},
             "name": {"type": "string",
                      "description": "The output folder name (optional)."},
         },
@@ -792,6 +818,35 @@ _TOOL_SCHEMAS = {
         "required": ["path", "ops"],
         "additionalProperties": False,
     },
+    "list_diagrams": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "One note, or a note folder, "
+                                    "inside a root."},
+        },
+        "required": ["path"],
+        "additionalProperties": False,
+    },
+    "render_diagram": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "One note, or one bare code file, "
+                                    "inside a root."},
+            "block": {"type": "integer",
+                      "description": "The one-based block number the "
+                                     "listing counts (optional, the "
+                                     "first block)."},
+            "lang": {"type": "string",
+                     "description": "auto, ja or en - the fixed words "
+                                    "of the drawn SVG (optional)."},
+            "name": {"type": "string",
+                     "description": "The output folder name (optional)."},
+        },
+        "required": ["path"],
+        "additionalProperties": False,
+    },
 }
 
 TOOL_DEFS = [
@@ -827,6 +882,8 @@ TOOL_DEFS = [
         "list_properties",
         "observe_properties",
         "edit_properties",
+        "list_diagrams",
+        "render_diagram",
     )
 ]
 

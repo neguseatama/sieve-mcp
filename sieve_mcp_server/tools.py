@@ -1,4 +1,4 @@
-"""The twenty-six tool handlers.
+"""The twenty-eight tool handlers.
 
 Every handler takes the arguments object, returns the response payload
 (a plain dict - the protocol layer sends it as ``structuredContent`` and
@@ -38,7 +38,14 @@ match carries the bucket counts and the column names with no cell
 value, the two property readings carry the closed finding words and
 the usage numbers, and the property edit writes the engine's own
 operation document beside the copies it edits - the copies of the
-chosen notes under the run's handoff/, never the originals.
+chosen notes under the run's handoff/, never the originals.  The two
+diagram tools of the 0.13.0 round keep the rule: the diagram listing
+carries the fence lines, the closed kind words and the per-kind
+counts alone, and the render writes the drawn SVG into the run's
+handoff/ and answers the engine's own count items and the {kind,
+line} rows - the labels and the code lines stay out of every reply,
+and the math findings of the observation name the engine's own
+cannot-render words or the one `other` word.
 """
 
 import hashlib
@@ -62,6 +69,11 @@ from .paths import (Spaces, _finish, _resolve_absolute, _resolve_relative,
 # The JSON receipts carry the run's own recorded paths and stay outside
 # the readable set (the tools hand their content to the AI themselves)
 READ_SUFFIXES = (".txt", ".md", ".html", ".csv")
+
+# the diagram SVG joins the readable set of the read tool alone: the
+# drawn XML text reads back as it is, and the diet and the budget
+# pieces stay out of it (they shape prose, not XML)
+READ_SVG_SUFFIXES = READ_SUFFIXES + (".svg",)
 
 # the structure tool reads the markdown and the plain text forms only
 # (the html and the csv forms carry no block shape it can name)
@@ -100,6 +112,28 @@ EXPORT_MATH_WORDS = ("raw", "mathml")
 # the export output names the engines fix themselves: they carry no
 # original name, so the numbered names leave them as they are
 EXPORT_FIXED_OUTPUT_NAMES = ("notes.epub",)
+
+# the languages of the diagram render (the engine's own closed set is
+# `ja`/`en`; the omitted word rides the engine's own default, the same
+# seat the version comparison's auto rides)
+DIAGRAM_LANGS = ("auto", "ja", "en")
+
+# the output file name the diagram render fixes: the drawn SVG lands
+# beside the receipts under the run's handoff/ folder
+DIAGRAM_OUTPUT_NAME = "diagram.svg"
+
+# the one word that bundles every command name outside the engine's
+# own cannot-render list: the math findings of the vault observation
+# name the engine's words alone, never a name the note wrote
+MATH_OTHER_WORD = "other"
+
+
+def _math_refused_words():
+    """The engine's own closed cannot-render words (the commands and
+    the environments), read at call time - no copy here."""
+    return set(sieve_notes.MATH_REFUSED_COMMANDS) \
+        | set(sieve_notes.MATH_REFUSED_ENVS)
+
 
 # the analyses of the distribution observation (the closed set the
 # probe CLI answers; the engine names no constant for them)
@@ -259,6 +293,8 @@ TOOL_NAMES = (
     "list_properties",
     "observe_properties",
     "edit_properties",
+    "list_diagrams",
+    "render_diagram",
 )
 
 
@@ -443,6 +479,8 @@ class ToolLayer:
             "list_properties": self.list_properties,
             "observe_properties": self.observe_properties,
             "edit_properties": self.edit_properties,
+            "list_diagrams": self.list_diagrams,
+            "render_diagram": self.render_diagram,
         }
         handler = handlers.get(name)
         if handler is None:
@@ -579,7 +617,15 @@ class ToolLayer:
             raise ToolError("invalid_arguments")
         if chunk is not None and (offset is not None or limit is not None):
             raise ToolError("invalid_arguments")
-        real, rel, text = self._load_handoff_text(path_arg, READ_SUFFIXES)
+        real, rel, text = self._load_handoff_text(path_arg,
+                                                  READ_SVG_SUFFIXES)
+        if real.suffix.lower() == ".svg":
+            # the drawn diagram reads back as the XML text it is: the
+            # diet and the budget pieces shape prose, not XML, so they
+            # stay out of the SVG reads (the arguments ride ignored)
+            diet = False
+            chunk = None
+            max_tokens = None
         if diet:
             # the diet runs over the text in memory only - the file
             # itself stays byte-identical
@@ -1025,6 +1071,17 @@ class ToolLayer:
                 entry["note"] = self._observe_note(row.get("note"), numbers)
                 entry["paths"] = [self._observe_note(p, numbers)
                                   for p in (row.get("paths") or [])]
+            elif row.get("kind") == "math_not_rendered":
+                # the math findings carry the reason word and the
+                # command name the engine decided: the name rides only
+                # when the engine's own cannot-render list carries it,
+                # every other name bundles into the one `other` word -
+                # a name the note wrote never enters the reply
+                entry["reason"] = row.get("reason")
+                command = self._math_command_word(row.get("command"))
+                if command is not None:
+                    entry["command"] = command
+                entry["note"] = self._observe_note(row.get("note"), numbers)
             else:
                 # the link findings' own name field (the link text)
                 # stays out - the reply carries the note, the line and
@@ -1074,6 +1131,17 @@ class ToolLayer:
             raise ToolError("run_failed")
         return form
 
+    @staticmethod
+    def _math_command_word(command):
+        """The command name of one math finding: the engine's own
+        cannot-render word (read at call time), or the one `other`
+        word - and nothing when no command stopped the render."""
+        if not isinstance(command, str) or not command:
+            return None
+        if command in _math_refused_words():
+            return command
+        return MATH_OTHER_WORD
+
     # --- export_notes -----------------------------------------------------
 
     def export_notes(self, args) -> dict:
@@ -1090,18 +1158,22 @@ class ToolLayer:
         description, the cover, the publisher and the rights) ride
         the epub form.  The reply carries the engine's return numbers
         and words, the output folder and the handoff file names with
-        sizes alone."""
+        sizes alone.  The `diagrams` switch asks the html and the epub
+        forms to draw the mermaid and the chart fences as the inline
+        SVGs (the slides form takes none)."""
         _reject_unknown(args, {"path", "format", "aliases", "theme",
                                "math", "embeds", "toc", "name",
                                "tag_pages", "date_pages",
                                "speaker_notes", "footnotes",
                                "highlight", "paper", "orientation",
                                "margin", "author", "description",
-                               "cover", "publisher", "rights"})
+                               "cover", "publisher", "rights",
+                               "diagrams"})
         path_arg = _req_str(args, "path")
         fmt = _req_str(args, "format")
         if fmt not in EXPORT_FORMATS:
             raise ToolError("invalid_arguments")
+        diagrams = _opt_bool(args, "diagrams") or False
         aliases = _opt_bool(args, "aliases") or False
         theme = _opt_str(args, "theme")
         if theme is not None and theme not in sieve_notes.EXPORT_THEMES:
@@ -1176,6 +1248,10 @@ class ToolLayer:
                 or cover is not None or publisher is not None
                 or rights is not None) and fmt != "epub":
             raise ToolError("invalid_arguments")
+        if diagrams and fmt == "slides":
+            # the slides form carries no diagram switch - the engine's
+            # slides lane renders no mermaid or chart fence
+            raise ToolError("invalid_arguments")
         name = _opt_str(args, "name")
         target, rel = resolve_data(path_arg, self.spaces)
         if target.is_dir():
@@ -1204,7 +1280,8 @@ class ToolLayer:
                                              speaker_notes, footnotes,
                                              highlight, paper, orientation,
                                              margin, author, description,
-                                             cover, publisher, rights)
+                                             cover, publisher, rights,
+                                             diagrams)
             if result.get("error"):
                 # the engine judged the request invalid (the cover
                 # bytes, the book texts): its own word rides the closed
@@ -1231,12 +1308,13 @@ class ToolLayer:
                            tag_pages, date_pages, speaker_notes,
                            footnotes, highlight, paper, orientation,
                            margin, author, description, cover,
-                           publisher, rights) -> dict:
+                           publisher, rights, diagrams=False) -> dict:
         """One engine export into the stage folder: a folder rides the
         vault forms, one note rides the note forms (the note's own
         folder is the vault, so the produced name is the note's).
         Only the provided options ride; the footnotes and the syntax
-        color words ride every form they fit."""
+        color words ride every form they fit, and the diagram switch
+        rides the html and the epub forms alone."""
         if target.is_dir():
             vault = target
             if fmt == "html":
@@ -1263,6 +1341,8 @@ class ToolLayer:
                     options["orientation"] = orientation
                 if margin is not None:
                     options["margin"] = margin
+                if diagrams:
+                    options["diagrams"] = True
                 return _run_engine(lambda: sieve_notes.export_vault(
                     vault, stage, aliases=aliases, **options))
             options = {}
@@ -1282,6 +1362,8 @@ class ToolLayer:
                 options["rights"] = rights
             if margin is not None:
                 options["margin"] = margin
+            if diagrams:
+                options["diagrams"] = True
             return _run_engine(lambda: sieve_notes.export_epub(
                 vault, stage / "notes.epub", aliases=aliases, **options))
         vault = target.parent
@@ -1306,6 +1388,8 @@ class ToolLayer:
                 options["orientation"] = orientation
             if margin is not None:
                 options["margin"] = margin
+            if diagrams:
+                options["diagrams"] = True
             return _run_engine(lambda: sieve_notes.export_html(
                 vault, note_rel, stage, aliases=aliases, **options))
         if fmt == "slides":
@@ -1341,6 +1425,8 @@ class ToolLayer:
             options["rights"] = rights
         if margin is not None:
             options["margin"] = margin
+        if diagrams:
+            options["diagrams"] = True
         return _run_engine(lambda: sieve_notes.export_epub(
             vault, stage / "notes.epub", aliases=aliases, **options))
 
@@ -3013,6 +3099,220 @@ class ToolLayer:
             _finish(real, _base, rel, "file")
             rels.append(rel.as_posix())
         return rels
+
+    # --- list_diagrams ------------------------------------------------------
+
+    def list_diagrams(self, args) -> dict:
+        """The diagram listing: the ` ```mermaid ` and ` ```chart `
+        fences of one note or a note folder, numbered the engine's own
+        way (one 1-based number over both kinds in the note's order,
+        the same count the diagram command's `block` argument rides).
+        The reply carries the fence lines, the closed kind words, the
+        `ok` word of each block and the per-kind notice and error
+        counts alone - the code lines and the labels stay out.  The
+        listing writes nothing."""
+        _reject_unknown(args, {"path"})
+        path_arg = _req_str(args, "path")
+        target, rel = resolve_data(path_arg, self.spaces, need="either")
+        if target.is_dir():
+            if _count_folder_files(target,
+                                   exclude_vault=True) \
+                    > self.spaces.max_files:
+                raise ToolError("too_large")
+            note_rels = [item for item in sieve_notes._walk_vault(
+                target, False)[0] if item.lower().endswith(".md")]
+            cut = len(note_rels) > MAP_REPLY_CAP
+            numbers = (_map_numbers(note_rels) if self.numbered else None)
+            rows = []
+            for item in note_rels[:MAP_REPLY_CAP]:
+                rows.append(self._diagram_row_of_note(
+                    target / item, item, numbers))
+            note_count = len(note_rels)
+        else:
+            if target.suffix.lower() != ".md":
+                raise ToolError("unsupported_type")
+            cut = False
+            numbers = (_map_numbers([rel]) if self.numbered else None)
+            rows = [self._diagram_row_of_note(target, rel, numbers)]
+            note_count = 1
+        total_blocks = sum((row.get("blocks_total")
+                            if row.get("blocks_total") is not None
+                            else len(row.get("blocks") or []))
+                           for row in rows)
+        cut = cut or any(row.get("truncated") for row in rows)
+        payload = {
+            "notes": rows,
+            "ok": True,
+            "path": rel,
+            "tool": "list_diagrams",
+            "totals": {"blocks": total_blocks, "notes": note_count},
+        }
+        if cut:
+            payload["truncated"] = True
+        return payload
+
+    def _diagram_row_of_note(self, path: Path, rel: str, numbers) -> dict:
+        """One note's diagram rows: the fences found and rendered, or
+        the engine's own skip word when the note does not read (the
+        same words the engine's index answers)."""
+        note = self._observe_note(rel, numbers)
+        data, reason = sieve_notes._read_note_bytes(
+            path, self.spaces.max_file_bytes)
+        if reason is not None:
+            return {"note": note, "state": reason}
+        text, decode_reason = sieve_notes._decode_policy(data)
+        if decode_reason is not None:
+            return {"note": note, "state": decode_reason}
+        blocks = [dict(row, lang="mermaid")
+                  for row in sieve_notes.find_mermaid_blocks(text)]
+        blocks += [dict(row, lang="chart")
+                   for row in sieve_notes.find_chart_blocks(text)]
+        blocks.sort(key=lambda row: row["start"])
+        whole = len(blocks)
+        rows = []
+        for index, block in enumerate(blocks[:MAP_REPLY_CAP], start=1):
+            if block["lang"] == "chart":
+                result = _run_engine(
+                    lambda body=block["body"]: sieve_notes.render_chart(body))
+            else:
+                result = _run_engine(
+                    lambda body=block["body"]: sieve_notes.render_mermaid(body))
+            notices = {}
+            for row in result["notices"]:
+                word = row["kind"]
+                notices[word] = notices.get(word, 0) + 1
+            errors = {}
+            for row in result["errors"]:
+                word = row["word"]
+                errors[word] = errors.get(word, 0) + 1
+            rows.append({
+                "end": block["end"],
+                "errors": {word: errors[word] for word in sorted(errors)},
+                "index": index,
+                "lang": block["lang"],
+                "notices": {word: notices[word]
+                            for word in sorted(notices)},
+                "ok": not result["errors"],
+                "start": block["start"],
+            })
+        if whole > MAP_REPLY_CAP:
+            # the whole count rides beside the cut list, the same seat
+            # the observation's totals ride
+            return {"blocks": rows, "blocks_total": whole, "note": note,
+                    "truncated": True}
+        return {"blocks": rows, "note": note}
+
+    # --- render_diagram -----------------------------------------------------
+
+    def render_diagram(self, args) -> dict:
+        """The diagram render: one ` ```mermaid ` or ` ```chart ` block
+        of one note (or one bare code file) drawn as the deterministic
+        SVG into a fresh run folder's handoff/diagram.svg - the
+        originals never change.  The reply carries the engine's own
+        count items, the {kind, line} notice and error rows and the
+        drawn file's name with its size alone; the labels and the code
+        lines stay out.  A render the errors stop writes nothing, and
+        the reply answers ok: false with the exit code the engine's
+        own command answers to the same input."""
+        _reject_unknown(args, {"path", "block", "lang", "name"})
+        path_arg = _req_str(args, "path")
+        block = _opt_int_min1(args, "block")
+        lang = _opt_str(args, "lang")
+        if lang is not None and lang not in DIAGRAM_LANGS:
+            raise ToolError("invalid_arguments")
+        name = _opt_str(args, "name")
+        target, rel = resolve_data(path_arg, self.spaces, need="file")
+        data, reason = sieve_notes._read_note_bytes(
+            target, self.spaces.max_file_bytes)
+        if reason == "too_large":
+            raise ToolError("too_large")
+        if reason is not None:
+            raise ToolError("run_failed")
+        text, decode_reason = sieve_notes._decode_policy(data)
+        if decode_reason is not None:
+            raise ToolError("unsupported_type")
+        code, kind = self._diagram_block_code(text, block or 1)
+        options = {} if lang in (None, "auto") else {"lang": lang}
+        if kind == "chart":
+            result = _run_engine(
+                lambda: sieve_notes.render_chart(code, **options))
+        else:
+            result = _run_engine(
+                lambda: sieve_notes.render_mermaid(code, **options))
+        notices = [{"kind": row["kind"], "line": row["line"]}
+                   for row in result["notices"]]
+        errors = [{"kind": row["word"], "line": row["line"]}
+                  for row in result["errors"]]
+        exit_code = 0 if not result["errors"] and not result["notices"] \
+            else 1
+        payload = {
+            "errors": errors,
+            "exit_code": exit_code,
+            "notices": notices,
+            "ok": result["svg"] is not None,
+            "tool": "render_diagram",
+        }
+        payload.update(self._diagram_count_items(result))
+        if result["svg"] is None:
+            return payload
+        outdir = self.spaces.next_output_dir(name)
+        handoff = outdir / "handoff"
+        handoff.mkdir()
+        svg_bytes = result["svg"].encode("utf-8")
+        final_name = DIAGRAM_OUTPUT_NAME
+        if self.numbered:
+            final_name = "0001.svg"
+        (handoff / final_name).write_bytes(svg_bytes)
+        if self.numbered:
+            _numbered_mapping(outdir, "render_diagram",
+                              {final_name: DIAGRAM_OUTPUT_NAME})
+        payload["files"] = [{"bytes": len(svg_bytes), "name": final_name}]
+        payload["output_dir"] = outdir.name
+        return payload
+
+    @staticmethod
+    def _diagram_block_code(text: str, block: int) -> tuple:
+        """The code and the kind of the block the `block` argument
+        names, counted the engine's own way: one 1-based number over
+        the ` ```mermaid ` and ` ```chart ` fences in the file's order;
+        a file with no fence rides as the bare code (the first
+        non-blank line names the notation, the same rule the engine's
+        diagram command answers)."""
+        blocks = [dict(row, lang="mermaid")
+                  for row in sieve_notes.find_mermaid_blocks(text)]
+        blocks += [dict(row, lang="chart")
+                   for row in sieve_notes.find_chart_blocks(text)]
+        blocks.sort(key=lambda row: row["start"])
+        if blocks:
+            if block < 1 or block > len(blocks):
+                raise ToolError("invalid_arguments",
+                                detail="block_not_found")
+            return blocks[block - 1]["body"], blocks[block - 1]["lang"]
+        nodes, _lines = sieve_notes._parse_document(
+            sieve_notes._normalize_text(text))
+        if any(node["type"] == "code" and not node.get("indented")
+               for node in nodes):
+            raise ToolError("invalid_arguments", detail="block_not_found")
+        first = ""
+        for raw in text.split("\n"):
+            if raw.strip():
+                first = raw.strip()
+                break
+        return text, ("chart" if first.startswith("type:") else "mermaid")
+
+    @staticmethod
+    def _diagram_count_items(result: dict) -> dict:
+        """The engine's own count items (the `--json` field names, one
+        pair per diagram shape)."""
+        if "sections" in result:
+            return {"sections": result["sections"],
+                    "tasks": result["tasks"]}
+        if "entities" in result:
+            return {"entities": result["entities"],
+                    "relations": result["relations"]}
+        if "series" in result:
+            return {"series": result["series"], "points": result["points"]}
+        return {"nodes": result["nodes"], "edges": result["edges"]}
 
 
 def _crowd_config_error():

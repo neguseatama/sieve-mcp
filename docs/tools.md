@@ -50,7 +50,7 @@ Copies a file or a folder into a fresh output folder with the hidden characters 
 
 ## read_handoff
 
-Reads a UTF-8 text file from a previous run's `handoff/` in slices, in token-budget pieces, or through the text diet.
+Reads a UTF-8 text file from a previous run's `handoff/` in slices, in token-budget pieces, or through the text diet; the drawn diagram SVG reads back as the XML text it is.
 
 - Arguments: `path` (required), `offset` (optional), `limit` (optional), `chunk` (optional), `max_tokens` (optional), `diet` (optional)
 - Reply keys: `content`, `next_offset`, `ok`, `path`, `tool`, `total_chars`
@@ -149,7 +149,7 @@ Checks a reply text against a previous run's material and reports which quotes a
 
 ## observe_vault
 
-Observes a note folder without writing anything: the index totals, the link states, the diagnose counts and the per-note findings.
+Observes a note folder without writing anything: the index totals, the link states, the diagnose counts and the per-note findings; the math findings name the engine's own cannot-render words.
 
 - Arguments: `path` (required), `aliases` (optional), `checks` (optional)
 - Reply keys: `counts`, `findings`, `link_states`, `path`, `totals`
@@ -160,9 +160,9 @@ Observes a note folder without writing anything: the index totals, the link stat
 
 ## export_notes
 
-Exports a note folder or one note as `html`, `epub` or `slides` into a run folder's `handoff/`, as the engine wrote it.
+Exports a note folder or one note as `html`, `epub` or `slides` into a run folder's `handoff/`, as the engine wrote it; the `diagrams` switch draws the mermaid and the chart fences as the inline SVGs.
 
-- Arguments: `path` (required), `format` (required), `aliases` (optional), `theme` (optional), `math` (optional), `embeds` (optional), `toc` (optional), `tag_pages` (optional), `date_pages` (optional), `speaker_notes` (optional), `highlight` (optional), `paper` (optional), `orientation` (optional), `margin` (optional), `author` (optional), `description` (optional), `cover` (optional), `publisher` (optional), `rights` (optional), `name` (optional)
+- Arguments: `path` (required), `format` (required), `aliases` (optional), `theme` (optional), `math` (optional), `embeds` (optional), `toc` (optional), `tag_pages` (optional), `date_pages` (optional), `speaker_notes` (optional), `highlight` (optional), `paper` (optional), `orientation` (optional), `margin` (optional), `author` (optional), `description` (optional), `cover` (optional), `publisher` (optional), `rights` (optional), `diagrams` (optional), `name` (optional)
 - Reply keys: `command`, `embeds`, `exit_code`, `files`, `footnotes`, `notes_version`, `ok`, `output_dir`, `path`, `tool`
 - Refusal: `invalid_arguments`
 - Example call:
@@ -322,3 +322,25 @@ Edits the properties of the chosen notes on their copies in a fresh output folde
 - Example call:
 
     {"notes": ["n1.md"], "ops": [{"key": "tags", "op": "list_add", "value": "c"}], "path": "props"}
+
+## list_diagrams
+
+Lists the mermaid and chart fences of a note or a note folder without writing anything: the block numbers the render counts, the fence lines, the kind words and the per-kind notice and error counts.
+
+- Arguments: `path` (required)
+- Reply keys: `notes`, `ok`, `path`, `tool`, `totals`
+- Refusal: `not_found`
+- Example call:
+
+    {"path": "dg"}
+
+## render_diagram
+
+Draws one mermaid or chart block as a deterministic SVG into a fresh output folder's handoff/diagram.svg - the labels ride the file alone, and read_handoff reads it back.
+
+- Arguments: `path` (required), `block` (optional), `lang` (optional), `name` (optional)
+- Reply keys: `errors`, `exit_code`, `files`, `notices`, `ok`, `output_dir`, `points`, `series`, `tool`
+- Refusal: `invalid_arguments` (one engine line rides `detail`)
+- Example call:
+
+    {"path": "dg/plan.md"}

@@ -40,7 +40,8 @@ def _init_and_list(server):
                      "probe_observe", "rearrange_pdf", "ocr_pages",
                      "mask_folder", "verify_anonymization",
                      "diff_versions", "link_tables", "list_properties",
-                     "observe_properties", "edit_properties"]
+                     "observe_properties", "edit_properties",
+                     "list_diagrams", "render_diagram"]
     return listed
 
 
@@ -84,7 +85,8 @@ def test_mct01_sdk_client_full_flow(root_dir, out_dir):
                                  "diff_versions", "link_tables",
                                  "list_properties",
                                  "observe_properties",
-                                 "edit_properties"]
+                                 "edit_properties",
+                                 "list_diagrams", "render_diagram"]
                 for t in listed.tools:
                     assert t.description
                     assert t.input_schema["type"] == "object"
@@ -284,7 +286,7 @@ def test_mct13_real_run_gate_keeps_the_protocol_flow(root_dir, out_dir):
         assert read["structuredContent"]["ok"] is True
         server.send({"jsonrpc": "2.0", "id": 6, "method": "tools/list"})
         listed = server.recv()["result"]
-        assert len(listed["tools"]) == 26
+        assert len(listed["tools"]) == 28
         server.send({"jsonrpc": "2.0", "id": 7, "method": "ping"})
         assert server.recv()["result"] == {}
         rest_out, rest_err = server.finish()
@@ -292,5 +294,52 @@ def test_mct13_real_run_gate_keeps_the_protocol_flow(root_dir, out_dir):
         assert rest_err == b""
         assert (out_dir / out_name / "handoff" /
                 "gate-receipt.json").is_file()
+    finally:
+        server.close()
+
+
+def test_mct13_the_diagram_tools_ride_the_wire(root_dir, out_dir):
+    # the two diagram tools answer over the byte wire the same way the
+    # layer answers: the draw lands in the run's handoff/ and reads
+    # back through the read tool
+    (root_dir / "wire.md").write_text(
+        "```chart\ntype: bar\nlabels: [a, b]\nvalues: [1, 2]\n```\n",
+        encoding="utf-8", newline="\n")
+    server = ServerProc(root_dir, out_dir)
+    try:
+        _init_and_list(server)
+        server.send({"jsonrpc": "2.0", "id": 8, "method": "tools/call",
+                     "params": {"name": "list_diagrams",
+                                "arguments": {"path": "wire.md"}}})
+        body = server.recv()["result"]
+        assert body.get("isError") is not True
+        payload = body["structuredContent"]
+        assert payload["totals"] == {"blocks": 1, "notes": 1}
+        assert payload["notes"][0]["blocks"][0]["lang"] == "chart"
+        server.send({"jsonrpc": "2.0", "id": 9, "method": "tools/call",
+                     "params": {"name": "render_diagram",
+                                "arguments": {"path": "wire.md"}}})
+        body = server.recv()["result"]
+        payload = body["structuredContent"]
+        assert payload["ok"] is True
+        assert payload["series"] == 1 and payload["points"] == 2
+        svg_rel = "%s/handoff/diagram.svg" % payload["output_dir"]
+        assert (out_dir / svg_rel).is_file()
+        server.send({"jsonrpc": "2.0", "id": 10, "method": "tools/call",
+                     "params": {"name": "read_handoff",
+                                "arguments": {"path": svg_rel}}})
+        body = server.recv()["result"]
+        payload = body["structuredContent"]
+        assert payload["ok"] is True
+        assert payload["content"].startswith("<svg ")
+        server.send({"jsonrpc": "2.0", "id": 11, "method": "tools/call",
+                     "params": {"name": "render_diagram",
+                                "arguments": {"path": "wire.md",
+                                              "block": 9}}})
+        body = server.recv()["result"]
+        assert body["structuredContent"]["detail"] == "block_not_found"
+        rest_out, rest_err = server.finish()
+        assert b"chart" not in rest_out
+        assert rest_err == b""
     finally:
         server.close()

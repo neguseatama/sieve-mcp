@@ -1,5 +1,5 @@
 """The ``--self-check`` auxiliary command: the whole flow in one
-process - the protocol handshake, the tool list, the twenty-six tools over
+process - the protocol handshake, the tool list, the twenty-eight tools over
 bundled samples, and the standard error forms - with the exit contract
 0 (all matched) / 1 (a difference) / 2 (the check could not run)."""
 
@@ -2140,6 +2140,253 @@ def _run_version_checks(runner) -> None:
         "the comparison and the property tools changed the originals")
 
 
+def _build_diagram_fixture(base: Path) -> Path:
+    """The sample the two diagram tools and the math findings ride:
+    one gantt note, one three-fence note (the chart bar, the state
+    diagram and the flowchart), one ER note, and the math note whose
+    expressions the engine's closed words answer."""
+    root = base / "diagrams"
+    dg = root / "dg"
+    dg.mkdir(parents=True)
+    (dg / "plan.md").write_text(
+        "# 計画\n\n```mermaid\ngantt\ntitle Plan\ndateFormat YYYY-MM-DD\n"
+        "section A\nDesign :a1, 2026-01-05, 5d\nBuild :after a1, 7d\n"
+        "section B\nTest :crit, 2026-01-20, 3d\n```\n",
+        encoding="utf-8", newline="\n")
+    (dg / "figs.md").write_text(
+        "# 図\n\n```chart\ntype: bar\nlabels: [1月, 2月, 3月]\n"
+        "values: [12, 18, 9]\n```\n\n```mermaid\nstateDiagram-v2\n"
+        "[*] --> Idle\nIdle --> Running : start\n```\n\n"
+        "```mermaid\nflowchart LR\nA --> B\n```\n",
+        encoding="utf-8", newline="\n")
+    (dg / "er.md").write_text(
+        "```mermaid\nerDiagram\nCUSTOMER ||--o{ ORDER : places\n"
+        "ORDER ||--|{ ITEM : contains\nCUSTOMER {\nstring name\n"
+        "int id PK\n}\n```\n", encoding="utf-8", newline="\n")
+    (root / "math").mkdir()
+    (root / "math" / "a.md").write_text(
+        "# a\n\nInline $\\frac{a}{b}$ and $\\foo{x}$ here.\n\n$$\n"
+        "\\textcolor{red}{x}\n$$\n\n$$\n\\begin{align}a&=b\\end{align}\n"
+        "$$\n", encoding="utf-8", newline="\n")
+    (dg / "broken.md").write_text(
+        "```mermaid\ngantt\ndateFormat YYYY-MM-DD\nTask :2026-13-40, 5d\n"
+        "```\n", encoding="utf-8", newline="\n")
+    return root
+
+
+def _run_diagram_checks(runner) -> None:
+    """The two diagram tools and the math findings over their sample:
+    the listing answers the fence lines and the closed words alone,
+    the render writes the SVG into the run's handoff/ and answers the
+    engine's own count items, the math findings name the engine's own
+    cannot-render words, and the reply never carries a label, a code
+    line or a command name the note wrote."""
+    before = _tree_digest(runner.spaces.roots[0])
+
+    listed = runner.request({
+        "jsonrpc": "2.0", "id": 120, "method": "tools/call",
+        "params": {"name": "list_diagrams",
+                   "arguments": {"path": "dg"}},
+    })
+    payload = (listed.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("ok") is True, "list_diagrams: the run "
+                  "failed")
+    rows = {row.get("note"): row for row in (payload.get("notes") or [])}
+    runner.expect(set(rows) == {"broken.md", "er.md", "figs.md",
+                                "plan.md"},
+                  "list_diagrams: the note rows do not match the sample")
+    runner.expect((payload.get("totals") or {})
+                  == {"blocks": 6, "notes": 4},
+                  "list_diagrams: the totals do not match the sample")
+    blocks = (rows.get("figs.md") or {}).get("blocks") or []
+    runner.expect(
+        [(b.get("index"), b.get("lang"), b.get("start"), b.get("end"),
+          b.get("ok")) for b in blocks]
+        == [(1, "chart", 3, 7, True), (2, "mermaid", 9, 13, True),
+            (3, "mermaid", 15, 18, True)],
+        "list_diagrams: the fence rows do not match the sample")
+    runner.expect(all(b.get("notices") == {} and b.get("errors") == {}
+                      for b in blocks),
+                  "list_diagrams: the counts do not ride empty")
+    blocks = (rows.get("plan.md") or {}).get("blocks") or []
+    runner.expect(len(blocks) == 1 and blocks[0].get("lang") == "mermaid"
+                  and blocks[0].get("start") == 3
+                  and blocks[0].get("end") == 12,
+                  "list_diagrams: the gantt fence row does not match")
+    blocks = (rows.get("broken.md") or {}).get("blocks") or []
+    runner.expect(
+        len(blocks) == 1 and blocks[0].get("ok") is False
+        and blocks[0].get("notices") == {}
+        and blocks[0].get("errors") == {"bad_date": 1},
+        "list_diagrams: the stopped block does not carry the count")
+    blob = json.dumps(payload, ensure_ascii=False)
+    runner.expect(all(word not in blob for word in ("gantt", "Design",
+                                                    "Build", "Test",
+                                                    "flowchart")),
+                  "list_diagrams: a code line entered the reply")
+
+    one = runner.request({
+        "jsonrpc": "2.0", "id": 121, "method": "tools/call",
+        "params": {"name": "list_diagrams",
+                   "arguments": {"path": "dg/figs.md"}},
+    })
+    payload = (one.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("ok") is True
+                  and (payload.get("totals") or {})
+                  == {"blocks": 3, "notes": 1},
+                  "list_diagrams: the single note does not answer")
+    missing = runner.request({
+        "jsonrpc": "2.0", "id": 122, "method": "tools/call",
+        "params": {"name": "list_diagrams",
+                   "arguments": {"path": "dg/missing.md"}},
+    })
+    payload = (missing.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("code") == "not_found",
+                  "list_diagrams: the missing note does not answer the "
+                  "closed word")
+
+    def _call_diagram(identifier, arguments):
+        answer = runner.request({
+            "jsonrpc": "2.0", "id": identifier, "method": "tools/call",
+            "params": {"name": "render_diagram", "arguments": arguments},
+        })
+        return (answer.get("result") or {}).get(
+            "structuredContent") or {}
+
+    first = _call_diagram(123, {"path": "dg/plan.md"})
+    runner.expect(first.get("ok") is True
+                  and first.get("sections") == 2 and first.get("tasks") == 3,
+                  "render_diagram: the gantt counts do not match")
+    runner.expect(first.get("exit_code") == 0
+                  and first.get("notices") == [] and first.get("errors") == [],
+                  "render_diagram: the clean render does not answer the "
+                  "clean words")
+    files = first.get("files") or []
+    runner.expect(len(files) == 1
+                  and files[0].get("name") == "diagram.svg"
+                  and isinstance(files[0].get("bytes"), int)
+                  and files[0].get("bytes") > 0,
+                  "render_diagram: the drawn file does not ride")
+    run1 = first.get("output_dir")
+    svg1 = (runner.spaces.out / run1 / "handoff" / "diagram.svg"
+            ).read_bytes()
+    runner.expect(svg1.startswith(b"<svg ") and b'role="img"' in svg1,
+                  "render_diagram: the drawn file is not the SVG")
+    second = _call_diagram(124, {"path": "dg/plan.md"})
+    svg2 = (runner.spaces.out / (second.get("output_dir") or "")
+            / "handoff" / "diagram.svg").read_bytes()
+    runner.expect(svg1 == svg2,
+                  "render_diagram: the same input drew different bytes")
+    blob = json.dumps({k: v for k, v in first.items()}, ensure_ascii=False)
+    runner.expect(all(word not in blob for word in ("Design", "Build",
+                                                    "Test", "Plan")),
+                  "render_diagram: a label entered the reply")
+
+    # the labels ride the SVG file alone; the read tool hands the XML
+    # text back, the diet and the budget pieces stay out of it
+    read = runner.request({
+        "jsonrpc": "2.0", "id": 125, "method": "tools/call",
+        "params": {"name": "read_handoff",
+                   "arguments": {"path": "%s/handoff/diagram.svg" % run1,
+                                 "diet": True, "max_tokens": 100,
+                                 "chunk": 1}},
+    })
+    payload = (read.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("ok") is True
+                  and payload.get("content") == svg1.decode("utf-8"),
+                  "read_handoff: the drawn SVG does not read back as it "
+                  "is")
+    runner.expect(payload.get("chunk") is None,
+                  "read_handoff: the budget pieces did not stay out of "
+                  "the SVG read")
+
+    named = _call_diagram(126, {"path": "dg/plan.md", "name": "dg-run"})
+    runner.expect(named.get("ok") is True
+                  and named.get("output_dir") == "dg-run",
+                  "render_diagram: the chosen name does not ride")
+    again = _call_diagram(127, {"path": "dg/plan.md", "name": "dg-run"})
+    runner.expect(again.get("ok") is False
+                  and again.get("code") == "invalid_arguments"
+                  and again.get("detail")
+                  == "The output name already exists.",
+                  "render_diagram: the existing name does not answer the "
+                  "fixed sentence")
+    far = _call_diagram(128, {"path": "dg/figs.md", "block": 9})
+    runner.expect(far.get("ok") is False
+                  and far.get("code") == "invalid_arguments"
+                  and far.get("detail") == "block_not_found",
+                  "render_diagram: the missing block does not answer the "
+                  "engine's word")
+    runner.expect((runner.spaces.out / "dg-run" / "handoff"
+                   / "diagram.svg").is_file(),
+                  "render_diagram: the named run lost its file")
+    failed = _call_diagram(129, {"path": "dg/broken.md"})
+    runner.expect(failed.get("ok") is False
+                  and failed.get("exit_code") == 1
+                  and "files" not in failed
+                  and "output_dir" not in failed,
+                  "render_diagram: the stopped render does not answer "
+                  "ok: false with no file")
+    runner.expect(
+        [(e.get("kind"), e.get("line")) for e in (failed.get("errors")
+                                                  or [])]
+        == [("bad_date", 3)],
+        "render_diagram: the stopped render does not carry the error "
+        "rows")
+
+    observed = runner.request({
+        "jsonrpc": "2.0", "id": 130, "method": "tools/call",
+        "params": {"name": "observe_vault",
+                   "arguments": {"path": "math", "checks": ["math"]}},
+    })
+    payload = (observed.get("result") or {}).get("structuredContent") or {}
+    runner.expect((payload.get("counts") or {})
+                  .get("math_not_rendered") == 3,
+                  "observe_vault: the math counts do not match the "
+                  "sample")
+    math_rows = [row for row in (payload.get("findings") or [])
+                 if row.get("kind") == "math_not_rendered"]
+    runner.expect(
+        [(row.get("line"), row.get("reason"), row.get("command"))
+         for row in math_rows]
+        == [(3, "unsupported_command", "other"),
+            (5, "unsupported_command", "textcolor"),
+            (9, "unsupported_environment", "other")],
+        "observe_vault: the math findings do not match the sample")
+    blob = json.dumps(payload, ensure_ascii=False)
+    runner.expect("foo" not in blob and "align" not in blob,
+                  "observe_vault: a command name the note wrote entered "
+                  "the reply")
+
+    exported = runner.request({
+        "jsonrpc": "2.0", "id": 131, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "dg", "format": "html",
+                                 "diagrams": True}},
+    })
+    payload = (exported.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("ok") is True,
+                  "export_notes: the diagram export failed")
+    html_dir = runner.spaces.out / (payload.get("output_dir") or "")
+    pages = list(html_dir.rglob("*.html"))
+    runner.expect(sum(1 for p in pages
+                      if b"<svg" in p.read_bytes()) == 3,
+                  "export_notes: the drawn diagrams did not ride the "
+                  "pages")
+    slides = runner.request({
+        "jsonrpc": "2.0", "id": 132, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "dg/plan.md", "format": "slides",
+                                 "diagrams": True}},
+    })
+    payload = (slides.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("code") == "invalid_arguments",
+                  "export_notes: the slides form takes no diagram switch")
+
+    runner.expect(_tree_digest(runner.spaces.roots[0]) == before,
+                  "the diagram tools changed the originals")
+
+
 def _run() -> tuple:
     runner = None
     try:
@@ -2177,7 +2424,7 @@ def _run() -> tuple:
                                or [])]
             runner.expect(
                 names == [t["name"] for t in TOOL_DEFS],
-                "tools/list: the tool list does not match the twenty-six "
+                "tools/list: the tool list does not match the twenty-eight "
                 "tools")
 
             prepared = runner.request({
@@ -2631,10 +2878,25 @@ def _run() -> tuple:
                 version_runner.close()
             if version_runner.problems:
                 raise _Difference(version_runner.problems)
+
+            # the two diagram tools and the math findings ride their
+            # own sample root, so the established checks above keep
+            # theirs
+            diagram_root = _build_diagram_fixture(base)
+            diagram_out = base / "diagram-out"
+            diagram_out.mkdir()
+            diagram_runner = _Runner(
+                Spaces([str(diagram_root)], str(diagram_out)))
+            try:
+                _run_diagram_checks(diagram_runner)
+            finally:
+                diagram_runner.close()
+            if diagram_runner.problems:
+                raise _Difference(diagram_runner.problems)
             return (runner.checks + notes_runner.checks
                     + submissions_runner.checks + probe_runner.checks
                     + pdf_runner.checks + mask_runner.checks
-                    + version_runner.checks,
+                    + version_runner.checks + diagram_runner.checks,
                     first_dir)
     finally:
         if runner is not None:

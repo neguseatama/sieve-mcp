@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.13.0] - 2026-12-24
+
+### Added
+- **`list_diagrams`**: lists the mermaid and chart fences of one note
+  or a note folder without writing anything; every block rides the
+  one-based number the render counts, the fence lines, the kind word,
+  the ok word and the per-kind notice and error counts - no code line
+  and no label enters the reply.
+- **`render_diagram`**: draws one mermaid or chart block (or one bare
+  code file) as a deterministic SVG into a fresh output folder's
+  `handoff/diagram.svg`; the reply carries the engine's own count
+  items, the {kind, line} notice and error rows and the drawn file's
+  name with its size, the labels ride the SVG file alone, and a
+  render the errors stop writes nothing.
+- The drawn diagram SVG reads back through `read_handoff` as the XML
+  text it is (the diet and the budget pieces stay out of it).
+
+### Changed
+- The vault observation (`observe_vault`) accepts the `mermaid`,
+  `math` and `chart` checks beside the established ones, and the math
+  findings answer the reason word and the command name the engine's
+  own cannot-render list names - every other name bundles into the
+  one `other` word.
+- The export (`export_notes`) takes the `diagrams` switch on the html
+  and the epub forms, which draws the mermaid and the chart fences as
+  the inline SVGs (the slides form takes none).
+- Every writing tool answers the fixed sentence
+  `The output name already exists.` in the reply's `detail` field
+  when the chosen output name is taken, and the dependency floor
+  moves to `sieve-notes>=0.31.0,<1` (the engines the diagram tools
+  and the math findings call); `--self-check` walks the two diagram
+  tools, the math findings, the SVG read-back and the diagram exports
+  beside the established flow (228 checks).
+
 ## [0.12.0] - 2026-12-23
 
 ### Added

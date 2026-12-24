@@ -467,7 +467,7 @@ def test_mct27_the_errors_stay_the_fixed_sentences(root_dir, out_dir):
 
 # --- MC-T28: the registry of the tools ---------------------------------
 
-def test_mct28_the_registry_carries_the_twenty_six_tools():
+def test_mct28_the_registry_carries_the_twenty_eight_tools():
     from sieve_mcp_server.protocol import TOOL_DEFS
     names = [t["name"] for t in TOOL_DEFS]
     assert names == ["prepare_for_sharing", "read_handoff",
@@ -482,7 +482,8 @@ def test_mct28_the_registry_carries_the_twenty_six_tools():
                      "mask_folder", "verify_anonymization",
                      "diff_versions", "link_tables",
                      "list_properties", "observe_properties",
-                     "edit_properties"]
+                     "edit_properties",
+                     "list_diagrams", "render_diagram"]
 
 
 def test_mct28_the_new_schemas_are_closed_and_the_old_ones_unmoved():
@@ -522,7 +523,16 @@ def test_mct28_the_new_schemas_are_closed_and_the_old_ones_unmoved():
                                          "orientation", "margin",
                                          "author", "description",
                                          "cover", "publisher",
-                                         "rights"}
+                                         "rights", "diagrams"}
+    listing = by_name["list_diagrams"]["inputSchema"]
+    assert listing["required"] == ["path"]
+    assert listing["additionalProperties"] is False
+    assert set(listing["properties"]) == {"path"}
+    render = by_name["render_diagram"]["inputSchema"]
+    assert render["required"] == ["path"]
+    assert render["additionalProperties"] is False
+    assert set(render["properties"]) == {"path", "block", "lang",
+                                         "name"}
     # the old tool shapes keep their argument sets
     assert set(by_name["prepare_for_sharing"]["inputSchema"]
                ["properties"]) == {"path", "name", "same_value"}

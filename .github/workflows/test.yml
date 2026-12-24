@@ -50,6 +50,17 @@ jobs:
           smoke-venv/bin/python -m pip install dist/*.whl
           smoke-venv/bin/sieve-mcp-server --self-check
 
+      - name: Wheel feature check (the diagram tools run from the installed wheel)
+        if: runner.os == 'Linux' && matrix.python-version == '3.12'
+        run: |
+          mkdir -p "$RUNNER_TEMP/wheel-diagrams/tests"
+          cp tests/test_diagram_tools.py tests/helpers.py \
+            tests/conftest.py "$RUNNER_TEMP/wheel-diagrams/tests/"
+          smoke-venv/bin/python -m pip install pytest
+          cd "$RUNNER_TEMP/wheel-diagrams"
+          "$GITHUB_WORKSPACE/smoke-venv/bin/python" -m pytest \
+            tests/test_diagram_tools.py -v
+
   commit-messages:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'

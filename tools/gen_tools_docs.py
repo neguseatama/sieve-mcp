@@ -61,9 +61,11 @@ WHAT = {
     "read_handoff": {
         "en": "Reads a UTF-8 text file from a previous run's `handoff/` "
               "in slices, in token-budget pieces, or through the text "
-              "diet.",
+              "diet; the drawn diagram SVG reads back as the XML text "
+              "it is.",
         "ja": "前の実行の `handoff/` の UTF-8 のテキストを、区切って・"
-              "予算の塊で・ダイエットを通して読む。",
+              "予算の塊で・ダイエットを通して読む。描いた図の SVG は、"
+              "XML の文字のまま読み返せる。",
     },
     "observe_hidden_text": {
         "en": "Observes a file or a folder for hidden and invisible "
@@ -127,17 +129,21 @@ WHAT = {
     "observe_vault": {
         "en": "Observes a note folder without writing anything: the "
               "index totals, the link states, the diagnose counts and "
-              "the per-note findings.",
+              "the per-note findings; the math findings name the "
+              "engine's own cannot-render words.",
         "ja": "ノートのフォルダを何も書かずに観測する。索引の合計・リンク"
-              "の状態・診断の件数・ノートごとの検出。",
+              "の状態・診断の件数・ノートごとの検出。数式の検出は、"
+              "エンジンが描けないと決めた語で答える。",
     },
     "export_notes": {
         "en": "Exports a note folder or one note as `html`, `epub` or "
               "`slides` into a run folder's `handoff/`, as the engine "
-              "wrote it.",
+              "wrote it; the `diagrams` switch draws the mermaid and "
+              "the chart fences as the inline SVGs.",
         "ja": "ノートのフォルダまたは 1 ノートを `html`・`epub`・`slides` "
               "で、実行フォルダの `handoff/` へエンジンが書いたまま書き"
-              "出す。",
+              "出す。`diagrams` を付けると、mermaid と chart の囲みを "
+              "SVG として描き込む。",
     },
     "list_vault_tags": {
         "en": "Maps the tags of a note folder without writing "
@@ -235,6 +241,24 @@ WHAT = {
         "ja": "選んだノートのプロパティを、コピーに対して編集する。コピー"
               "は新しい出力フォルダにでき、原本は 1 バイトも変わらない。",
     },
+    "list_diagrams": {
+        "en": "Lists the mermaid and chart fences of a note or a note "
+              "folder without writing anything: the block numbers the "
+              "render counts, the fence lines, the kind words and the "
+              "per-kind notice and error counts.",
+        "ja": "ノートまたはノートのフォルダの mermaid・chart の囲みを、"
+              "何も書かずに一覧にする。描画が数える番号・囲みの行・種類の"
+              "語・通知と誤りの件数。",
+    },
+    "render_diagram": {
+        "en": "Draws one mermaid or chart block as a deterministic SVG "
+              "into a fresh output folder's handoff/diagram.svg - the "
+              "labels ride the file alone, and read_handoff reads it "
+              "back.",
+        "ja": "mermaid か chart の囲み 1 つを、決定的な SVG として新しい"
+              "出力フォルダの `handoff/diagram.svg` に描く。ラベルは"
+              "ファイルの中だけに乗り、`read_handoff` で読み返せる。",
+    },
 }
 
 # The minimal call examples (hand-written): one arguments object per
@@ -287,6 +311,8 @@ CALLS = {
     "edit_properties": {"path": "props", "notes": ["n1.md"],
                         "ops": [{"op": "list_add", "key": "tags",
                                  "value": "c"}]},
+    "list_diagrams": {"path": "dg"},
+    "render_diagram": {"path": "dg/plan.md"},
 }
 
 # The refusal scenarios (hand-written, deterministic on every system):
@@ -330,6 +356,8 @@ REFUSALS = {
     "edit_properties": {"path": "props", "notes": ["missing.md"],
                         "ops": [{"op": "list_add", "key": "tags",
                                  "value": "c"}]},
+    "list_diagrams": {"path": "missing"},
+    "render_diagram": {"path": "dg/plan.md", "block": 9},
 }
 
 # The measured success calls: one minimal call per tool over the
@@ -377,6 +405,8 @@ SUCCESS = {
     "edit_properties": {"path": "props", "notes": ["n1.md"],
                         "ops": [{"op": "rename_key", "key": "title",
                                  "new_key": "name"}]},
+    "list_diagrams": {"path": "dg"},
+    "render_diagram": {"path": "dg/plan.md"},
 }
 
 HEAD = {
@@ -666,6 +696,15 @@ def _sample_tree(root: Path) -> None:
     (props / "properties-bad.json").write_text(
         '{"status": {"type": "string"}}\n', encoding="utf-8",
         newline="\n")
+    # the diagram note the two diagram tools ride: one chart fence (the
+    # first block) and one mermaid fence (the second)
+    dg = root / "dg"
+    dg.mkdir()
+    (dg / "plan.md").write_text(
+        "# 図\n\n```chart\ntype: bar\nlabels: [1月, 2月, 3月]\n"
+        "values: [12, 18, 9]\n```\n\n```mermaid\nstateDiagram-v2\n"
+        "[*] --> Idle\nIdle --> [*]\n```\n",
+        encoding="utf-8", newline="\n")
     # the Word document the observation's office kinds ride: one
     # comment (the anchor rides the body), one tracked insertion and
     # two core properties - the comment text stays out of every reply
