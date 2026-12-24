@@ -1,5 +1,6 @@
 """The release text and the shipped code agree: the wheel unpacks and
-its registry answers twenty-six tools, and every tool, argument, reply
+its registry answers twenty-eight tools, and every tool, argument,
+reply
 key and word the CHANGELOG's newest section and the sixteen tool
 chapters of the docs name exists in the shipped registry, the argument
 schemas, the live replies or the engine's own vocabulary."""
@@ -25,7 +26,8 @@ NEW_TOOLS = ("observe_vault", "export_notes",
              "probe_observe", "rearrange_pdf", "ocr_pages",
              "mask_folder", "verify_anonymization",
              "diff_versions", "link_tables", "list_properties",
-             "observe_properties", "edit_properties")
+             "observe_properties", "edit_properties",
+             "list_diagrams", "render_diagram")
 PAGE_TOOLS = ("rearrange_pdf", "ocr_pages")
 CLI_FLAGS = {"--root", "--out", "--numbered-names", "--self-check",
              "--print-config", "--max-read-chars", "--max-file-bytes",
@@ -80,8 +82,14 @@ FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                "auto", "handoff/diff.json", "handoff/props-ops.json",
                "diff.json", "props-ops.json",
                # the newest release's dependency floors
-               "sieve-notes>=0.27.0,<1", "sieve-tray>=2.37.0,<3",
+               "sieve-notes>=0.31.0,<1", "sieve-tray>=2.37.0,<3",
                "sieve-referee>=1.7.0,<2",
+               # the diagram tools' fixed file name, the fixed detail
+               # sentence and the one word that bundles the command
+               # names outside the engine's cannot-render list
+               "handoff/diagram.svg", "diagram.svg",
+               "The output name already exists.",
+               "other",
                # the generated listing's own paths, which the README
                # and the CHANGELOG link
                "docs/tools.md", "docs/tools.ja.md"}
@@ -325,6 +333,32 @@ def _live_reply_keys(tmp: Path) -> set:
                     {"path": "props",
                      "ops": [{"op": "list_add", "key": "tags",
                               "value": "c"}]}))
+    # the diagram tools ride their own sample: one chart fence, one
+    # state-diagram fence and one math note
+    dg = root / "dg"
+    dg.mkdir()
+    (dg / "plan.md").write_text(
+        "```chart\ntype: bar\nlabels: [a, b]\nvalues: [1, 2]\n```\n\n"
+        "```mermaid\nstateDiagram-v2\n[*] --> Idle\nIdle --> [*]\n```\n",
+        encoding="utf-8")
+    (dg / "broken.md").write_text(
+        "```mermaid\ngantt\ndateFormat YYYY-MM-DD\n"
+        "Task :2026-13-40, 5d\n```\n", encoding="utf-8")
+    (dg / "math.md").write_text(
+        "Inline $\\frac{a}{b}$ and $\\foo{x}$ here.\n\n$$\n"
+        "\\textcolor{red}{x}\n$$\n", encoding="utf-8")
+    walk(layer.call("list_diagrams", {"path": "dg"}))
+    walk(layer.call("list_diagrams", {"path": "dg/plan.md"}))
+    walk(layer.call("render_diagram", {"path": "dg/plan.md"}))
+    walk(layer.call("render_diagram", {"path": "dg/plan.md",
+                                       "block": 2}))
+    walk(layer.call("render_diagram", {"path": "dg/broken.md"}))
+    walk(layer.call("render_diagram", {"path": "dg/plan.md",
+                                       "lang": "en", "name": "dg-run"}))
+    walk(layer.call("observe_vault", {"path": "dg",
+                                      "checks": ["math"]}))
+    walk(layer.call("export_notes", {"path": "dg", "format": "html",
+                                     "diagrams": True}))
 
     def walk_refusal(call):
         # the refusals ride the raised closed word with the engine's
@@ -367,6 +401,14 @@ def _live_reply_keys(tmp: Path) -> set:
         {"path": "props", "notes": ["missing.md"],
          "ops": [{"op": "list_add", "key": "tags",
                   "value": "c"}]}))
+    # the diagram refusals: the missing path, the missing block (the
+    # engine's own word rides the detail field) and the language word
+    walk_refusal(lambda: layer.call(
+        "render_diagram", {"path": "dg/missing.md"}))
+    walk_refusal(lambda: layer.call(
+        "render_diagram", {"path": "dg/plan.md", "block": 9}))
+    walk_refusal(lambda: layer.call(
+        "render_diagram", {"path": "dg/plan.md", "lang": "fr"}))
     return keys
 
 
@@ -426,17 +468,17 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     sdist_registry = _registry_of(_unpacked_sdist(tmp_path))
     assert sdist_registry["names"] == registry["names"]
     assert sdist_registry["schemas"] == registry["schemas"]
-    # the registry's tail carries the two page tools, the masking and
-    # the verification, and the five new tools, the seven additions
-    # before them stay in their own order
-    assert registry["names"][-5:] == ["diff_versions", "link_tables",
-                                      "list_properties",
-                                      "observe_properties",
-                                      "edit_properties"]
-    assert registry["names"][-7:-5] == ["mask_folder",
-                                        "verify_anonymization"]
-    assert registry["names"][-9:-7] == list(PAGE_TOOLS)
-    assert registry["names"][:-9][-7:] == list(NEW_TOOLS[:-9])
+    # the registry's tail carries the two diagram tools, the five
+    # additions before them stay in their own order
+    assert registry["names"][-2:] == ["list_diagrams",
+                                      "render_diagram"]
+    assert registry["names"][-7:-2] == ["diff_versions",
+                                        "link_tables",
+                                        "list_properties",
+                                        "observe_properties",
+                                        "edit_properties"]
+    assert registry["names"][-11:-9] == list(PAGE_TOOLS)
+    assert registry["names"][:-11][-7:] == list(NEW_TOOLS[:-11])
     schemas = registry["schemas"]
     live_keys = _live_reply_keys(tmp_path)
     engine_words = set(sieve_notes.DIAGNOSE_CHECKS) \
@@ -478,11 +520,9 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     text = _section_text(tmp_path)
     tokens = set(re.findall(r"`([^`]+)`", text))
     # the newest section names the newest additions
-    assert {"diff_versions", "link_tables", "list_properties",
-            "observe_properties", "edit_properties",
-            "observe_hidden_text", "mask_folder",
-            "sieve-notes>=0.27.0,<1", "sieve-tray>=2.37.0,<3",
-            "sieve-referee>=1.7.0,<2"} <= tokens
+    assert {"list_diagrams", "render_diagram", "handoff/diagram.svg",
+            "The output name already exists.",
+            "sieve-notes>=0.31.0,<1"} <= tokens
     # the other way around: the chapters of the docs name every
     # argument the shipped schemas carry for the new tools
     for name in NEW_TOOLS:

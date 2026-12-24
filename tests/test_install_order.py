@@ -13,7 +13,7 @@ from pathlib import Path
 from test_package import _build_wheel
 
 # the floors the server declares (the same four the pyproject carries)
-FLOORS = ("sieve-tray==2.37.0", "sieve-notes==0.27.0",
+FLOORS = ("sieve-tray==2.37.0", "sieve-notes==0.31.0",
           "sieve-referee==1.7.0", "sieve-probe==0.6.0")
 
 
@@ -65,7 +65,7 @@ def _check_engines(venv_path: Path) -> dict:
     assert answer["crowd_link"] is True, answer
     assert answer["redact_version"] == "0.14.0", answer
     assert answer["crowd_version"] == "0.11.0", answer
-    assert answer["notes_version"] >= "0.27.0", answer
+    assert answer["notes_version"] >= "0.31.0", answer
     assert answer["referee_version"] == "1.7.0", answer
     assert answer["tray_version"] >= "2.37.0", answer
     return answer
@@ -87,7 +87,7 @@ def test_the_wheel_install_carries_the_new_engines(tmp_path):
                        "  'sieve-probe')}))")
     versions = json.loads(answer)
     assert versions["sieve-tray"] >= "2.37.0"
-    assert versions["sieve-notes"] >= "0.27.0"
+    assert versions["sieve-notes"] >= "0.31.0"
     assert versions["sieve-referee"] >= "1.7.0"
 
 

@@ -162,7 +162,8 @@ def test_the_sixteen_established_tools_answer_the_060_bytes(tmp_path):
         assert names_new[len(names_old):] == [
             "probe_observe", "rearrange_pdf", "ocr_pages", "mask_folder",
             "verify_anonymization", "diff_versions", "link_tables",
-            "list_properties", "observe_properties", "edit_properties"]
+            "list_properties", "observe_properties", "edit_properties",
+            "list_diagrams", "render_diagram"]
 
         request_id = 10
         prepared = None
