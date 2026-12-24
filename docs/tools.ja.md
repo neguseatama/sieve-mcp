@@ -49,7 +49,7 @@ root の中だけを読み、出力フォルダの下だけに書く。応答は
 
 ## read_handoff
 
-前の実行の `handoff/` の UTF-8 のテキストを、区切って・予算の塊で・ダイエットを通して読む。
+前の実行の `handoff/` の UTF-8 のテキストを、区切って・予算の塊で・ダイエットを通して読む。描いた図の SVG は、XML の文字のまま読み返せる。
 
 - 引数: `path`（必須）・`offset`（省略可）・`limit`（省略可）・`chunk`（省略可）・`max_tokens`（省略可）・`diet`（省略可）
 - 応答の鍵: `content`・`next_offset`・`ok`・`path`・`tool`・`total_chars`
@@ -148,7 +148,7 @@ handoff の markdown・テキストのブロックの種類・見出し・部分
 
 ## observe_vault
 
-ノートのフォルダを何も書かずに観測する。索引の合計・リンクの状態・診断の件数・ノートごとの検出。
+ノートのフォルダを何も書かずに観測する。索引の合計・リンクの状態・診断の件数・ノートごとの検出。数式の検出は、エンジンが描けないと決めた語で答える。
 
 - 引数: `path`（必須）・`aliases`（省略可）・`checks`（省略可）
 - 応答の鍵: `counts`・`findings`・`link_states`・`path`・`totals`
@@ -159,9 +159,9 @@ handoff の markdown・テキストのブロックの種類・見出し・部分
 
 ## export_notes
 
-ノートのフォルダまたは 1 ノートを `html`・`epub`・`slides` で、実行フォルダの `handoff/` へエンジンが書いたまま書き出す。
+ノートのフォルダまたは 1 ノートを `html`・`epub`・`slides` で、実行フォルダの `handoff/` へエンジンが書いたまま書き出す。`diagrams` を付けると、mermaid と chart の囲みを SVG として描き込む。
 
-- 引数: `path`（必須）・`format`（必須）・`aliases`（省略可）・`theme`（省略可）・`math`（省略可）・`embeds`（省略可）・`toc`（省略可）・`tag_pages`（省略可）・`date_pages`（省略可）・`speaker_notes`（省略可）・`highlight`（省略可）・`paper`（省略可）・`orientation`（省略可）・`margin`（省略可）・`author`（省略可）・`description`（省略可）・`cover`（省略可）・`publisher`（省略可）・`rights`（省略可）・`name`（省略可）
+- 引数: `path`（必須）・`format`（必須）・`aliases`（省略可）・`theme`（省略可）・`math`（省略可）・`embeds`（省略可）・`toc`（省略可）・`tag_pages`（省略可）・`date_pages`（省略可）・`speaker_notes`（省略可）・`highlight`（省略可）・`paper`（省略可）・`orientation`（省略可）・`margin`（省略可）・`author`（省略可）・`description`（省略可）・`cover`（省略可）・`publisher`（省略可）・`rights`（省略可）・`diagrams`（省略可）・`name`（省略可）
 - 応答の鍵: `command`・`embeds`・`exit_code`・`files`・`footnotes`・`notes_version`・`ok`・`output_dir`・`path`・`tool`
 - 断り: `invalid_arguments`
 - 呼び出し例:
@@ -321,3 +321,25 @@ PDF のページや PNG・JPEG の画像を、OS 標準の文字認識でテキ�
 - 呼び出し例:
 
     {"notes": ["n1.md"], "ops": [{"key": "tags", "op": "list_add", "value": "c"}], "path": "props"}
+
+## list_diagrams
+
+ノートまたはノートのフォルダの mermaid・chart の囲みを、何も書かずに一覧にする。描画が数える番号・囲みの行・種類の語・通知と誤りの件数。
+
+- 引数: `path`（必須）
+- 応答の鍵: `notes`・`ok`・`path`・`tool`・`totals`
+- 断り: `not_found`
+- 呼び出し例:
+
+    {"path": "dg"}
+
+## render_diagram
+
+mermaid か chart の囲み 1 つを、決定的な SVG として新しい出力フォルダの `handoff/diagram.svg` に描く。ラベルはファイルの中だけに乗り、`read_handoff` で読み返せる。
+
+- 引数: `path`（必須）・`block`（省略可）・`lang`（省略可）・`name`（省略可）
+- 応答の鍵: `errors`・`exit_code`・`files`・`notices`・`ok`・`output_dir`・`points`・`series`・`tool`
+- 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
+- 呼び出し例:
+
+    {"path": "dg/plan.md"}
