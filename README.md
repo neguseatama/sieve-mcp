@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve-MCP v0.13.0 (sieve-mcp-server)
+# Sieve-MCP v0.14.0 (sieve-mcp-server)
 
 **The MCP server that hands local files to AI tools in a form ready to share**
 
@@ -17,14 +17,17 @@ material: pack a selection into a shareable handoff, hand it to the AI,
 and check the reply's quotes and math against it. The notes' diagrams
 and math are visible too: the mermaid and chart fences list and draw
 as deterministic SVGs, the exports can carry them inline, and the math
-that cannot render names the word that stopped it. The package installs
-as `sieve-mcp-server`; the product name is Sieve-MCP.
+that cannot render names the word that stopped it. The saved searches and
+the saved tables of the notes ride too: the searches list and run by name,
+the tables list their columns and export as csv, markdown or html, and the
+pack and the property edit can ride a saved search's selection. The package
+installs as `sieve-mcp-server`; the product name is Sieve-MCP.
 
 ```
 pip install sieve-mcp-server
 ```
 
-The runtime dependencies are `sieve-notes>=0.31.0,<1`,
+The runtime dependencies are `sieve-notes>=0.33.0,<1`,
 `sieve-tray>=2.37.0,<3`, `sieve-referee>=1.7.0,<2` and
 `sieve-probe>=0.6.0,<1` (installed automatically, no extra
 needed). Requires Python >= 3.10.
@@ -64,7 +67,7 @@ exits 0 when everything matches.
 
 ### Claude Desktop (the .mcpb bundle)
 
-Download `sieve-mcp-0.13.0.mcpb` from the release page of the
+Download `sieve-mcp-0.14.0.mcpb` from the release page of the
 repository and drag it into the Claude Desktop window. The installer
 asks for the two folders (the allowed folder and the output folder;
 two different folders, neither containing the other) and writes the
@@ -83,16 +86,16 @@ and the call examples, generated from the running server) rides
 | Tool | What it does | What the reply carries |
 | --- | --- | --- |
 | `prepare_for_sharing` | Strips hidden characters and masks sensitive values into a fresh output folder (`handoff/` + `local/`) | Per-item status words, the replacement counts, hidden-character kind counts, handoff file names and sizes, the record digest |
-| `read_handoff` | Reads a UTF-8 text from a previous output's `handoff/` in slices, in token-budget pieces, or through the text diet | The text slice, the total length, the continuation offset |
+| `read_handoff` | Reads a UTF-8 text from a previous output's `handoff/` in slices, in token-budget pieces, or through the text diet; the drawn SVG and the exported table files read back as they are (the csv without its byte-order mark) | The text slice, the total length, the continuation offset |
 | `inspect_token_budget` | Measures a handoff text before reading it: the size, the estimated tokens, the diet effect, the chunk plan | Numbers only - no text, no headings, no keywords |
 | `analyze_handoff_structure` | Maps the block kinds, the headings and the sections of a handoff markdown or text file | Numbers and digests only - the section texts stay out |
 | `observe_hidden_text` | Observes a file or a folder for hidden text, writing nothing; the Word, workbook and deck documents answer their own kinds (the comments, the tracked insertions, the properties, the hidden sheets, rows, columns and slides, the defined names, the speaker notes) | The check shape (`check_version: 1`): per-file status words and kind counts |
 | `verify_record` | Re-checks a run record against a folder | `match` / `differs` / `not_verifiable` with the closed reason words |
 | `remove_metadata` | Copies a JPEG, PNG, Office or PDF file with its metadata stripped | The eight metadata categories before and after, the re-observation, the output path |
 | `create_file_list` | Lists a tree with per-file hashes and the whole-tree checksum | The file count, the overall checksum, the record path |
-| `pack_handoff` | Packs a selection of the vault's notes into a shareable material (`handoff/pack.md`, numbered parts under a token budget) with the pack receipt | The note count, the token estimates, the inspection counts, the hidden-character and masking counts, the handoff file names and sizes, the receipt digest |
+| `pack_handoff` | Packs a selection of the vault's notes into a shareable material (`handoff/pack.md`, numbered parts under a token budget) with the pack receipt; a saved search's name rides the selection beside the `where` predicates | The note count, the token estimates, the inspection counts, the hidden-character and masking counts, the handoff file names and sizes, the receipt digest |
 | `check_reply` | Checks a reply text against the material of a previous run | The quote and math rows (line ranges, char counts, digest prefixes, match paths), the level totals - the quoted and the material strings stay out |
-| `observe_vault` | Observes a note folder without writing anything: the index totals, the link states, the diagnose checks (markdown, attachments, duplicates, mermaid, math, chart) and the findings - the math findings answer the reason word and the command name the engine's own cannot-render list names | Numbers, words and relative paths only - the finding notes, lines and kinds, the duplicate groups with the member paths and the content checksum, no link names or note text, and no command name the note wrote |
+| `observe_vault` | Observes a note folder without writing anything: the index totals, the link states, the diagnose checks (markdown, attachments, duplicates, mermaid, math, chart, searches, views) and the findings - the math findings answer the reason word and the command name the engine's own cannot-render list names, and the saved-search and saved-view findings answer the file position and the reason word | Numbers, words and relative paths only - the finding notes, lines and kinds, the duplicate groups with the member paths and the content checksum, no link names or note text, and no command name the note wrote |
 | `export_notes` | Exports a note folder or one note as html, epub or slides into a run folder's `handoff/`, as the engine wrote it (the folder html can add the tag and the date pages, the slides form can split the speaker notes into a companion file, the render word of footnotes draws the footnotes under the body, the html exports take the print paper, the orientation, the print margin and the syntax color, the epub form takes the author, the description, a cover image, the publisher and the rights, and the `diagrams` switch draws the mermaid and the chart fences as the inline SVGs) | The engine's return numbers and words, the output folder, the handoff file names and sizes - the note text stays out |
 | `list_vault_tags` | Maps the tags of a note folder without writing anything, with the per-note tag table on request | The tag names with their note, occurrence and per-kind counts, the totals - no note text |
 | `list_vault_attachments` | Maps the attachments of a note folder without writing anything: referenced, unreferenced, byte-identical | Relative paths, sizes, sha256 digests, reference counts, state words, the duplicate groups |
@@ -107,9 +110,13 @@ and the call examples, generated from the running server) rides
 | `link_tables` | Observes how far an external table reaches into a published table on the matched columns, writing nothing | The 0 / 1 / 2-or-more match counts, the per-mille share, the leave-one-out counts, the column pairs - no cell value |
 | `list_properties` | Inventories a note folder's properties without writing anything | The keys with usage counts and types, the key variant pairs, the totals, the top values on request |
 | `observe_properties` | Observes a note folder's properties against a definition file without writing anything | The finding kind counts, the per-note key names - no property value |
-| `edit_properties` | Edits the chosen notes' properties on their copies in a fresh output folder; the originals never change | The changed and the rejected note counts, the engine's own reason words, the per-note line counts, the output folder |
+| `edit_properties` | Edits the chosen notes' properties on their copies in a fresh output folder; a saved search's name can choose the notes; the originals never change | The changed and the rejected note counts, the engine's own reason words, the per-note line counts, the output folder |
 | `list_diagrams` | Lists the mermaid and chart fences of one note or a note folder without writing anything, numbered the way the diagram render counts its blocks | The per-note block rows (the one-based index, the kind word, the fence lines, the ok word, the per-kind notice and error counts) and the totals - no code line, no label |
 | `render_diagram` | Draws one mermaid or chart block (or one bare code file) as a deterministic SVG into a fresh output folder's `handoff/diagram.svg`; the same input always draws the same bytes | The engine's own count items (nodes/edges, series/points, sections/tasks, entities/relations), the {kind, line} notice and error rows, the exit code, the output folder and the drawn file's name with its size - the labels ride the SVG file alone, which `read_handoff` reads back |
+| `list_searches` | Lists the saved searches of a note folder without writing anything | The names with the predicate counts, the description flags, the note counts on request (`counts`), the totals and the file's own defect records - a search the grammar refuses answers its reason word, and no predicate or description text rides |
+| `run_search` | Runs one saved search by its exact name without writing anything | The matched notes' relative paths (cut at `top`, default 200, maximum 1000), the whole count, the truncated flag - no note text |
+| `list_views` | Lists the saved views (tables) of a note folder without writing anything | The names with the column forms as they are written, the row counts on request (`counts`), the totals and the file's own defect records - a view whose conditions refuse answers its reason word |
+| `export_view` | Exports one saved view's table as csv, markdown or html into a fresh output folder's `handoff/` (`view.csv`, `view.md`, `view.html`); the same view always exports the same bytes | The row and column counts, the output folder, the file name and size - the cell values ride the file alone, which `read_handoff` reads back |
 
 ## How the answers stay safe
 
