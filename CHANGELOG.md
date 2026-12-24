@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.14.0] - 2026-12-25
+
+### Added
+- **`list_searches`** and **`run_search`**: the saved searches of a
+  note folder list by name (the predicate counts, the description
+  flags, the note counts on request) and run by their exact name,
+  answering the matched notes' relative paths beside the whole count;
+  a predicate text, a description text and a note body never enter a
+  reply, and a search the grammar refuses answers its reason word.
+- **`list_views`** and **`export_view`**: the saved views (tables) of
+  a note folder list their names and column forms (the row counts on
+  request), and one view exports as csv, markdown or html into a
+  fresh output folder's `handoff/` (`view.csv`, `view.md`,
+  `view.html`); the same view always exports the same bytes, and the
+  cell values ride the file alone.
+
+### Changed
+- `read_handoff` reads the exported table files back (the csv without
+  its byte-order mark), beside the drawn SVG.
+- The vault observation (`observe_vault`) accepts the `searches` and
+  `views` checks, whose findings answer the file position and the
+  reason word, and the material pack (`pack_handoff`) and the
+  property edit (`edit_properties`) take a saved search's name beside
+  the `where` predicates.
+- The dependency floor moves to `sieve-notes>=0.33.0,<1` (the engines
+  the four definition tools call), and `--self-check` walks the four
+  tools, the table read-back and the saved-search rides beside the
+  established flow (263 checks).
+
 ## [0.13.0] - 2026-12-24
 
 ### Added

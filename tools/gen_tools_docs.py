@@ -259,6 +259,44 @@ WHAT = {
               "出力フォルダの `handoff/diagram.svg` に描く。ラベルは"
               "ファイルの中だけに乗り、`read_handoff` で読み返せる。",
     },
+    "list_searches": {
+        "en": "Lists the saved searches of a note folder without "
+              "writing anything: the names with the predicate counts, "
+              "the description flags and, when asked, the note counts "
+              "the searches match; a search the grammar refuses "
+              "answers its reason word instead of a count.",
+        "ja": "ノートのフォルダの保存した検索を、何も書かずに一覧する。"
+              "名前・述語の数・説明の有無、`counts` を付ければ当たるノート"
+              "の数。文法が受けない検索は、数の代わりに理由の語で答える。",
+    },
+    "run_search": {
+        "en": "Runs one saved search without writing anything: the "
+              "matched notes' relative paths, cut at the top cap with "
+              "the whole count beside the list - no note text.",
+        "ja": "保存した検索を 1 つ、何も書かずに走らせる。当たったノート"
+              "の相対パスの一覧（`top` で切り詰め、全体の数を隣に）"
+              "。ノートの本文は乗らない。",
+    },
+    "list_views": {
+        "en": "Lists the saved views of a note folder without writing "
+              "anything: the names with the column forms as they are "
+              "written and, when asked, the row counts the views "
+              "build; a view whose conditions refuse answers its "
+              "reason word instead of a count.",
+        "ja": "ノートのフォルダの保存したビュー（表）を、何も書かずに"
+              "一覧にする。名前・列の書き方そのもの、`counts` を付ければ"
+              "表の行数。条件が拒むビューは、数の代わりに理由の語で答える。",
+    },
+    "export_view": {
+        "en": "Exports the table of one saved view as csv, markdown or "
+              "html into a fresh output folder's handoff/view.csv (or "
+              "view.md, view.html) - the cell values ride the file "
+              "alone, which read_handoff reads back.",
+        "ja": "保存したビュー（表）1 つを csv・Markdown・html で、新しい"
+              "出力フォルダの `handoff/view.csv`（または `view.md`・"
+              "`view.html`）に書き出す。セルの値はファイルの中だけに乗り、"
+              "`read_handoff` で読み返せる。",
+    },
 }
 
 # The minimal call examples (hand-written): one arguments object per
@@ -313,6 +351,10 @@ CALLS = {
                                  "value": "c"}]},
     "list_diagrams": {"path": "dg"},
     "render_diagram": {"path": "dg/plan.md"},
+    "list_searches": {"path": "sv", "counts": True},
+    "run_search": {"path": "sv", "name": "下書き"},
+    "list_views": {"path": "sv", "counts": True},
+    "export_view": {"path": "sv", "name": "一覧", "format": "csv"},
 }
 
 # The refusal scenarios (hand-written, deterministic on every system):
@@ -358,6 +400,10 @@ REFUSALS = {
                                  "value": "c"}]},
     "list_diagrams": {"path": "missing"},
     "render_diagram": {"path": "dg/plan.md", "block": 9},
+    "list_searches": {"path": "missing"},
+    "run_search": {"path": "sv", "name": "ない"},
+    "list_views": {"path": "missing"},
+    "export_view": {"path": "sv", "name": "ない", "format": "csv"},
 }
 
 # The measured success calls: one minimal call per tool over the
@@ -407,6 +453,10 @@ SUCCESS = {
                                  "new_key": "name"}]},
     "list_diagrams": {"path": "dg"},
     "render_diagram": {"path": "dg/plan.md"},
+    "list_searches": {"path": "sv", "counts": True},
+    "run_search": {"path": "sv", "name": "下書き"},
+    "list_views": {"path": "sv", "counts": True},
+    "export_view": {"path": "sv", "name": "一覧", "format": "csv"},
 }
 
 HEAD = {
@@ -704,6 +754,42 @@ def _sample_tree(root: Path) -> None:
         "# 図\n\n```chart\ntype: bar\nlabels: [1月, 2月, 3月]\n"
         "values: [12, 18, 9]\n```\n\n```mermaid\nstateDiagram-v2\n"
         "[*] --> Idle\nIdle --> [*]\n```\n",
+        encoding="utf-8", newline="\n")
+    # the saved-search and saved-view sample the four definition tools
+    # ride: three small notes and the two definition files (the draft
+    # search with a description, the empty one, and the two views - the
+    # four-column list and the one whose search the file does not carry)
+    sv = root / "sv"
+    (sv / ".sieve-notes").mkdir(parents=True)
+    (sv / "a.md").write_text(
+        "---\nstatus: draft\ntags: [x]\n---\n\n本文A\n",
+        encoding="utf-8", newline="\n")
+    (sv / "b.md").write_text(
+        "---\nstatus: published\nTags: [y]\n---\n\n本文B\n",
+        encoding="utf-8", newline="\n")
+    (sv / "c.md").write_text(
+        "---\nstatus: draft\n---\n\n本文C\n",
+        encoding="utf-8", newline="\n")
+    (sv / ".sieve-notes" / "searches.json").write_text(
+        json.dumps({"schema": 1, "searches": [
+            {"name": "下書き",
+             "where": ["property:status=draft"],
+             "description": "status が draft のノート"},
+            {"name": "空",
+             "where": ["tag:なし"]},
+            {"name": "誤り",
+             "where": ["foo:bar"]},
+        ]}, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8", newline="\n")
+    (sv / ".sieve-notes" / "views.json").write_text(
+        json.dumps({"schema": 1, "views": [
+            {"name": "一覧",
+             "columns": ["name", "property:status", "tags",
+                         "property:priority"]},
+            {"name": "誤り",
+             "search": "存在しない検索",
+             "columns": ["name"]},
+        ]}, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8", newline="\n")
     # the Word document the observation's office kinds ride: one
     # comment (the anchor rides the body), one tracked insertion and
