@@ -98,7 +98,9 @@ _TOOL_DESCRIPTIONS = {
         "engine reads the original notes, the pack text rides the same "
         "hidden-character strip and value masking as the sharing "
         "copies, and the run writes handoff/pack.md (numbered parts "
-        "under a token budget) with the pack receipt. The reply "
+        "under a token budget) with the pack receipt. A saved "
+        "search's name rides the selection beside the `where` "
+        "predicates. The reply "
         "carries counts, token estimates and digests only - never "
         "note text, headings or note names.",
     "check_reply":
@@ -223,9 +225,10 @@ _TOOL_DESCRIPTIONS = {
         "Edit the properties of the chosen notes on their copies: the "
         "copies are made into a fresh output folder's handoff/ and the "
         "engine's own operations apply to the copies only - the "
-        "originals never change.  The reply carries the changed and "
-        "the rejected note counts with the engine's own reason words "
-        "and the per-note line counts.",
+        "originals never change.  A saved search's name can choose "
+        "the notes beside the `where` predicates.  The reply carries "
+        "the changed and the rejected note counts with the engine's "
+        "own reason words and the per-note line counts.",
     "list_diagrams":
         "List the mermaid and chart fences of one note or a note "
         "folder without writing anything: the 1-based block numbers "
@@ -429,6 +432,10 @@ _TOOL_SCHEMAS = {
             "diet": {"type": "boolean",
                      "description": "Apply the engine's text diet at "
                                     "pack time (optional)."},
+            "search": {"type": "string",
+                       "description": "The name of a saved search; "
+                                      "its filters add to where with "
+                                      "AND (optional)."},
         },
         "required": ["path", "roots"],
         "additionalProperties": False,
@@ -541,6 +548,8 @@ _TOOL_SCHEMAS = {
                                         "(optional)."},
             "name": {"type": "string",
                      "description": "The output folder name (optional)."},
+            "footnotes": {"type": "string",
+                          "description": "raw or render (optional)."},
         },
         "required": ["path", "format"],
         "additionalProperties": False,
@@ -844,6 +853,10 @@ _TOOL_SCHEMAS = {
                                      "omitted)."},
             "name": {"type": "string",
                      "description": "The output folder name (optional)."},
+            "search": {"type": "string",
+                       "description": "The name of a saved search; "
+                                      "its filters choose the notes "
+                                      "with AND (optional)."},
         },
         "required": ["path", "ops"],
         "additionalProperties": False,

@@ -588,9 +588,15 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     text = _section_text(tmp_path)
     tokens = set(re.findall(r"`([^`]+)`", text))
     # the newest section names the newest additions
+    assert {"search", "footnotes", "pack_handoff", "edit_properties",
+            "export_notes"} <= tokens
+    # the previous release's section keeps naming its additions
+    changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    changelog_tokens = set(re.findall(r"`([^`]+)`", changelog))
     assert {"list_searches", "run_search", "list_views", "export_view",
             "view.csv", "view.md", "view.html",
-            "sieve-notes>=0.33.0,<1", "searches", "views"} <= tokens
+            "sieve-notes>=0.33.0,<1", "searches", "views"} \
+        <= changelog_tokens
     # the other way around: the chapters of the docs name every
     # argument the shipped schemas carry for the new tools
     for name in NEW_TOOLS:
