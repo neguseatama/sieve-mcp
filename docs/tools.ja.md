@@ -343,3 +343,47 @@ mermaid か chart の囲み 1 つを、決定的な SVG として新しい出力
 - 呼び出し例:
 
     {"path": "dg/plan.md"}
+
+## list_searches
+
+ノートのフォルダの保存した検索を、何も書かずに一覧する。名前・述語の数・説明の有無、`counts` を付ければ当たるノートの数。文法が受けない検索は、数の代わりに理由の語で答える。
+
+- 引数: `path`（必須）・`counts`（省略可）
+- 応答の鍵: `ok`・`path`・`searches`・`tool`・`totals`
+- 断り: `not_found`
+- 呼び出し例:
+
+    {"counts": true, "path": "sv"}
+
+## run_search
+
+保存した検索を 1 つ、何も書かずに走らせる。当たったノートの相対パスの一覧（`top` で切り詰め、全体の数を隣に）。ノートの本文は乗らない。
+
+- 引数: `path`（必須）・`name`（必須）・`top`（省略可）
+- 応答の鍵: `notes`・`ok`・`path`・`tool`・`totals`
+- 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
+- 呼び出し例:
+
+    {"name": "下書き", "path": "sv"}
+
+## list_views
+
+ノートのフォルダの保存したビュー（表）を、何も書かずに一覧にする。名前・列の書き方そのもの、`counts` を付ければ表の行数。条件が拒むビューは、数の代わりに理由の語で答える。
+
+- 引数: `path`（必須）・`counts`（省略可）
+- 応答の鍵: `ok`・`path`・`tool`・`totals`・`views`
+- 断り: `not_found`
+- 呼び出し例:
+
+    {"counts": true, "path": "sv"}
+
+## export_view
+
+保存したビュー（表）1 つを csv・Markdown・html で、新しい出力フォルダの `handoff/view.csv`（または `view.md`・`view.html`）に書き出す。セルの値はファイルの中だけに乗り、`read_handoff` で読み返せる。
+
+- 引数: `path`（必須）・`name`（必須）・`format`（必須）・`lang`（省略可）・`name_out`（省略可）
+- 応答の鍵: `columns`・`files`・`format`・`ok`・`output_dir`・`path`・`rows`・`tool`
+- 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
+- 呼び出し例:
+
+    {"format": "csv", "name": "一覧", "path": "sv"}

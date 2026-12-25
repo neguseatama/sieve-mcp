@@ -1,7 +1,8 @@
 """The ``--self-check`` auxiliary command: the whole flow in one
-process - the protocol handshake, the tool list, the twenty-eight tools over
-bundled samples, and the standard error forms - with the exit contract
-0 (all matched) / 1 (a difference) / 2 (the check could not run)."""
+process - the protocol handshake, the tool list, the thirty-two tools
+over bundled samples, and the standard error forms - with the exit
+contract 0 (all matched) / 1 (a difference) / 2 (the check could not
+run)."""
 
 import hashlib
 import json
@@ -2174,6 +2175,84 @@ def _build_diagram_fixture(base: Path) -> Path:
     return root
 
 
+def _build_search_view_fixture(base: Path) -> Path:
+    """The sample the four saved-search and saved-view tools and the
+    two definition extensions ride: four notes, five saved searches
+    (the draft one with a description, the tag-and-draft one, the
+    orphan one, the empty one and the one whose predicate the grammar
+    refuses) and seven saved views (the four-column list, the draft
+    list, the priority and the due sorts, the link counts, the odd
+    property kinds and the one whose saved search the file does not
+    carry)."""
+    import json as json_module
+    root = base / "searchview"
+    vault = root / "sv"
+    (vault / ".sieve-notes").mkdir(parents=True)
+    (vault / "a.md").write_text(
+        "---\nstatus: draft\ntags: [x]\n---\n\n本文A\n",
+        encoding="utf-8", newline="\n")
+    (vault / "b.md").write_text(
+        "---\nstatus: published\nTags: [y]\n---\n\n本文B\n",
+        encoding="utf-8", newline="\n")
+    (vault / "c.md").write_text(
+        "---\nstatus: draft\n---\n\n本文C\n",
+        encoding="utf-8", newline="\n")
+    (vault / "n1.md").write_text(
+        "---\ntitle: \"Plan: 2027\"   # keep\ntags: [a, b]\n"
+        "draft: true\npriority: 3\ndue: 2027-01-15\naliases:\n"
+        "  - alpha\n  - beta\nmeta:\n  x: 1\nnote: |\n  body line\n"
+        "---\n\n# 本文\n\nテスト本文。\n", encoding="utf-8", newline="\n")
+    searches = {
+        "schema": 1,
+        "searches": [
+            {"name": "下書き",
+             "where": ["property:status=draft"],
+             "description": "status が draft のノート"},
+            {"name": "下書きの x タグ",
+             "where": ["property:status=draft", "tag:x"]},
+            {"name": "孤立",
+             "where": ["orphan"],
+             "description": "どこからも参照されないノート"},
+            {"name": "空",
+             "where": ["tag:なし"]},
+            {"name": "誤り",
+             "where": ["foo:bar"]},
+        ],
+    }
+    (vault / ".sieve-notes" / "searches.json").write_text(
+        json_module.dumps(searches, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8", newline="\n")
+    views = {
+        "schema": 1,
+        "views": [
+            {"name": "一覧",
+             "columns": ["name", "property:status", "tags",
+                         "property:priority"]},
+            {"name": "下書き一覧",
+             "search": "下書き",
+             "columns": ["name", "property:status"]},
+            {"name": "優先度",
+             "columns": ["name", "property:priority"],
+             "sort": {"column": "property:priority", "order": "desc"}},
+            {"name": "期限",
+             "columns": ["name", "property:due"],
+             "sort": {"column": "property:due", "order": "asc"}},
+            {"name": "リンク",
+             "columns": ["name", "links_out", "links_in"]},
+            {"name": "その他",
+             "columns": ["name", "property:draft", "property:aliases",
+                         "property:meta"]},
+            {"name": "誤り",
+             "search": "存在しない検索",
+             "columns": ["name"]},
+        ],
+    }
+    (vault / ".sieve-notes" / "views.json").write_text(
+        json_module.dumps(views, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8", newline="\n")
+    return root
+
+
 def _run_diagram_checks(runner) -> None:
     """The two diagram tools and the math findings over their sample:
     the listing answers the fence lines and the closed words alone,
@@ -2387,6 +2466,226 @@ def _run_diagram_checks(runner) -> None:
                   "the diagram tools changed the originals")
 
 
+def _run_search_view_checks(runner) -> None:
+    """The four saved-search and saved-view tools and the two
+    definition extensions over their sample: the listings answer the
+    names, the counts and the closed words alone, the run answers the
+    matched paths, the export writes the table into the run's
+    handoff/ under the fixed name, and a predicate text, a description
+    text and a cell value never enter a reply."""
+    before = _tree_digest(runner.spaces.roots[0])
+
+    def _call(identifier, name, arguments):
+        answer = runner.request({
+            "jsonrpc": "2.0", "id": identifier, "method": "tools/call",
+            "params": {"name": name, "arguments": arguments},
+        })
+        return (answer.get("result") or {}).get("structuredContent") or {}
+
+    listed = _call(130, "list_searches", {"path": "sv", "counts": True})
+    runner.expect(listed.get("ok") is True
+                  and listed.get("totals") == {"searches": 5},
+                  "list_searches: the listing does not match the sample")
+    rows = listed.get("searches") or []
+    runner.expect([(r.get("name"), r.get("notes"),
+                    r.get("where_count")) for r in rows]
+                  == [("下書き", 2, 1), ("下書きの x タグ", 1, 2),
+                      ("孤立", 4, 1), ("空", 0, 1), ("誤り", None, 1)],
+                  "list_searches: the note counts do not match")
+    runner.expect(rows and rows[4].get("invalid") == "unknown_predicate"
+                  and "notes" not in rows[4],
+                  "list_searches: the broken search does not carry the "
+                  "word")
+    runner.expect(all("has_description" in r for r in rows)
+                  and rows[0]["has_description"] is True
+                  and rows[1]["has_description"] is False,
+                  "list_searches: the description flags do not ride")
+    blob = json.dumps(listed, ensure_ascii=False)
+    runner.expect(all(word not in blob for word in
+                      ("property:status=draft", "tag:x", "orphan",
+                       "foo:bar", "status が draft")),
+                  "list_searches: a predicate or description text "
+                  "entered the reply")
+
+    run = _call(131, "run_search", {"path": "sv", "name": "下書き"})
+    runner.expect(run.get("notes") == ["a.md", "c.md"]
+                  and run.get("totals") == {"notes": 2}
+                  and "truncated" not in run,
+                  "run_search: the matched paths do not match the "
+                  "sample")
+    cut = _call(132, "run_search", {"path": "sv", "name": "下書き",
+                                    "top": 1})
+    runner.expect(cut.get("notes") == ["a.md"]
+                  and cut.get("totals") == {"notes": 2}
+                  and cut.get("truncated") is True,
+                  "run_search: the cut does not keep the whole count")
+    missing = _call(133, "run_search", {"path": "sv", "name": "ない"})
+    runner.expect(missing.get("code") == "invalid_arguments"
+                  and missing.get("detail") == "name_not_found",
+                  "run_search: the missing name does not answer the "
+                  "closed word")
+    broken = _call(134, "run_search", {"path": "sv", "name": "誤り"})
+    runner.expect(broken.get("code") == "invalid_arguments"
+                  and broken.get("detail") == "search_invalid",
+                  "run_search: the broken search does not answer the "
+                  "closed word")
+
+    views = _call(135, "list_views", {"path": "sv", "counts": True})
+    rows = views.get("views") or []
+    runner.expect(views.get("ok") is True
+                  and views.get("totals") == {"views": 7},
+                  "list_views: the listing does not match the sample")
+    runner.expect([r.get("name") for r in rows]
+                  == ["一覧", "下書き一覧", "優先度", "期限", "リンク",
+                      "その他", "誤り"],
+                  "list_views: the view names do not match")
+    runner.expect(rows and rows[0].get("columns")
+                  == ["name", "property:status", "tags",
+                      "property:priority"],
+                  "list_views: the column forms do not ride as written")
+    runner.expect([r.get("rows") for r in rows]
+                  == [4, 2, 4, 4, 4, 4, None],
+                  "list_views: the row counts do not match")
+    runner.expect(rows and rows[6].get("invalid") == "unknown_search",
+                  "list_views: the broken view does not carry the word")
+    blob = json.dumps(views, ensure_ascii=False)
+    runner.expect(all(word not in blob for word in
+                      ("orphan", "存在しない検索", "status が draft")),
+                  "list_views: a condition or description text entered "
+                  "the reply")
+
+    exported = _call(136, "export_view", {"path": "sv",
+                                          "name": "一覧",
+                                          "format": "csv"})
+    runner.expect(exported.get("ok") is True
+                  and exported.get("rows") == 4
+                  and exported.get("columns") == 4
+                  and exported.get("files")
+                  == [{"bytes": 81, "name": "view.csv"}],
+                  "export_view: the csv export does not match the "
+                  "measured table")
+    run1 = exported.get("output_dir")
+    csv1 = (runner.spaces.out / run1 / "handoff" / "view.csv").read_bytes()
+    runner.expect(csv1[:3] == b"\xef\xbb\xbf" and csv1.endswith(b"\n"),
+                  "export_view: the csv file does not ride the export "
+                  "shape")
+    blob = json.dumps({k: v for k, v in exported.items()}, ensure_ascii=False)
+    runner.expect(all(word not in blob for word in
+                      ("draft", "published", "alpha")),
+                  "export_view: a cell value entered the reply")
+    again = _call(137, "export_view", {"path": "sv", "name": "一覧",
+                                       "format": "csv"})
+    csv2 = (runner.spaces.out / again.get("output_dir") / "handoff"
+            / "view.csv").read_bytes()
+    runner.expect(csv1 == csv2,
+                  "export_view: the same view exported different bytes")
+    md = _call(138, "export_view", {"path": "sv", "name": "一覧",
+                                    "format": "md"})
+    runner.expect(md.get("files") == [{"bytes": 152, "name": "view.md"}],
+                  "export_view: the markdown form does not match")
+    html = _call(139, "export_view", {"path": "sv", "name": "一覧",
+                                      "format": "html"})
+    runner.expect(
+        html.get("files") == [{"bytes": 453, "name": "view.html"}],
+        "export_view: the html form does not match")
+    # the table reads back through the read tool alone: the byte-order
+    # mark stays out of the text, the cells ride
+    read = _call(140, "read_handoff",
+                 {"path": run1 + "/handoff/view.csv"})
+    runner.expect(read.get("ok") is True
+                  and read.get("content", "").startswith("名前,status")
+                  and 'n1,,"a, b",3' in read.get("content", ""),
+                  "read_handoff: the csv read-back does not match the "
+                  "table")
+    runner.expect(len([ln for ln in read.get("content", "").split("\n")
+                       if ln]) == 5,
+                  "read_handoff: the csv read-back does not carry the "
+                  "five lines")
+    # the broken view answers ok: false with the word and no folder
+    stopped = _call(141, "export_view", {"path": "sv", "name": "誤り",
+                                         "format": "csv"})
+    runner.expect(stopped.get("ok") is False
+                  and stopped.get("error") == "unknown_search"
+                  and "output_dir" not in stopped,
+                  "export_view: the broken view does not answer the "
+                  "closed word")
+    collision = _call(142, "export_view", {"path": "sv", "name": "一覧",
+                                           "format": "csv",
+                                           "name_out": run1})
+    runner.expect(collision.get("code") == "invalid_arguments"
+                  and collision.get("detail")
+                  == "The output name already exists.",
+                  "export_view: the taken output name does not answer "
+                  "the fixed sentence")
+
+    observed = _call(143, "observe_vault", {"path": "sv",
+                                            "checks": ["searches"]})
+    rows = [f for f in observed.get("findings") or []
+            if str(f.get("kind", "")).startswith("search")]
+    runner.expect([(f.get("kind"), f.get("line"), f.get("note"))
+                   for f in rows]
+                  == [("search_empty", 4, "空"),
+                      ("search_invalid", 5, "誤り")],
+                  "observe_vault: the search findings do not match")
+    runner.expect(rows and rows[1].get("reason") == "unknown_predicate",
+                  "observe_vault: the search finding does not carry "
+                  "the reason word")
+    observed = _call(144, "observe_vault", {"path": "sv",
+                                            "checks": ["views"]})
+    rows = [f for f in observed.get("findings") or []
+            if str(f.get("kind", "")).startswith("view")]
+    runner.expect([(f.get("kind"), f.get("line"), f.get("note"),
+                    f.get("reason")) for f in rows]
+                  == [("view_invalid", 7, "誤り", "unknown_search")],
+                  "observe_vault: the view findings do not match")
+    observed = _call(145, "observe_vault", {"path": "sv",
+                                            "checks": ["markdown"]})
+    runner.expect("search_invalid" not in (observed.get("counts") or {})
+                  and "view_invalid" not in (observed.get("counts") or {}),
+                  "observe_vault: the definition words ride the counts "
+                  "unasked")
+
+    packed = _call(146, "pack_handoff", {"path": "sv",
+                                         "roots": ["a.md"],
+                                         "search": "下書き"})
+    runner.expect(packed.get("ok") is True and packed.get("notes") == 1,
+                  "pack_handoff: the saved search ride does not run")
+    by_where = _call(147, "pack_handoff", {"path": "sv",
+                                           "roots": ["a.md"],
+                                           "where":
+                                           ["property:status=draft"]})
+    body1 = (runner.spaces.out / packed.get("output_dir") / "handoff"
+             / "pack.md").read_bytes()
+    body2 = (runner.spaces.out / by_where.get("output_dir") / "handoff"
+             / "pack.md").read_bytes()
+    runner.expect(body1 == body2,
+                  "pack_handoff: the saved search body differs from "
+                  "the where body")
+    missing = _call(148, "pack_handoff", {"path": "sv",
+                                          "roots": ["a.md"],
+                                          "search": "ない"})
+    runner.expect(missing.get("code") == "invalid_arguments"
+                  and missing.get("detail") == "name_not_found",
+                  "pack_handoff: the missing search does not answer "
+                  "the closed word")
+
+    edited = _call(149, "edit_properties",
+                   {"path": "sv", "search": "下書き",
+                    "ops": [{"op": "set", "key": "status",
+                             "type": "string", "value": "x"}]})
+    runner.expect(edited.get("ok") is True
+                  and edited.get("changed") == 2,
+                  "edit_properties: the saved search edit does not "
+                  "match the sample")
+    runner.expect(sorted(row.get("path")
+                         for row in (edited.get("notes") or [])
+                         if row.get("changed_lines"))
+                  == ["a.md", "c.md"],
+                  "edit_properties: the changed notes do not match")
+    runner.expect(_tree_digest(runner.spaces.roots[0]) == before,
+                  "the definition tools changed the originals")
+
+
 def _run() -> tuple:
     runner = None
     try:
@@ -2424,7 +2723,7 @@ def _run() -> tuple:
                                or [])]
             runner.expect(
                 names == [t["name"] for t in TOOL_DEFS],
-                "tools/list: the tool list does not match the twenty-eight "
+                "tools/list: the tool list does not match the thirty-two "
                 "tools")
 
             prepared = runner.request({
@@ -2893,10 +3192,26 @@ def _run() -> tuple:
                 diagram_runner.close()
             if diagram_runner.problems:
                 raise _Difference(diagram_runner.problems)
+
+            # the four definition tools and the two extensions ride
+            # their own sample root, so the established checks above
+            # keep theirs
+            search_view_root = _build_search_view_fixture(base)
+            search_view_out = base / "searchview-out"
+            search_view_out.mkdir()
+            search_view_runner = _Runner(
+                Spaces([str(search_view_root)], str(search_view_out)))
+            try:
+                _run_search_view_checks(search_view_runner)
+            finally:
+                search_view_runner.close()
+            if search_view_runner.problems:
+                raise _Difference(search_view_runner.problems)
             return (runner.checks + notes_runner.checks
                     + submissions_runner.checks + probe_runner.checks
                     + pdf_runner.checks + mask_runner.checks
-                    + version_runner.checks + diagram_runner.checks,
+                    + version_runner.checks + diagram_runner.checks
+                    + search_view_runner.checks,
                     first_dir)
     finally:
         if runner is not None:

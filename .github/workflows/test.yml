@@ -61,6 +61,16 @@ jobs:
           "$GITHUB_WORKSPACE/smoke-venv/bin/python" -m pytest \
             tests/test_diagram_tools.py -v
 
+      - name: Wheel feature check (the definition tools run from the installed wheel)
+        if: runner.os == 'Linux' && matrix.python-version == '3.12'
+        run: |
+          mkdir -p "$RUNNER_TEMP/wheel-searchview/tests"
+          cp tests/test_view_search_tools.py tests/helpers.py \
+            tests/conftest.py "$RUNNER_TEMP/wheel-searchview/tests/"
+          cd "$RUNNER_TEMP/wheel-searchview"
+          "$GITHUB_WORKSPACE/smoke-venv/bin/python" -m pytest \
+            tests/test_view_search_tools.py -v
+
   commit-messages:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'

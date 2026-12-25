@@ -158,7 +158,11 @@ def test_the_export_flows_answer_the_080_bytes(tmp_path):
                                               "observe_properties",
                                               "edit_properties",
                                               "list_diagrams",
-                                              "render_diagram"]
+                                              "render_diagram",
+                                              "list_searches",
+                                              "run_search",
+                                              "list_views",
+                                              "export_view"]
 
         request_id = 10
         for name, args in STEPS:

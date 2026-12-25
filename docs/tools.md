@@ -344,3 +344,47 @@ Draws one mermaid or chart block as a deterministic SVG into a fresh output fold
 - Example call:
 
     {"path": "dg/plan.md"}
+
+## list_searches
+
+Lists the saved searches of a note folder without writing anything: the names with the predicate counts, the description flags and, when asked, the note counts the searches match; a search the grammar refuses answers its reason word instead of a count.
+
+- Arguments: `path` (required), `counts` (optional)
+- Reply keys: `ok`, `path`, `searches`, `tool`, `totals`
+- Refusal: `not_found`
+- Example call:
+
+    {"counts": true, "path": "sv"}
+
+## run_search
+
+Runs one saved search without writing anything: the matched notes' relative paths, cut at the top cap with the whole count beside the list - no note text.
+
+- Arguments: `path` (required), `name` (required), `top` (optional)
+- Reply keys: `notes`, `ok`, `path`, `tool`, `totals`
+- Refusal: `invalid_arguments` (one engine line rides `detail`)
+- Example call:
+
+    {"name": "下書き", "path": "sv"}
+
+## list_views
+
+Lists the saved views of a note folder without writing anything: the names with the column forms as they are written and, when asked, the row counts the views build; a view whose conditions refuse answers its reason word instead of a count.
+
+- Arguments: `path` (required), `counts` (optional)
+- Reply keys: `ok`, `path`, `tool`, `totals`, `views`
+- Refusal: `not_found`
+- Example call:
+
+    {"counts": true, "path": "sv"}
+
+## export_view
+
+Exports the table of one saved view as csv, markdown or html into a fresh output folder's handoff/view.csv (or view.md, view.html) - the cell values ride the file alone, which read_handoff reads back.
+
+- Arguments: `path` (required), `name` (required), `format` (required), `lang` (optional), `name_out` (optional)
+- Reply keys: `columns`, `files`, `format`, `ok`, `output_dir`, `path`, `rows`, `tool`
+- Refusal: `invalid_arguments` (one engine line rides `detail`)
+- Example call:
+
+    {"format": "csv", "name": "一覧", "path": "sv"}

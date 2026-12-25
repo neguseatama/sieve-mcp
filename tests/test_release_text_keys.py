@@ -1,7 +1,7 @@
 """The release text and the shipped code agree: the wheel unpacks and
-its registry answers twenty-eight tools, and every tool, argument,
+its registry answers thirty-two tools, and every tool, argument,
 reply
-key and word the CHANGELOG's newest section and the sixteen tool
+key and word the CHANGELOG's newest section and the twenty-two tool
 chapters of the docs name exists in the shipped registry, the argument
 schemas, the live replies or the engine's own vocabulary."""
 
@@ -15,8 +15,9 @@ from pathlib import Path
 import pytest
 
 from helpers import REPO_ROOT, PROPS_OPS, build_footnotes_fixture, \
-    build_paper_fixture, build_probe_fixture, build_submissions_fixture, \
-    build_vault_fixture, build_version_fixture, layer_for
+    build_paper_fixture, build_probe_fixture, build_search_view_fixture, \
+    build_submissions_fixture, build_vault_fixture, build_version_fixture, \
+    layer_for
 
 PROPS_OPS_LIST = PROPS_OPS
 
@@ -27,7 +28,9 @@ NEW_TOOLS = ("observe_vault", "export_notes",
              "mask_folder", "verify_anonymization",
              "diff_versions", "link_tables", "list_properties",
              "observe_properties", "edit_properties",
-             "list_diagrams", "render_diagram")
+             "list_diagrams", "render_diagram",
+             "list_searches", "run_search", "list_views",
+             "export_view")
 PAGE_TOOLS = ("rearrange_pdf", "ocr_pages")
 CLI_FLAGS = {"--root", "--out", "--numbered-names", "--self-check",
              "--print-config", "--max-read-chars", "--max-file-bytes",
@@ -90,6 +93,14 @@ FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                "handoff/diagram.svg", "diagram.svg",
                "The output name already exists.",
                "other",
+               # the newest release's floor and the four definition
+               # tools' fixed file names and the two check words the
+               # observation accepts (the engine names no constant for
+               # them)
+               "sieve-notes>=0.33.0,<1",
+               "view.csv", "view.md", "view.html",
+               "handoff/view.csv", "handoff/view.md", "handoff/view.html",
+               "searches", "views",
                # the generated listing's own paths, which the README
                # and the CHANGELOG link
                "docs/tools.md", "docs/tools.ja.md"}
@@ -359,6 +370,31 @@ def _live_reply_keys(tmp: Path) -> set:
                                       "checks": ["math"]}))
     walk(layer.call("export_notes", {"path": "dg", "format": "html",
                                      "diagrams": True}))
+    # the four definition tools ride their own sample: the saved
+    # searches, the saved views, the run and the export (the broken
+    # view's ok: false reply rides too)
+    build_search_view_fixture(root)
+    walk(layer.call("list_searches", {"path": "sv", "counts": True}))
+    walk(layer.call("list_searches", {"path": "sv"}))
+    walk(layer.call("run_search", {"path": "sv", "name": "下書き"}))
+    walk(layer.call("run_search", {"path": "sv", "name": "下書き",
+                                   "top": 1}))
+    walk(layer.call("list_views", {"path": "sv", "counts": True}))
+    walk(layer.call("list_views", {"path": "sv"}))
+    walk(layer.call("export_view", {"path": "sv", "name": "一覧",
+                                    "format": "csv"}))
+    walk(layer.call("export_view", {"path": "sv", "name": "一覧",
+                                    "format": "html", "lang": "en"}))
+    walk(layer.call("export_view", {"path": "sv", "name": "誤り",
+                                    "format": "csv"}))
+    walk(layer.call("observe_vault", {"path": "sv",
+                                      "checks": ["searches", "views"]}))
+    walk(layer.call("pack_handoff", {"path": "sv", "roots": ["a.md"],
+                                     "search": "下書き"}))
+    walk(layer.call("edit_properties",
+                    {"path": "sv", "search": "下書き",
+                     "ops": [{"op": "set", "key": "status",
+                              "type": "string", "value": "x"}]}))
 
     def walk_refusal(call):
         # the refusals ride the raised closed word with the engine's
@@ -409,6 +445,29 @@ def _live_reply_keys(tmp: Path) -> set:
         "render_diagram", {"path": "dg/plan.md", "block": 9}))
     walk_refusal(lambda: layer.call(
         "render_diagram", {"path": "dg/plan.md", "lang": "fr"}))
+    # the definition refusals: the missing name and the broken search
+    # (the fixed detail words), the missing folders and the cap above
+    # the argument's own maximum
+    walk_refusal(lambda: layer.call(
+        "run_search", {"path": "sv", "name": "ない"}))
+    walk_refusal(lambda: layer.call(
+        "run_search", {"path": "sv", "name": "誤り"}))
+    walk_refusal(lambda: layer.call(
+        "run_search", {"path": "sv", "name": "下書き",
+                       "top": 1001}))
+    walk_refusal(lambda: layer.call(
+        "export_view", {"path": "sv", "name": "ない",
+                        "format": "csv"}))
+    walk_refusal(lambda: layer.call(
+        "export_view", {"path": "sv", "name": "一覧",
+                        "format": "tsv"}))
+    walk_refusal(lambda: layer.call(
+        "list_searches", {"path": "missing"}))
+    walk_refusal(lambda: layer.call(
+        "list_views", {"path": "missing"}))
+    walk_refusal(lambda: layer.call(
+        "pack_handoff", {"path": "sv", "roots": ["a.md"],
+                         "search": "誤り"}))
     return keys
 
 
@@ -468,17 +527,19 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     sdist_registry = _registry_of(_unpacked_sdist(tmp_path))
     assert sdist_registry["names"] == registry["names"]
     assert sdist_registry["schemas"] == registry["schemas"]
-    # the registry's tail carries the two diagram tools, the five
+    # the registry's tail carries the four definition tools, the
     # additions before them stay in their own order
-    assert registry["names"][-2:] == ["list_diagrams",
-                                      "render_diagram"]
-    assert registry["names"][-7:-2] == ["diff_versions",
-                                        "link_tables",
-                                        "list_properties",
-                                        "observe_properties",
-                                        "edit_properties"]
-    assert registry["names"][-11:-9] == list(PAGE_TOOLS)
-    assert registry["names"][:-11][-7:] == list(NEW_TOOLS[:-11])
+    assert registry["names"][-4:] == ["list_searches", "run_search",
+                                      "list_views", "export_view"]
+    assert registry["names"][-6:-4] == ["list_diagrams",
+                                        "render_diagram"]
+    assert registry["names"][-11:-6] == ["diff_versions",
+                                         "link_tables",
+                                         "list_properties",
+                                         "observe_properties",
+                                         "edit_properties"]
+    assert registry["names"][-15:-13] == list(PAGE_TOOLS)
+    assert registry["names"][:-15][-7:] == list(NEW_TOOLS[:7])
     schemas = registry["schemas"]
     live_keys = _live_reply_keys(tmp_path)
     engine_words = set(sieve_notes.DIAGNOSE_CHECKS) \
@@ -496,6 +557,11 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
         | set(sieve_notes.PROP_REJECTS) \
         | set(sieve_notes.PROP_FINDING_KINDS) \
         | set(sieve_notes.PROP_DEF_ERROR_REASONS) \
+        | set(getattr(sieve_notes, "VIEW_COLUMN_FORMS", ())) \
+        | set(getattr(sieve_notes, "VIEW_ERROR_WORDS", ())) \
+        | set(getattr(sieve_notes, "SEARCH_FINDING_KINDS", ())) \
+        | set(getattr(sieve_notes, "VIEW_FINDING_KINDS", ())) \
+        | set(getattr(sieve_notes, "VIEW_EXPORT_FORMATS", ())) \
         | _probe_words() \
         | set(sieve_tray_pdf.ERROR_WORDS) \
         | set(sieve_tray_ocr.RESULT_WORDS) \
@@ -514,15 +580,17 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
         "props_inventory_vault", "props_apply_vault",
         "load_properties_definition", "PROPERTIES_DEFINITION_RELPATH",
         "mask_folder_run", "mask_folder_rows", "crowd_verify",
-        "crowd_parse_config", "crowd_read_table")
+        "crowd_parse_config", "crowd_read_table",
+        "read_searches", "searches_vault", "run_search",
+        "read_views", "views_vault", "export_view")
         if getattr(sieve_notes, name, None) is not None
         or getattr(sieve_tray, name, None) is not None}
     text = _section_text(tmp_path)
     tokens = set(re.findall(r"`([^`]+)`", text))
     # the newest section names the newest additions
-    assert {"list_diagrams", "render_diagram", "handoff/diagram.svg",
-            "The output name already exists.",
-            "sieve-notes>=0.31.0,<1"} <= tokens
+    assert {"list_searches", "run_search", "list_views", "export_view",
+            "view.csv", "view.md", "view.html",
+            "sieve-notes>=0.33.0,<1", "searches", "views"} <= tokens
     # the other way around: the chapters of the docs name every
     # argument the shipped schemas carry for the new tools
     for name in NEW_TOOLS:

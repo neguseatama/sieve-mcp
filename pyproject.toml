@@ -17,10 +17,12 @@ requires-python = ">=3.10"
 # server: the tools ride the 2.x receipt shapes and the 2.x walks.  The
 # notes engine carries the text tools the measurement tools, the diet
 # reads, the pack templates, the reply check, the vault observation,
-# the readable exports and the property tools ride (the 0.31.0 release
-# is the one whose diagram render the two diagram tools call - the
-# gantt and the ER diagrams included - and whose math findings the
-# observation carries).  The cohort of the submissions comparison
+# the readable exports and the property tools ride, the diagram render
+# the two diagram tools call (the gantt and the ER diagrams included)
+# and the math findings the observation carries; the 0.33.0 release is
+# the one whose saved searches and saved views the four definition
+# tools call (the two listings, the run and the table export).  The
+# cohort of the submissions comparison
 # rides the Tray's run_cohort, which the 2.6.0 wheel already carries
 # with the signature the tool calls (verified across every released 2.x
 # wheel, the receipt shape and the reply values match from that floor
@@ -33,7 +35,7 @@ requires-python = ">=3.10"
 # calls, and whose floors carry the observation engine the office
 # kinds ride.  The 1.7.0 Referee floor is the release whose diff lane
 # the version comparison calls
-dependencies = ["sieve-notes>=0.31.0,<1", "sieve-tray>=2.37.0,<3", "sieve-probe>=0.6.0,<1", "sieve-referee>=1.7.0,<2"]
+dependencies = ["sieve-notes>=0.33.0,<1", "sieve-tray>=2.37.0,<3", "sieve-probe>=0.6.0,<1", "sieve-referee>=1.7.0,<2"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
