@@ -2167,7 +2167,8 @@ def _build_diagram_fixture(base: Path) -> Path:
     (root / "math").mkdir()
     (root / "math" / "a.md").write_text(
         "# a\n\nInline $\\frac{a}{b}$ and $\\foo{x}$ here.\n\n$$\n"
-        "\\textcolor{red}{x}\n$$\n\n$$\n\\begin{align}a&=b\\end{align}\n"
+        "\\textcolor{red}{x}\n$$\n\n$$\n"
+        "\\begin{nosuchenv}x\\end{nosuchenv}\n"
         "$$\n", encoding="utf-8", newline="\n")
     (dg / "broken.md").write_text(
         "```mermaid\ngantt\ndateFormat YYYY-MM-DD\nTask :2026-13-40, 5d\n"
@@ -2433,7 +2434,7 @@ def _run_diagram_checks(runner) -> None:
             (9, "unsupported_environment", "other")],
         "observe_vault: the math findings do not match the sample")
     blob = json.dumps(payload, ensure_ascii=False)
-    runner.expect("foo" not in blob and "align" not in blob,
+    runner.expect("foo" not in blob and "nosuchenv" not in blob,
                   "observe_vault: a command name the note wrote entered "
                   "the reply")
 

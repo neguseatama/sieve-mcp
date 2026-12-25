@@ -29,13 +29,14 @@ ER_NOTE = (
 
 MATH_NOTE = (
     "# a\n\nInline $\\frac{a}{b}$ and $\\foo{x}$ here.\n\n$$\n"
-    "\\textcolor{red}{x}\n$$\n\n$$\n\\begin{align}a&=b\\end{align}\n"
+    "\\textcolor{red}{x}\n$$\n\n$$\n"
+    "\\begin{nosuchenv}x\\end{nosuchenv}\n"
     "$$\n")
 
 GANTT_MARKERS = ("Design", "Build", "Test", "Plan", "a1")
 FIGS_MARKERS = ("1月", "2月", "3月", "Idle", "Running", "flowchart")
 ER_MARKERS = ("CUSTOMER", "ORDER", "ITEM", "places", "contains")
-MATH_MARKERS = ("foo", "align", "frac")
+MATH_MARKERS = ("foo", "nosuchenv", "frac")
 
 
 @pytest.fixture
