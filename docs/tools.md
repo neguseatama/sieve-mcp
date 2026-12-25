@@ -129,7 +129,7 @@ Maps the block kinds, the headings and the sections of a handoff markdown or tex
 
 Packs a selection of notes into one shareable material file, split into numbered parts under a token budget, with the pack receipt.
 
-- Arguments: `path` (required), `roots` (required), `hops` (optional), `direction` (optional), `component` (optional), `where` (optional), `exclude` (optional), `granularity` (optional), `template` (optional), `asks` (optional), `goal` (optional), `constraints` (optional), `budget_tokens` (optional), `diet` (optional)
+- Arguments: `path` (required), `roots` (required), `hops` (optional), `direction` (optional), `component` (optional), `where` (optional), `exclude` (optional), `granularity` (optional), `template` (optional), `asks` (optional), `goal` (optional), `constraints` (optional), `budget_tokens` (optional), `diet` (optional), `search` (optional)
 - Reply keys: `handoff_files`, `hidden_kinds`, `inspection`, `notes`, `ok`, `output_dir`, `parts`, `receipt_digest`, `redactions`, `tokens`, `tool`
 - Refusal: `not_found`
 - Example call:
@@ -162,7 +162,7 @@ Observes a note folder without writing anything: the index totals, the link stat
 
 Exports a note folder or one note as `html`, `epub` or `slides` into a run folder's `handoff/`, as the engine wrote it; the `diagrams` switch draws the mermaid and the chart fences as the inline SVGs.
 
-- Arguments: `path` (required), `format` (required), `aliases` (optional), `theme` (optional), `math` (optional), `embeds` (optional), `toc` (optional), `tag_pages` (optional), `date_pages` (optional), `speaker_notes` (optional), `highlight` (optional), `paper` (optional), `orientation` (optional), `margin` (optional), `author` (optional), `description` (optional), `cover` (optional), `publisher` (optional), `rights` (optional), `diagrams` (optional), `name` (optional)
+- Arguments: `path` (required), `format` (required), `aliases` (optional), `theme` (optional), `math` (optional), `embeds` (optional), `toc` (optional), `tag_pages` (optional), `date_pages` (optional), `speaker_notes` (optional), `highlight` (optional), `paper` (optional), `orientation` (optional), `margin` (optional), `author` (optional), `description` (optional), `cover` (optional), `publisher` (optional), `rights` (optional), `diagrams` (optional), `name` (optional), `footnotes` (optional)
 - Reply keys: `command`, `embeds`, `exit_code`, `files`, `footnotes`, `notes_version`, `ok`, `output_dir`, `path`, `tool`
 - Refusal: `invalid_arguments`
 - Example call:
@@ -316,7 +316,7 @@ Observes a note folder's properties against a definition file without writing an
 
 Edits the properties of the chosen notes on their copies in a fresh output folder - the originals never change.
 
-- Arguments: `path` (required), `ops` (required), `notes` (optional), `name` (optional)
+- Arguments: `path` (required), `ops` (required), `notes` (optional), `name` (optional), `search` (optional)
 - Reply keys: `changed`, `notes`, `ok`, `output_dir`, `reject_words`, `rejected`, `tool`
 - Refusal: `not_found`
 - Example call:

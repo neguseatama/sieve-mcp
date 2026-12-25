@@ -128,7 +128,7 @@ handoff の markdown・テキストのブロックの種類・見出し・部分
 
 ノートの選択範囲を 1 つの共有できる材料にまとめ、トークンの予算では番号つきの部分に分割し、受領書を添える。
 
-- 引数: `path`（必須）・`roots`（必須）・`hops`（省略可）・`direction`（省略可）・`component`（省略可）・`where`（省略可）・`exclude`（省略可）・`granularity`（省略可）・`template`（省略可）・`asks`（省略可）・`goal`（省略可）・`constraints`（省略可）・`budget_tokens`（省略可）・`diet`（省略可）
+- 引数: `path`（必須）・`roots`（必須）・`hops`（省略可）・`direction`（省略可）・`component`（省略可）・`where`（省略可）・`exclude`（省略可）・`granularity`（省略可）・`template`（省略可）・`asks`（省略可）・`goal`（省略可）・`constraints`（省略可）・`budget_tokens`（省略可）・`diet`（省略可）・`search`（省略可）
 - 応答の鍵: `handoff_files`・`hidden_kinds`・`inspection`・`notes`・`ok`・`output_dir`・`parts`・`receipt_digest`・`redactions`・`tokens`・`tool`
 - 断り: `not_found`
 - 呼び出し例:
@@ -161,7 +161,7 @@ handoff の markdown・テキストのブロックの種類・見出し・部分
 
 ノートのフォルダまたは 1 ノートを `html`・`epub`・`slides` で、実行フォルダの `handoff/` へエンジンが書いたまま書き出す。`diagrams` を付けると、mermaid と chart の囲みを SVG として描き込む。
 
-- 引数: `path`（必須）・`format`（必須）・`aliases`（省略可）・`theme`（省略可）・`math`（省略可）・`embeds`（省略可）・`toc`（省略可）・`tag_pages`（省略可）・`date_pages`（省略可）・`speaker_notes`（省略可）・`highlight`（省略可）・`paper`（省略可）・`orientation`（省略可）・`margin`（省略可）・`author`（省略可）・`description`（省略可）・`cover`（省略可）・`publisher`（省略可）・`rights`（省略可）・`diagrams`（省略可）・`name`（省略可）
+- 引数: `path`（必須）・`format`（必須）・`aliases`（省略可）・`theme`（省略可）・`math`（省略可）・`embeds`（省略可）・`toc`（省略可）・`tag_pages`（省略可）・`date_pages`（省略可）・`speaker_notes`（省略可）・`highlight`（省略可）・`paper`（省略可）・`orientation`（省略可）・`margin`（省略可）・`author`（省略可）・`description`（省略可）・`cover`（省略可）・`publisher`（省略可）・`rights`（省略可）・`diagrams`（省略可）・`name`（省略可）・`footnotes`（省略可）
 - 応答の鍵: `command`・`embeds`・`exit_code`・`files`・`footnotes`・`notes_version`・`ok`・`output_dir`・`path`・`tool`
 - 断り: `invalid_arguments`
 - 呼び出し例:
@@ -315,7 +315,7 @@ PDF のページや PNG・JPEG の画像を、OS 標準の文字認識でテキ�
 
 選んだノートのプロパティを、コピーに対して編集する。コピーは新しい出力フォルダにでき、原本は 1 バイトも変わらない。
 
-- 引数: `path`（必須）・`ops`（必須）・`notes`（省略可）・`name`（省略可）
+- 引数: `path`（必須）・`ops`（必須）・`notes`（省略可）・`name`（省略可）・`search`（省略可）
 - 応答の鍵: `changed`・`notes`・`ok`・`output_dir`・`reject_words`・`rejected`・`tool`
 - 断り: `not_found`
 - 呼び出し例:
