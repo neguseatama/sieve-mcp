@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.14.1] - 2026-12-25
+
+### Changed
+- **`pack_handoff`** and **`edit_properties`** list the `search`
+  argument among their declared arguments, and `export_notes` lists
+  its `footnotes` argument - the accepted arguments and the replies
+  do not change.
+- The `--self-check` math sample carries an environment name the
+  engines' grammars never know, so the walk answers the same beside
+  every engine the dependency floor allows.
+
 ## [0.14.0] - 2026-12-25
 
 ### Added

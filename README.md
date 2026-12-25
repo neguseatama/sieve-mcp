@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve-MCP v0.14.0 (sieve-mcp-server)
+# Sieve-MCP v0.14.1 (sieve-mcp-server)
 
 **The MCP server that hands local files to AI tools in a form ready to share**
 
@@ -67,7 +67,7 @@ exits 0 when everything matches.
 
 ### Claude Desktop (the .mcpb bundle)
 
-Download `sieve-mcp-0.14.0.mcpb` from the release page of the
+Download `sieve-mcp-0.14.1.mcpb` from the release page of the
 repository and drag it into the Claude Desktop window. The installer
 asks for the two folders (the allowed folder and the output folder;
 two different folders, neither containing the other) and writes the
