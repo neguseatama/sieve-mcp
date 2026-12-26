@@ -345,6 +345,28 @@ Draws one mermaid or chart block as a deterministic SVG into a fresh output fold
 
     {"path": "dg/plan.md"}
 
+## list_canvases
+
+Lists the `.canvas` files of a vault or a folder without writing anything: the node, edge, file-node and missing counts and the status word of each canvas, with the totals - no canvas text and no id.
+
+- Arguments: `path` (required)
+- Reply keys: `canvases`, `ok`, `path`, `tool`, `totals`
+- Refusal: `not_found`
+- Example call:
+
+    {"path": "cv"}
+
+## render_canvas
+
+Draws one `.canvas` file as a deterministic SVG into a fresh output folder's handoff/canvas.svg - the node texts and the labels ride the file alone, and read_handoff reads it back.
+
+- Arguments: `path` (required), `lang` (optional), `name` (optional)
+- Reply keys: `edges`, `errors`, `files`, `groups`, `nodes`, `notices`, `ok`, `output_dir`, `tool`
+- Refusal: `unsupported_type`
+- Example call:
+
+    {"path": "cv/c.canvas"}
+
 ## list_searches
 
 Lists the saved searches of a note folder without writing anything: the names with the predicate counts, the description flags and, when asked, the note counts the searches match; a search the grammar refuses answers its reason word instead of a count.

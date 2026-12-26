@@ -344,6 +344,28 @@ mermaid か chart の囲み 1 つを、決定的な SVG として新しい出力
 
     {"path": "dg/plan.md"}
 
+## list_canvases
+
+vault またはフォルダの `.canvas` ファイルを、何も書かずに一覧にする。キャンバスごとのノード・矢印・`file` ノード・見つからないノードの数と状態の語、合計。キャンバスの文字と id は出ない。
+
+- 引数: `path`（必須）
+- 応答の鍵: `canvases`・`ok`・`path`・`tool`・`totals`
+- 断り: `not_found`
+- 呼び出し例:
+
+    {"path": "cv"}
+
+## render_canvas
+
+`.canvas` ファイル 1 つを、決定的な SVG として新しい出力フォルダの `handoff/canvas.svg` に描く。ノードの文字やラベルはファイルの中だけに乗り、`read_handoff` で読み返せる。
+
+- 引数: `path`（必須）・`lang`（省略可）・`name`（省略可）
+- 応答の鍵: `edges`・`errors`・`files`・`groups`・`nodes`・`notices`・`ok`・`output_dir`・`tool`
+- 断り: `unsupported_type`
+- 呼び出し例:
+
+    {"path": "cv/c.canvas"}
+
 ## list_searches
 
 ノートのフォルダの保存した検索を、何も書かずに一覧する。名前・述語の数・説明の有無、`counts` を付ければ当たるノートの数。文法が受けない検索は、数の代わりに理由の語で答える。
