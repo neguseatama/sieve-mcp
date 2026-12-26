@@ -1,5 +1,5 @@
 """The ``--self-check`` auxiliary command: the whole flow in one
-process - the protocol handshake, the tool list, the thirty-two tools
+process - the protocol handshake, the tool list, the thirty-four tools
 over bundled samples, and the standard error forms - with the exit
 contract 0 (all matched) / 1 (a difference) / 2 (the check could not
 run)."""
@@ -22,6 +22,18 @@ from .protocol import (SUPPORTED_PROTOCOL_VERSIONS, TOOL_DEFS, Channel,
 
 _HIDDEN_SAMPLE = "visible line\nhidden:\u200bzero\u2060join\u202ebil\n"
 _VISIBLE_SAMPLE = "visible line\nhidden:zerojoinbil\n"
+
+# the canvas sample: the three-node canvas (the text node, the file
+# node the vault carries and the one it does not) with the one labeled
+# edge, the same closed subset the engine's canvas command reads
+_CANVAS_SAMPLE = (
+    '{"nodes":[{"id":"n1","type":"text","text":"# 計画\\n設計から始める",'
+    '"x":0,"y":0,"width":240,"height":100},{"id":"n2","type":"file",'
+    '"file":"a.md","x":320,"y":0,"width":240,"height":100},{"id":"n3",'
+    '"type":"file","file":"zz.md","x":320,"y":160,"width":240,'
+    '"height":100,"color":"4"}],"edges":[{"id":"e1","fromNode":"n1",'
+    '"toNode":"n2","fromSide":"right","toSide":"left",'
+    '"label":"参照"}]}')
 
 
 def _png_chunk(ctype: bytes, payload: bytes) -> bytes:
@@ -2176,6 +2188,23 @@ def _build_diagram_fixture(base: Path) -> Path:
     return root
 
 
+def _build_canvas_fixture(base: Path) -> Path:
+    """The sample the two canvas tools, the canvas findings and the
+    canvas export ride: one vault with the three-node canvas, the
+    note that embeds it, and the canvas whose text no JSON reads."""
+    root = base / "canvas"
+    cv = root / "cv"
+    (cv / ".sieve-notes").mkdir(parents=True)
+    (cv / "a.md").write_text("# A\n", encoding="utf-8", newline="\n")
+    (cv / "host.md").write_text(
+        "---\ntitle: host\n---\n\n![[c.canvas]]\n\n[[c.canvas]]\n",
+        encoding="utf-8", newline="\n")
+    (cv / "c.canvas").write_text(_CANVAS_SAMPLE, encoding="utf-8",
+                                 newline="\n")
+    (cv / "broken.canvas").write_text("{", encoding="utf-8", newline="\n")
+    return root
+
+
 def _build_search_view_fixture(base: Path) -> Path:
     """The sample the four saved-search and saved-view tools and the
     two definition extensions ride: four notes, five saved searches
@@ -2467,6 +2496,193 @@ def _run_diagram_checks(runner) -> None:
                   "the diagram tools changed the originals")
 
 
+def _run_canvas_checks(runner) -> None:
+    """The two canvas tools, the canvas findings and the canvas export
+    over their sample: the listing answers the counts and the status
+    words alone, the render writes the SVG into the run's handoff/,
+    a notice answers the node's one-based number and an id never
+    rides, the same input always draws the same bytes, and the embed
+    export draws the canvas into the note's html alone."""
+    before = _tree_digest(runner.spaces.roots[0])
+
+    listed = runner.request({
+        "jsonrpc": "2.0", "id": 150, "method": "tools/call",
+        "params": {"name": "list_canvases",
+                   "arguments": {"path": "cv"}},
+    })
+    payload = (listed.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("ok") is True and payload.get("path") == "cv",
+                  "list_canvases: the run failed")
+    runner.expect((payload.get("totals") or {}) == {"canvases": 2},
+                  "list_canvases: the totals do not match the sample")
+    rows = {row.get("path"): row for row in (payload.get("canvases") or [])}
+    runner.expect(set(rows) == {"broken.canvas", "c.canvas"},
+                  "list_canvases: the canvas rows do not match the "
+                  "sample")
+    runner.expect(rows.get("c.canvas") == {"edges": 1, "files": 2,
+                                           "missing": 1, "nodes": 3,
+                                           "path": "c.canvas",
+                                           "status": "ok"},
+                  "list_canvases: the clean canvas row does not match")
+    runner.expect(rows.get("broken.canvas") == {"edges": 0, "files": 0,
+                                                "missing": 0, "nodes": 0,
+                                                "path": "broken.canvas",
+                                                "status": "bad_json"},
+                  "list_canvases: the broken canvas row does not match")
+    blob = json.dumps(payload, ensure_ascii=False)
+    runner.expect(all(word not in blob for word in
+                      ("計画", "設計", "参照", "a.md", "zz.md",
+                       "n1", "n2", "n3", "e1")),
+                  "list_canvases: a canvas text, a label or an id "
+                  "entered the reply")
+    runner.expect(_tree_digest(runner.spaces.roots[0]) == before,
+                  "list_canvases: the listing wrote")
+
+    def _call_canvas(identifier, arguments):
+        answer = runner.request({
+            "jsonrpc": "2.0", "id": identifier, "method": "tools/call",
+            "params": {"name": "render_canvas", "arguments": arguments},
+        })
+        return (answer.get("result") or {}).get(
+            "structuredContent") or {}
+
+    first = _call_canvas(151, {"path": "cv/c.canvas"})
+    runner.expect(first.get("ok") is True
+                  and first.get("nodes") == 3 and first.get("edges") == 1
+                  and first.get("groups") == 0,
+                  "render_canvas: the counts do not match the sample")
+    runner.expect(first.get("notices") == [{"index": 3,
+                                            "kind": "file_missing",
+                                            "target": "node"}]
+                  and first.get("errors") == [],
+                  "render_canvas: the notice does not answer the node "
+                  "number")
+    files = first.get("files") or []
+    runner.expect(len(files) == 1
+                  and files[0].get("name") == "canvas.svg"
+                  and isinstance(files[0].get("bytes"), int)
+                  and files[0].get("bytes") > 0,
+                  "render_canvas: the drawn file does not ride")
+    run1 = first.get("output_dir")
+    svg1 = (runner.spaces.out / run1 / "handoff" / "canvas.svg"
+            ).read_bytes()
+    runner.expect(b'viewBox="0.0 0.0 576.0 276.0"' in svg1
+                  and "計画".encode("utf-8") in svg1,
+                  "render_canvas: the drawn file is not the canvas SVG")
+    second = _call_canvas(152, {"path": "cv/c.canvas"})
+    svg2 = (runner.spaces.out / (second.get("output_dir") or "")
+            / "handoff" / "canvas.svg").read_bytes()
+    runner.expect(svg1 == svg2,
+                  "render_canvas: the same input drew different bytes")
+    blob = json.dumps(first, ensure_ascii=False)
+    runner.expect(all(word not in blob for word in
+                      ("計画", "設計", "参照", "zz.md", "n3")),
+                  "render_canvas: a canvas text, a label or an id "
+                  "entered the reply")
+
+    # the drawn canvas reads back as the XML text it is, the diet and
+    # the budget pieces stay out of it
+    read = runner.request({
+        "jsonrpc": "2.0", "id": 153, "method": "tools/call",
+        "params": {"name": "read_handoff",
+                   "arguments": {"path": "%s/handoff/canvas.svg" % run1,
+                                 "diet": True, "max_tokens": 100,
+                                 "chunk": 1}},
+    })
+    payload = (read.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("ok") is True
+                  and payload.get("content") == svg1.decode("utf-8"),
+                  "read_handoff: the drawn canvas does not read back as "
+                  "it is")
+    runner.expect(payload.get("chunk") is None,
+                  "read_handoff: the budget pieces did not stay out of "
+                  "the canvas read")
+
+    named = _call_canvas(154, {"path": "cv/c.canvas", "lang": "en",
+                               "name": "cv-run"})
+    runner.expect(named.get("ok") is True
+                  and named.get("output_dir") == "cv-run",
+                  "render_canvas: the chosen name does not ride")
+    svg_en = (runner.spaces.out / "cv-run" / "handoff"
+              / "canvas.svg").read_bytes()
+    runner.expect(b'aria-label="Canvas"' in svg_en and svg_en != svg1,
+                  "render_canvas: the language word does not ride the "
+                  "drawn file")
+    again = _call_canvas(155, {"path": "cv/c.canvas", "name": "cv-run"})
+    runner.expect(again.get("ok") is False
+                  and again.get("code") == "invalid_arguments"
+                  and again.get("detail")
+                  == "The output name already exists.",
+                  "render_canvas: the existing name does not answer the "
+                  "fixed sentence")
+    wrong = _call_canvas(156, {"path": "cv/a.md"})
+    runner.expect(wrong.get("code") == "unsupported_type",
+                  "render_canvas: a note is not a canvas")
+    failed = _call_canvas(157, {"path": "cv/broken.canvas"})
+    runner.expect(failed.get("ok") is False
+                  and failed.get("errors") == [{"kind": "bad_json"}]
+                  and "files" not in failed
+                  and "output_dir" not in failed,
+                  "render_canvas: the stopped render does not answer "
+                  "ok: false with no file")
+
+    observed = runner.request({
+        "jsonrpc": "2.0", "id": 158, "method": "tools/call",
+        "params": {"name": "observe_vault",
+                   "arguments": {"path": "cv", "checks": ["canvas"]}},
+    })
+    payload = (observed.get("result") or {}).get("structuredContent") or {}
+    counts = payload.get("counts") or {}
+    runner.expect(counts.get("canvas_file_missing") == 1
+                  and counts.get("canvas_invalid") == 1,
+                  "observe_vault: the canvas counts do not match the "
+                  "sample")
+    rows = [row for row in (payload.get("findings") or [])
+            if str(row.get("kind", "")).startswith("canvas")]
+    runner.expect(rows == [{"kind": "canvas_invalid",
+                            "path": "broken.canvas", "word": "bad_json"},
+                           {"index": 3, "kind": "canvas_file_missing",
+                            "path": "c.canvas"}],
+                  "observe_vault: the canvas findings do not match the "
+                  "sample")
+    blob = json.dumps(payload, ensure_ascii=False)
+    runner.expect(all(word not in blob for word in
+                      ("計画", "設計", "参照", "n3", "zz.md")),
+                  "observe_vault: a canvas id or a file path entered "
+                  "the reply")
+
+    exported = runner.request({
+        "jsonrpc": "2.0", "id": 159, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "cv/host.md", "format": "html",
+                                 "diagrams": True}},
+    })
+    payload = (exported.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("ok") is True,
+                  "export_notes: the canvas embed run failed")
+    html = (runner.spaces.out / (payload.get("output_dir") or "")
+            / "handoff" / "host.html").read_bytes()
+    runner.expect(html.count(b"<svg") == 1
+                  and b'href="c.canvas"' in html,
+                  "export_notes: the canvas embed does not draw the "
+                  "canvas inline")
+    plain = runner.request({
+        "jsonrpc": "2.0", "id": 160, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "cv/host.md", "format": "html"}},
+    })
+    payload = (plain.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("ok") is True,
+                  "export_notes: the plain export failed")
+    html = (runner.spaces.out / (payload.get("output_dir") or "")
+            / "handoff" / "host.html").read_bytes()
+    runner.expect(b"<svg" not in html,
+                  "export_notes: the plain export drew a canvas")
+
+    runner.expect(_tree_digest(runner.spaces.roots[0]) == before,
+                  "the canvas tools changed the originals")
+
+
 def _run_search_view_checks(runner) -> None:
     """The four saved-search and saved-view tools and the two
     definition extensions over their sample: the listings answer the
@@ -2724,7 +2940,7 @@ def _run() -> tuple:
                                or [])]
             runner.expect(
                 names == [t["name"] for t in TOOL_DEFS],
-                "tools/list: the tool list does not match the thirty-two "
+                "tools/list: the tool list does not match the thirty-four "
                 "tools")
 
             prepared = runner.request({
@@ -3194,6 +3410,21 @@ def _run() -> tuple:
             if diagram_runner.problems:
                 raise _Difference(diagram_runner.problems)
 
+            # the two canvas tools and the canvas findings ride their
+            # own sample root, so the established checks above keep
+            # theirs
+            canvas_root = _build_canvas_fixture(base)
+            canvas_out = base / "canvas-out"
+            canvas_out.mkdir()
+            canvas_runner = _Runner(
+                Spaces([str(canvas_root)], str(canvas_out)))
+            try:
+                _run_canvas_checks(canvas_runner)
+            finally:
+                canvas_runner.close()
+            if canvas_runner.problems:
+                raise _Difference(canvas_runner.problems)
+
             # the four definition tools and the two extensions ride
             # their own sample root, so the established checks above
             # keep theirs
@@ -3212,7 +3443,7 @@ def _run() -> tuple:
                     + submissions_runner.checks + probe_runner.checks
                     + pdf_runner.checks + mask_runner.checks
                     + version_runner.checks + diagram_runner.checks
-                    + search_view_runner.checks,
+                    + canvas_runner.checks + search_view_runner.checks,
                     first_dir)
     finally:
         if runner is not None:
