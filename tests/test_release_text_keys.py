@@ -29,6 +29,7 @@ NEW_TOOLS = ("observe_vault", "export_notes",
              "diff_versions", "link_tables", "list_properties",
              "observe_properties", "edit_properties",
              "list_diagrams", "render_diagram",
+             "list_canvases", "render_canvas",
              "list_searches", "run_search", "list_views",
              "export_view")
 PAGE_TOOLS = ("rearrange_pdf", "ocr_pages")
@@ -37,7 +38,7 @@ CLI_FLAGS = {"--root", "--out", "--numbered-names", "--self-check",
              "--max-files"}
 NAME_PATTERNS = (
     re.compile(r"^\d{4}(\.[A-Za-z0-9]+)*$"),     # the numbered forms
-    re.compile(r"^[A-Za-z0-9]+\.(md|html|txt|csv|png|epub)$"),
+    re.compile(r"^[A-Za-z0-9]+\.(md|html|txt|csv|png|epub|canvas)$"),
 )
 FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                "raw", "mathml", "html", "epub", "slides", "ja",
@@ -101,6 +102,10 @@ FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                "view.csv", "view.md", "view.html",
                "handoff/view.csv", "handoff/view.md", "handoff/view.html",
                "searches", "views",
+               # the canvas render's fixed file name, the file kind
+               # the tools read and the newest release's floor
+               "canvas.svg", "handoff/canvas.svg", ".canvas",
+               "sieve-notes>=0.35.0,<1",
                # the generated listing's own paths, which the README
                # and the CHANGELOG link
                "docs/tools.md", "docs/tools.ja.md"}
@@ -355,6 +360,12 @@ def _live_reply_keys(tmp: Path) -> set:
     (dg / "broken.md").write_text(
         "```mermaid\ngantt\ndateFormat YYYY-MM-DD\n"
         "Task :2026-13-40, 5d\n```\n", encoding="utf-8")
+    (dg / "shapes.md").write_text(
+        "```mermaid\nsequenceDiagram\nparticipant A\n"
+        "participant B\nA->>B: hello\nB->>A: hi\n```\n\n"
+        "```mermaid\nmindmap\nroot(計画)\n  保存\n  出力\n```\n\n"
+        "```mermaid\ntimeline\ntitle 歴史\n2020 : 事件A\n"
+        "2021 : 事件B\n```\n", encoding="utf-8")
     (dg / "math.md").write_text(
         "Inline $\\frac{a}{b}$ and $\\foo{x}$ here.\n\n$$\n"
         "\\textcolor{red}{x}\n$$\n", encoding="utf-8")
@@ -366,10 +377,34 @@ def _live_reply_keys(tmp: Path) -> set:
     walk(layer.call("render_diagram", {"path": "dg/broken.md"}))
     walk(layer.call("render_diagram", {"path": "dg/plan.md",
                                        "lang": "en", "name": "dg-run"}))
+    walk(layer.call("render_diagram", {"path": "dg/shapes.md"}))
+    walk(layer.call("render_diagram", {"path": "dg/shapes.md",
+                                       "block": 2}))
+    walk(layer.call("render_diagram", {"path": "dg/shapes.md",
+                                       "block": 3}))
+    walk(layer.call("list_diagrams", {"path": "dg/shapes.md"}))
     walk(layer.call("observe_vault", {"path": "dg",
                                       "checks": ["math"]}))
     walk(layer.call("export_notes", {"path": "dg", "format": "html",
                                      "diagrams": True}))
+    # the canvas tools ride their own sample: the two-node canvas the
+    # vault carries, and the canvas whose text no JSON reads
+    cv = root / "cv"
+    (cv / ".sieve-notes").mkdir(parents=True)
+    (cv / "a.md").write_text("# A\n", encoding="utf-8")
+    (cv / "c.canvas").write_text(
+        '{"nodes":[{"id":"n1","type":"text","text":"t","x":0,"y":0,'
+        '"width":240,"height":100},{"id":"n2","type":"file",'
+        '"file":"a.md","x":320,"y":0,"width":240,"height":100}],'
+        '"edges":[]}', encoding="utf-8")
+    (cv / "broken.canvas").write_text("{", encoding="utf-8")
+    walk(layer.call("list_canvases", {"path": "cv"}))
+    walk(layer.call("render_canvas", {"path": "cv/c.canvas"}))
+    walk(layer.call("render_canvas", {"path": "cv/c.canvas",
+                                      "lang": "en", "name": "cv-run"}))
+    walk(layer.call("render_canvas", {"path": "cv/broken.canvas"}))
+    walk(layer.call("observe_vault", {"path": "cv",
+                                      "checks": ["canvas"]}))
     # the four definition tools ride their own sample: the saved
     # searches, the saved views, the run and the export (the broken
     # view's ok: false reply rides too)
@@ -531,15 +566,17 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     # additions before them stay in their own order
     assert registry["names"][-4:] == ["list_searches", "run_search",
                                       "list_views", "export_view"]
-    assert registry["names"][-6:-4] == ["list_diagrams",
+    assert registry["names"][-6:-4] == ["list_canvases",
+                                        "render_canvas"]
+    assert registry["names"][-8:-6] == ["list_diagrams",
                                         "render_diagram"]
-    assert registry["names"][-11:-6] == ["diff_versions",
+    assert registry["names"][-13:-8] == ["diff_versions",
                                          "link_tables",
                                          "list_properties",
                                          "observe_properties",
                                          "edit_properties"]
-    assert registry["names"][-15:-13] == list(PAGE_TOOLS)
-    assert registry["names"][:-15][-7:] == list(NEW_TOOLS[:7])
+    assert registry["names"][-17:-15] == list(PAGE_TOOLS)
+    assert registry["names"][:-17][-7:] == list(NEW_TOOLS[:7])
     schemas = registry["schemas"]
     live_keys = _live_reply_keys(tmp_path)
     engine_words = set(sieve_notes.DIAGNOSE_CHECKS) \
@@ -552,6 +589,9 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
         | set(sieve_notes.EXPORT_ORIENTATION) \
         | set(sieve_notes.EXPORT_MARGIN) \
         | set(getattr(sieve_notes, "GRAPH_VIEWS", ())) \
+        | set(getattr(sieve_notes, "CANVAS_ERROR_WORDS", ())) \
+        | set(getattr(sieve_notes, "CANVAS_NOTICE_WORDS", ())) \
+        | set(getattr(sieve_notes, "CANVAS_FINDING_KINDS", ())) \
         | set(sieve_notes.PROP_OPS) \
         | set(sieve_notes.PROP_TYPES) \
         | set(sieve_notes.PROP_REJECTS) \
@@ -588,8 +628,8 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     text = _section_text(tmp_path)
     tokens = set(re.findall(r"`([^`]+)`", text))
     # the newest section names the newest additions
-    assert {"search", "footnotes", "pack_handoff", "edit_properties",
-            "export_notes"} <= tokens
+    assert {"list_canvases", "render_canvas", "handoff/canvas.svg",
+            ".canvas", "canvas", "sieve-notes>=0.35.0,<1"} <= tokens
     # the previous release's section keeps naming its additions
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     changelog_tokens = set(re.findall(r"`([^`]+)`", changelog))

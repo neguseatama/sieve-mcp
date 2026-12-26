@@ -484,6 +484,7 @@ def test_mct28_the_registry_carries_the_thirty_two_tools():
                      "list_properties", "observe_properties",
                      "edit_properties",
                      "list_diagrams", "render_diagram",
+                     "list_canvases", "render_canvas",
                      "list_searches", "run_search", "list_views",
                      "export_view"]
 
