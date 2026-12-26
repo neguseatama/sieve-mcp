@@ -1854,11 +1854,45 @@ PROPS_EDITED_HEAD = [
 ]
 
 
+def _diff_docx_bytes(paragraphs, tracked=False):
+    """One minimal Word document for the comparison: one body paragraph
+    per given text (the specials escaped the XML way), and a tracked
+    deletion on request - the kind the engine's reader does not hand
+    over."""
+    def esc(text):
+        return (text.replace("&", "&amp;").replace("<", "&lt;")
+                .replace(">", "&gt;"))
+    body = "".join(
+        "<w:p><w:r><w:t xml:space=\"preserve\">%s</w:t></w:r></w:p>"
+        % esc(text) for text in paragraphs)
+    if tracked:
+        body += ("<w:p><w:del w:id=\"1\" w:author=\"Reviewer\">"
+                 "<w:r><w:delText xml:space=\"preserve\">消えた文。</"
+                 "w:delText></w:r></w:del></w:p>")
+    document = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<w:document xmlns:w=\"http://schemas.openxmlformats.org/"
+        "wordprocessingml/2006/main\"><w:body>%s</w:body></w:document>"
+        % body)
+    rels = (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+        "<Relationships xmlns=\"http://schemas.openxmlformats.org/"
+        "package/2006/relationships\"><Relationship Id=\"rId1\" "
+        "Type=\"http://schemas.openxmlformats.org/officeDocument/2006/"
+        "relationships/officeDocument\" Target=\"word/document.xml\"/>"
+        "</Relationships>")
+    return _ooxml_bytes({
+        "_rels/.rels": rels,
+        "word/document.xml": document,
+    }, _DOCX_OVERRIDES)
+
+
 def _build_version_fixture(base: Path) -> Path:
     """The sample the comparison, the match, the property tools, the
-    office observation and the Word masking ride: the two versions,
-    the two tables with the config, the property vault with the
-    definition file and the three Office documents."""
+    office observation and the Word masking ride: the two versions
+    (the text files and the Word documents of the same paragraphs), the
+    two tables with the config, the property vault with the definition
+    file and the three Office documents."""
     root = base / "version-root"
     root.mkdir()
     (root / "compare").mkdir()
@@ -1866,6 +1900,14 @@ def _build_version_fixture(base: Path) -> Path:
                                             newline="\n")
     (root / "compare" / "v2.md").write_text(VERSION_V2, encoding="utf-8",
                                             newline="\n")
+    (root / "dv").mkdir()
+    (root / "dv" / "o.docx").write_bytes(
+        _diff_docx_bytes(VERSION_V1.splitlines()))
+    (root / "dv" / "n.docx").write_bytes(
+        _diff_docx_bytes(VERSION_V2.splitlines()))
+    (root / "dv" / "old-del.docx").write_bytes(
+        _diff_docx_bytes(VERSION_V1.splitlines(), tracked=True))
+    (root / "bad.docx").write_bytes(b"this is not a zip archive\n")
     (root / "review.json").write_text(
         json.dumps(VERSION_REVIEW, ensure_ascii=False, indent=1) + "\n",
         encoding="utf-8")
@@ -1951,6 +1993,74 @@ def _run_version_checks(runner) -> None:
     runner.expect(payload.get("pending") == 2,
                   "diff_versions: the record does not carry the "
                   "checked sentence")
+    runner.expect("html_path" not in payload and "skipped" not in payload,
+                  "diff_versions: the text run grew a document key")
+
+    # the Word documents of the same paragraphs answer the same counts,
+    # the html report rides beside the JSON when asked, and the kinds
+    # the reader does not hand over answer the closed words
+    doc_diff = runner.request({
+        "jsonrpc": "2.0", "id": 111, "method": "tools/call",
+        "params": {"name": "diff_versions",
+                   "arguments": {"old": "dv/o.docx", "new": "dv/n.docx",
+                                 "lang": "ja", "html": True}},
+    })
+    payload = (doc_diff.get("result") or {}).get("structuredContent") or {}
+    runner.expect(
+        payload.get("ok") is True
+        and payload.get("counts") == {"replaced": 2, "added": 1,
+                                      "removed": 0, "moved": 0,
+                                      "unchanged": 2}
+        and payload.get("pending") == 3,
+        "diff_versions: the Word counts do not match the sample")
+    runner.expect(
+        payload.get("html_path") == "%s/handoff/diff.html"
+        % payload.get("output_dir"),
+        "diff_versions: the html path does not ride the asked run")
+    runner.expect("skipped" not in payload,
+                  "diff_versions: the clean Word answers a skip kind")
+    blob = json.dumps(payload, ensure_ascii=False)
+    runner.expect("料金" not in blob,
+                  "diff_versions: a Word run leaked a sentence text")
+    html_read = runner.request({
+        "jsonrpc": "2.0", "id": 112, "method": "tools/call",
+        "params": {"name": "read_handoff",
+                   "arguments": {"path": payload.get("html_path")}},
+    })
+    html_body = ((html_read.get("result") or {}).get("structuredContent")
+                 or {}).get("content") or ""
+    runner.expect("料金は月額1200円です。" in html_body
+                  and "<script" not in html_body
+                  and 'href="http' not in html_body,
+                  "diff_versions: the html report does not read back")
+    del_diff = runner.request({
+        "jsonrpc": "2.0", "id": 113, "method": "tools/call",
+        "params": {"name": "diff_versions",
+                   "arguments": {"old": "dv/old-del.docx",
+                                 "new": "dv/n.docx", "lang": "ja"}},
+    })
+    payload = (del_diff.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("skipped") == ["tracked_deletions"],
+                  "diff_versions: the tracked deletion does not answer "
+                  "its skip kind")
+    runs_before = len([p for p in runner.spaces.out.iterdir()
+                       if p.is_dir()])
+    bad_doc = runner.request({
+        "jsonrpc": "2.0", "id": 114, "method": "tools/call",
+        "params": {"name": "diff_versions",
+                   "arguments": {"old": "bad.docx", "new": "dv/n.docx",
+                                 "lang": "ja"}},
+    })
+    payload = (bad_doc.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("ok") is False
+                  and payload.get("code") == "invalid_arguments"
+                  and payload.get("detail") == "not_zip",
+                  "diff_versions: a non-archive Word does not answer "
+                  "the closed word")
+    runs_after = len([p for p in runner.spaces.out.iterdir()
+                      if p.is_dir()])
+    runner.expect(runs_before == runs_after,
+                  "diff_versions: the refused run wrote a folder")
 
     matched = runner.request({
         "jsonrpc": "2.0", "id": 103, "method": "tools/call",
@@ -2203,6 +2313,166 @@ def _build_canvas_fixture(base: Path) -> Path:
                                  newline="\n")
     (cv / "broken.canvas").write_text("{", encoding="utf-8", newline="\n")
     return root
+
+
+def _build_graph_fixture(base: Path) -> Path:
+    """The sample the graph render rides: four notes (one linked to two
+    present notes and one missing name, one linked to one of them, two
+    unlinked), the two tags the coloring and the predicates ride."""
+    root = base / "graph"
+    gv = root / "gv"
+    gv.mkdir(parents=True)
+    (gv / "a.md").write_text(
+        "---\ntags: [x]\n---\n\n[[b]] と [[c]] と [[zz]]\n",
+        encoding="utf-8", newline="\n")
+    (gv / "b.md").write_text("---\ntags: [y]\n---\n\n[[c]]\n",
+                             encoding="utf-8", newline="\n")
+    (gv / "c.md").write_text("", encoding="utf-8", newline="\n")
+    (gv / "d.md").write_text("", encoding="utf-8", newline="\n")
+    return root
+
+
+def _run_graph_checks(runner) -> None:
+    """The graph render over its sample: the reply answers the drawn
+    graph's counts alone, the note names ride the SVG file alone, the
+    focus and the predicates narrow the drawing, the coloring answers
+    the groups and the theme swaps the ink, the same input always
+    draws the same bytes, and a filter that keeps no note and a focus
+    that names no note answer the closed words with nothing written."""
+    before = _tree_digest(runner.spaces.roots[0])
+
+    drawn = runner.request({
+        "jsonrpc": "2.0", "id": 160, "method": "tools/call",
+        "params": {"name": "render_graph", "arguments": {"path": "gv"}},
+    })
+    payload = (drawn.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("ok") is True
+                  and payload.get("nodes") == 4
+                  and payload.get("edges") == 3
+                  and payload.get("components") == 2,
+                  "render_graph: the drawn counts do not match the "
+                  "sample")
+    runner.expect("focused" not in payload and "groups" not in payload,
+                  "render_graph: the plain run grew a narrowing key")
+    runner.expect((payload.get("files") or [{}])[0].get("name")
+                  == "graph.svg",
+                  "render_graph: the drawn file does not ride its name")
+    blob = json.dumps(payload, ensure_ascii=False)
+    runner.expect(all(word not in blob for word in
+                      ("a.md", "b.md", "c.md", "d.md", "zz")),
+                  "render_graph: a note name entered the reply")
+    out_rel = payload.get("output_dir")
+    svg_path = runner.spaces.out / out_rel / "handoff" / "graph.svg"
+    runner.expect(svg_path.is_file(),
+                  "render_graph: the drawn file is missing")
+    first_bytes = svg_path.read_bytes()
+    read = runner.request({
+        "jsonrpc": "2.0", "id": 161, "method": "tools/call",
+        "params": {"name": "read_handoff",
+                   "arguments": {"path": "%s/handoff/graph.svg" % out_rel}},
+    })
+    content = ((read.get("result") or {}).get("structuredContent")
+               or {}).get("content") or ""
+    runner.expect("a.md" in content and "b.md" in content,
+                  "render_graph: the drawn SVG lost the note names")
+
+    focused = runner.request({
+        "jsonrpc": "2.0", "id": 162, "method": "tools/call",
+        "params": {"name": "render_graph",
+                   "arguments": {"path": "gv", "focus": "b.md",
+                                 "depth": 1}},
+    })
+    payload = (focused.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("ok") is True
+                  and payload.get("nodes") == 3
+                  and payload.get("edges") == 3
+                  and payload.get("focused") is True,
+                  "render_graph: the focused counts do not match")
+
+    kept = runner.request({
+        "jsonrpc": "2.0", "id": 163, "method": "tools/call",
+        "params": {"name": "render_graph",
+                   "arguments": {"path": "gv", "where": ["tag:x"]}},
+    })
+    payload = (kept.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("ok") is True
+                  and payload.get("nodes") == 1
+                  and payload.get("edges") == 0,
+                  "render_graph: the predicate counts do not match")
+
+    colored = runner.request({
+        "jsonrpc": "2.0", "id": 164, "method": "tools/call",
+        "params": {"name": "render_graph",
+                   "arguments": {"path": "gv", "color_by": "tag"}},
+    })
+    payload = (colored.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("groups") == [
+        {"color": "#0072B2", "count": 1, "key": "x"},
+        {"color": "#E69F00", "count": 1, "key": "y"}],
+        "render_graph: the color groups do not match the sample")
+
+    themed = runner.request({
+        "jsonrpc": "2.0", "id": 165, "method": "tools/call",
+        "params": {"name": "render_graph",
+                   "arguments": {"path": "gv", "theme": "currentcolor"}},
+    })
+    payload = (themed.get("result") or {}).get("structuredContent") or {}
+    theme_svg = ((runner.spaces.out / payload.get("output_dir", ""))
+                 / "handoff" / "graph.svg")
+    runner.expect(theme_svg.is_file()
+                  and "currentColor" in theme_svg.read_text("utf-8")
+                  and 'fill="white"' not in theme_svg.read_text("utf-8"),
+                  "render_graph: the theme did not swap the ink")
+
+    again = runner.request({
+        "jsonrpc": "2.0", "id": 166, "method": "tools/call",
+        "params": {"name": "render_graph",
+                   "arguments": {"path": "gv", "name": "again"}},
+    })
+    payload = (again.get("result") or {}).get("structuredContent") or {}
+    again_svg = (runner.spaces.out / payload.get("output_dir", "")
+                 / "handoff" / "graph.svg")
+    runner.expect(again_svg.is_file()
+                  and again_svg.read_bytes() == first_bytes,
+                  "render_graph: the same input drew other bytes")
+    runner.expect(_tree_digest(runner.spaces.roots[0]) == before,
+                  "render_graph: the render wrote outside its run")
+
+    # the refusals: the closed words answer, and nothing is written
+    runs_before = len([p for p in runner.spaces.out.iterdir()
+                       if p.is_dir()])
+    for identifier, arguments, word in (
+            (167, {"path": "gv", "focus": "zz.md"}, "focus_not_found"),
+            (168, {"path": "gv", "where": ["tag:x", "tag:y"]},
+             "graph_empty")):
+        refused = runner.request({
+            "jsonrpc": "2.0", "id": identifier, "method": "tools/call",
+            "params": {"name": "render_graph", "arguments": arguments},
+        })
+        payload = ((refused.get("result") or {}).get("structuredContent")
+                   or {})
+        runner.expect(payload.get("ok") is False
+                      and payload.get("code") == "invalid_arguments"
+                      and payload.get("detail") == word,
+                      "render_graph: the refusal does not answer %s"
+                      % word)
+    runner.expect(runs_before == len([p for p in runner.spaces.out.iterdir()
+                                      if p.is_dir()]),
+                  "render_graph: the refused runs wrote folders")
+    for identifier, arguments in (
+            (169, {"path": "gv", "depth": 1}),
+            (170, {"path": "gv", "depth": 6, "focus": "b.md"}),
+            (171, {"path": "gv", "color_by": "stars"})):
+        refused = runner.request({
+            "jsonrpc": "2.0", "id": identifier, "method": "tools/call",
+            "params": {"name": "render_graph", "arguments": arguments},
+        })
+        payload = ((refused.get("result") or {}).get("structuredContent")
+                   or {})
+        runner.expect(payload.get("ok") is False
+                      and payload.get("code") == "invalid_arguments",
+                      "render_graph: the shape outside the engine does "
+                      "not refuse")
 
 
 def _build_search_view_fixture(base: Path) -> Path:
@@ -2940,7 +3210,7 @@ def _run() -> tuple:
                                or [])]
             runner.expect(
                 names == [t["name"] for t in TOOL_DEFS],
-                "tools/list: the tool list does not match the thirty-four "
+                "tools/list: the tool list does not match the thirty-five "
                 "tools")
 
             prepared = runner.request({
@@ -3424,6 +3694,20 @@ def _run() -> tuple:
                 canvas_runner.close()
             if canvas_runner.problems:
                 raise _Difference(canvas_runner.problems)
+
+            # the graph render rides its own sample root, so the
+            # established checks above keep theirs
+            graph_root = _build_graph_fixture(base)
+            graph_out = base / "graph-out"
+            graph_out.mkdir()
+            graph_runner = _Runner(
+                Spaces([str(graph_root)], str(graph_out)))
+            try:
+                _run_graph_checks(graph_runner)
+            finally:
+                graph_runner.close()
+            if graph_runner.problems:
+                raise _Difference(graph_runner.problems)
 
             # the four definition tools and the two extensions ride
             # their own sample root, so the established checks above

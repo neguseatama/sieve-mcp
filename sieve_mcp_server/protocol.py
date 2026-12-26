@@ -197,13 +197,16 @@ _TOOL_DESCRIPTIONS = {
         "cell value.  A table the config does not match answers with "
         "the engine's own sentence.",
     "diff_versions":
-        "Line up two versions of one document (the two text kinds, or "
-        "the two folders' text files) and answer which sentences "
-        "changed, with the engine's own observation tags and the "
-        "confirmation record on request: the reply carries the change "
-        "counts, the tag counts and the items still to confirm - the "
-        "engine's own JSON, the sentence texts included, rides the "
-        "run's handoff/ alone.",
+        "Line up two versions of one document (the two text kinds, the "
+        "two Word or ODF documents in either mix, or the two folders' "
+        "text files) and answer which sentences changed, with the "
+        "engine's own observation tags and the confirmation record on "
+        "request: the reply carries the change counts, the tag counts "
+        "and the items still to confirm - the engine's own JSON, the "
+        "sentence texts included, rides the run's handoff/ alone.  The "
+        "`html` switch writes the engine's own self-contained report "
+        "beside the JSON, and a document input that carries kinds the "
+        "extraction did not take answers them as the `skipped` words.",
     "link_tables":
         "Observe how far one external table reaches into a published "
         "table on the matched columns, without writing anything: the "
@@ -259,6 +262,18 @@ _TOOL_DESCRIPTIONS = {
         "labels and the link addresses ride the SVG file alone, which "
         "read_handoff reads back, and a render the errors stop writes "
         "nothing.",
+    "render_graph":
+        "Draw the link graph of a note folder as a deterministic SVG "
+        "into a fresh output folder's handoff/graph.svg - the "
+        "originals never change.  One note's neighborhood (the focus "
+        "with its depth), a saved search's name, the `where` "
+        "predicates, the tag or folder coloring, the theme and the "
+        "orphan marks shape the drawn graph; the reply carries the "
+        "node, edge and component counts, the color groups and the "
+        "focused word only - the note names ride the SVG file alone, "
+        "which read_handoff reads back.  A focus that names no note "
+        "and a filter that keeps no note answer the engine's own "
+        "closed words, and nothing is written.",
     "list_searches":
         "List the saved searches of a note folder without writing "
         "anything: the names with the predicate counts, the "
@@ -770,11 +785,15 @@ _TOOL_SCHEMAS = {
         "properties": {
             "old": {"type": "string",
                     "description": "The older version inside a root: "
-                                   "a .txt or .md file, or a folder of "
-                                   "them."},
+                                   "a .txt or .md file, a .docx or "
+                                   ".odt document, or a folder of the "
+                                   "text kinds."},
             "new": {"type": "string",
                     "description": "The newer version inside a root: "
-                                   "the same kind as the older one."},
+                                   "the same shape as the older one "
+                                   "(a folder pairs with a folder; a "
+                                   "file pairs with a file of any "
+                                   "read kind)."},
             "lang": {"type": "string",
                      "description": "auto, ja or en (optional; the "
                                     "engine resolves auto)."},
@@ -783,6 +802,11 @@ _TOOL_SCHEMAS = {
                                       "inside a root or a previous "
                                       "output (optional); the checked "
                                       "sentences stay checked."},
+            "html": {"type": "boolean",
+                     "description": "Also write the engine's own "
+                                    "self-contained html report beside "
+                                    "the JSON (optional); its path "
+                                    "rides the reply as `html_path`."},
             "name": {"type": "string",
                      "description": "The output folder name (optional)."},
         },
@@ -930,6 +954,48 @@ _TOOL_SCHEMAS = {
         "required": ["path"],
         "additionalProperties": False,
     },
+    "render_graph": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The note folder inside a root."},
+            "focus": {"type": "string",
+                      "description": "One note's vault-relative path; "
+                                     "only the notes within `depth` "
+                                     "steps of it draw (optional)."},
+            "depth": {"type": "integer",
+                      "description": "The neighborhood steps around the "
+                                     "focus, 1 to 5 (optional, 1)."},
+            "search": {"type": "string",
+                       "description": "The name of a saved search; its "
+                                      "filters choose the drawn notes "
+                                      "with AND (optional)."},
+            "where": {"type": "array", "items": {"type": "string"},
+                      "description": "The predicates the drawn notes "
+                                     "match, one text per predicate "
+                                     "(optional)."},
+            "color_by": {"type": "string",
+                         "description": "tag, folder or none - the "
+                                        "coloring the groups and the "
+                                        "legend ride (optional)."},
+            "theme": {"type": "string",
+                      "description": "fixed or currentcolor - the ink "
+                                     "of the drawn SVG (optional)."},
+            "mark_orphans": {"type": "boolean",
+                             "description": "Draw the notes without "
+                                            "any edge with a dashed "
+                                            "border (optional)."},
+            "aliases": {"type": "boolean",
+                        "description": "Resolve a name-only link that "
+                                       "no file name matches through "
+                                       "the `aliases` frontmatter "
+                                       "values (optional)."},
+            "name": {"type": "string",
+                     "description": "The output folder name (optional)."},
+        },
+        "required": ["path"],
+        "additionalProperties": False,
+    },
     "list_searches": {
         "type": "object",
         "properties": {
@@ -1031,6 +1097,7 @@ TOOL_DEFS = [
         "run_search",
         "list_views",
         "export_view",
+        "render_graph",
     )
 ]
 
