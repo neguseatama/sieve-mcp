@@ -2,9 +2,11 @@
 marker strings, the standard fixture tree, and a raw stdio server
 process helper that speaks pure bytes (no newline translation)."""
 
+import io
 import json
 import os
 import struct
+import zipfile
 import subprocess
 import sys
 import zlib
@@ -979,3 +981,78 @@ def is_posix_rel(value) -> bool:
     if not isinstance(value, str):
         return True
     return "\\" not in value
+
+
+# --- the document builders of the version comparison --------------------
+
+# the 3 -> 4 sentence sample the Word and the ODF comparisons ride: one
+# polarity flip, one added sentence, one unchanged pair
+DIFF_DOC_OLD = ("月は地球の衛星です。\n"
+                "a<b & c。\n"
+                "この表は要素を並べます。\n")
+DIFF_DOC_NEW = ("月は地球の衛星ではない。\n"
+                "a<b & c。\n"
+                "この表は要素を並べます。\n"
+                "価格の値は別の欄にあります。\n")
+
+_WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+_TEXT_NS = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+_OFFICE_NS = "urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+
+
+def _xml_escape(text: str) -> str:
+    return (text.replace("&", "&amp;").replace("<", "&lt;")
+            .replace(">", "&gt;"))
+
+
+def build_docx(paragraphs, comment=False, tracked=False) -> bytes:
+    """One minimal Word document: one body paragraph per given text,
+    with a comment anchor or a tracked deletion on request (the kinds
+    the engine's reader does not hand over)."""
+    body = "".join(
+        '<w:p><w:r><w:t xml:space="preserve">%s</w:t></w:r></w:p>'
+        % _xml_escape(text) for text in paragraphs)
+    if tracked:
+        body += ('<w:p><w:del w:id="1" w:author="Reviewer"><w:r>'
+                 '<w:delText xml:space="preserve">消えた文。</w:delText>'
+                 '</w:r></w:del></w:p>')
+    if comment:
+        body += '<w:p><w:r><w:commentReference w:id="1"/></w:r></w:p>'
+    xml = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+           '<w:document xmlns:w="%s"><w:body>%s</w:body></w:document>'
+           % (_WORD_NS, body))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("word/document.xml", xml)
+    return buf.getvalue()
+
+
+def build_odt(paragraphs) -> bytes:
+    """One minimal ODF text document: one paragraph per given text."""
+    body = "".join("<text:p>%s</text:p>" % _xml_escape(text)
+                   for text in paragraphs)
+    xml = ('<?xml version="1.0" encoding="UTF-8"?>'
+           '<office:document-content xmlns:office="%s" xmlns:text="%s">'
+           '<office:body><office:text>%s</office:text></office:body>'
+           '</office:document-content>' % (_OFFICE_NS, _TEXT_NS, body))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("content.xml", xml)
+    return buf.getvalue()
+
+
+def graph_vault(root: Path) -> Path:
+    """The four-note sample the graph render draws: one note linked to
+    two present notes and one missing name, one linked to one of them,
+    two unlinked, and the two tags the coloring and the predicates
+    ride."""
+    gv = root / "gv"
+    gv.mkdir(parents=True)
+    (gv / "a.md").write_text(
+        "---\ntags: [x]\n---\n\n[[b]] と [[c]] と [[zz]]\n",
+        encoding="utf-8", newline="\n")
+    (gv / "b.md").write_text("---\ntags: [y]\n---\n\n[[c]]\n",
+                             encoding="utf-8", newline="\n")
+    (gv / "c.md").write_text("", encoding="utf-8", newline="\n")
+    (gv / "d.md").write_text("", encoding="utf-8", newline="\n")
+    return gv

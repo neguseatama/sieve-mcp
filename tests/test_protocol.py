@@ -44,7 +44,7 @@ def _init_and_list(server):
                      "list_diagrams", "render_diagram",
                      "list_canvases", "render_canvas",
                      "list_searches", "run_search", "list_views",
-                     "export_view"]
+                     "export_view", "render_graph"]
     return listed
 
 
@@ -92,7 +92,8 @@ def test_mct01_sdk_client_full_flow(root_dir, out_dir):
                                  "list_diagrams", "render_diagram",
                                  "list_canvases", "render_canvas",
                                  "list_searches", "run_search",
-                                 "list_views", "export_view"]
+                                 "list_views", "export_view",
+                                 "render_graph"]
                 for t in listed.tools:
                     assert t.description
                     assert t.input_schema["type"] == "object"
@@ -292,7 +293,7 @@ def test_mct13_real_run_gate_keeps_the_protocol_flow(root_dir, out_dir):
         assert read["structuredContent"]["ok"] is True
         server.send({"jsonrpc": "2.0", "id": 6, "method": "tools/list"})
         listed = server.recv()["result"]
-        assert len(listed["tools"]) == 34
+        assert len(listed["tools"]) == 35
         server.send({"jsonrpc": "2.0", "id": 7, "method": "ping"})
         assert server.recv()["result"] == {}
         rest_out, rest_err = server.finish()

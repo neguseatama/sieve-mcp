@@ -64,14 +64,14 @@ def test_mct17_the_dependencies_declare_upper_bounds():
     # the Word masking lane and the external-table match the tools
     # call) and stays inside the 2.x line, so a
     # 3.x rewrite never enters an install of this server unasked; the
-    # notes floor rides the 0.35.0 release whose canvas lane the two
-    # canvas tools call, the referee
-    # floor rides the 1.7.0 release whose diff lane the comparison
-    # calls, and the probe floor rides the 0.6.0 release whose CLI the
-    # observation calls
+    # notes floor rides the 0.37.0 release whose graph lane the graph
+    # render calls (the canvas lane runs from the 0.35.0 release), the
+    # referee floor rides the 1.8.0 release whose diff lane and
+    # document readers the comparison calls, and the probe floor rides
+    # the 0.6.0 release whose CLI the observation calls
     assert '"sieve-tray>=2.37.0,<3"' in dep
-    assert '"sieve-notes>=0.35.0,<1"' in dep
+    assert '"sieve-notes>=0.37.0,<1"' in dep
     assert '"sieve-probe>=0.6.0,<1"' in dep
-    assert '"sieve-referee>=1.7.0,<2"' in dep
+    assert '"sieve-referee>=1.8.0,<2"' in dep
     # the runtime side stays the Sieve dependencies without extras
     assert dep.count('"') == 8, dep

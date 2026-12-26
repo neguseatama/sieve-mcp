@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.16.0] - 2026-12-27
+
+### Added
+- **`render_graph`**: the link graph of a note folder draws as a
+  deterministic SVG into a fresh output folder's `handoff/graph.svg`;
+  one note's neighborhood (`focus` with `depth`), a saved search, the
+  `where` predicates, the tag or folder coloring, the theme and the
+  orphan marks shape the drawing, the reply carries the node, edge and
+  component counts with the color groups alone, and the note names
+  ride the SVG file alone, which `read_handoff` reads back.
+
+### Changed
+- `diff_versions` reads `.docx` and `.odt` documents beside the text
+  kinds, and a document input answers the kinds the extraction did not
+  take as the `skipped` words.
+- `diff_versions` gains the `html` switch, which writes the engine's
+  own self-contained report beside the JSON (its path rides the reply
+  as `html_path`, and the text runs answer without the key as before).
+- The dependency floors move to `sieve-notes>=0.37.0,<1` and
+  `sieve-referee>=1.8.0,<2` (the engines the graph render and the
+  document readers call), and `--self-check` walks the graph render
+  and the Word comparison beside the established flow (300 checks).
+
 ## [0.15.0] - 2026-12-26
 
 ### Added

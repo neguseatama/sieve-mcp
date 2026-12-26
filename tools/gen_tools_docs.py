@@ -209,10 +209,15 @@ WHAT = {
         "en": "Lines up two versions of one document and answers which "
               "sentences changed, with the engine's own observation "
               "tags; the confirmation record keeps the checked "
-              "sentences checked.",
+              "sentences checked, the text kinds and the Word and the "
+              "ODF documents read as files, and the `html` switch "
+              "writes the engine's own self-contained report beside "
+              "the JSON.",
         "ja": "文書の新旧を並べて、どの文が変わったかを、観測のタグつきで"
               "答える。確認の記録があると、確認済みの文は次も確認済みの"
-              "まま。",
+              "まま。テキストの 2 形に加えて Word と ODF の文書をファイル"
+              "で読み、`html` を付けるとエンジン自身の 1 枚にまとまった html 報告が "
+              "JSON の隣に乗る。",
     },
     "link_tables": {
         "en": "Observes how far one external table reaches into a "
@@ -277,6 +282,20 @@ WHAT = {
         "ja": "`.canvas` ファイル 1 つを、決定的な SVG として新しい出力"
               "フォルダの `handoff/canvas.svg` に描く。ノードの文字や"
               "ラベルはファイルの中だけに乗り、`read_handoff` で読み返せる。",
+    },
+    "render_graph": {
+        "en": "Draws the link graph of a note folder as a deterministic "
+              "SVG into a fresh output folder's handoff/graph.svg; one "
+              "note's neighborhood, a saved search, the predicates, the "
+              "tag or folder coloring, the theme and the orphan marks "
+              "shape the drawing - the reply carries the counts alone, "
+              "the note names ride the file alone, and read_handoff "
+              "reads it back.",
+        "ja": "ノートのフォルダのリンクの図を、決定的な SVG として新しい"
+              "出力フォルダの `handoff/graph.svg` に描く。1 つのノートの"
+              "近傍・保存した検索・述語・タグとフォルダの色分け・テーマ・"
+              "孤立ノートの目印が図を形づくる。応答は数だけ、ノート名は"
+              "ファイルの中だけに乗り、`read_handoff` で読み返せる。",
     },
     "list_searches": {
         "en": "Lists the saved searches of a note folder without "
@@ -356,8 +375,8 @@ CALLS = {
                     "rules": ["鈴木一郎:same-value",
                               "builtin:phone-jp:same-value"]},
     "verify_anonymization": {"path": "people.csv", "config": "crowd.json"},
-    "diff_versions": {"old": "compare/v1.md", "new": "compare/v2.md",
-                      "lang": "ja"},
+    "diff_versions": {"old": "dv/o.docx", "new": "dv/n.docx",
+                      "lang": "ja", "html": True},
     "link_tables": {"public": "link/public.csv",
                     "external": "link/external.csv",
                     "config": "link/config.json",
@@ -372,6 +391,8 @@ CALLS = {
     "render_diagram": {"path": "dg/plan.md"},
     "list_canvases": {"path": "cv"},
     "render_canvas": {"path": "cv/c.canvas"},
+    "render_graph": {"path": "gv", "focus": "b.md", "depth": 1,
+                     "color_by": "tag"},
     "list_searches": {"path": "sv", "counts": True},
     "run_search": {"path": "sv", "name": "下書き"},
     "list_views": {"path": "sv", "counts": True},
@@ -423,6 +444,7 @@ REFUSALS = {
     "render_diagram": {"path": "dg/plan.md", "block": 9},
     "list_canvases": {"path": "missing"},
     "render_canvas": {"path": "cv/a.md"},
+    "render_graph": {"path": "gv", "focus": "zz.md"},
     "list_searches": {"path": "missing"},
     "run_search": {"path": "sv", "name": "ない"},
     "list_views": {"path": "missing"},
@@ -462,8 +484,8 @@ SUCCESS = {
     "mask_folder": {"path": "mf", "rules": ["鈴木一郎:same-value"]},
     "verify_anonymization": {"path": "mv/people.csv",
                              "config": "mv/crowd.json"},
-    "diff_versions": {"old": "compare/v1.md", "new": "compare/v2.md",
-                      "lang": "ja"},
+    "diff_versions": {"old": "dv/o.docx", "new": "dv/n.docx",
+                      "lang": "ja", "html": True},
     "link_tables": {"public": "link/public.csv",
                     "external": "link/external.csv",
                     "config": "link/config.json",
@@ -478,6 +500,8 @@ SUCCESS = {
     "render_diagram": {"path": "dg/plan.md"},
     "list_canvases": {"path": "cv"},
     "render_canvas": {"path": "cv/c.canvas"},
+    "render_graph": {"path": "gv", "focus": "b.md", "depth": 1,
+                     "color_by": "tag"},
     "list_searches": {"path": "sv", "counts": True},
     "run_search": {"path": "sv", "name": "下書き"},
     "list_views": {"path": "sv", "counts": True},
@@ -712,6 +736,48 @@ def _sample_tree(root: Path) -> None:
         '{"8b4d751a1f139f70f6cd5d6d928a23711fc9a4cf0aae28c1d2a4696a7f04'
         '8423": {"status": "checked", "note": null}}\n',
         encoding="utf-8", newline="\n")
+    # the Word documents of the same paragraphs the comparison rides:
+    # the older one carries one comment anchor, whose kind the reader
+    # does not hand over and the reply answers as a skip word
+    def _diff_docx(paragraphs, comment=False):
+        body = "".join(
+            "<w:p><w:r><w:t xml:space=\"preserve\">%s</w:t></w:r></w:p>"
+            % text.replace("&", "&amp;").replace("<", "&lt;")
+            .replace(">", "&gt;") for text in paragraphs)
+        if comment:
+            body += ("<w:p><w:r><w:commentReference w:id=\"1\"/></w:r>"
+                     "</w:p>")
+        xml = ("<?xml version=\"1.0\" encoding=\"UTF-8\" "
+               "standalone=\"yes\"?>"
+               "<w:document xmlns:w=\"http://schemas.openxmlformats.org/"
+               "wordprocessingml/2006/main\"><w:body>%s</w:body>"
+               "</w:document>" % body)
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("word/document.xml", xml)
+        return buf.getvalue()
+
+    dv = root / "dv"
+    dv.mkdir()
+    (dv / "o.docx").write_bytes(
+        _diff_docx((compare / "v1.md").read_text(encoding="utf-8")
+                   .splitlines(), comment=True))
+    (dv / "n.docx").write_bytes(
+        _diff_docx((compare / "v2.md").read_text(encoding="utf-8")
+                   .splitlines()))
+    # the note folder the graph render draws: one note linked to two
+    # present notes and one missing name, one linked to one of them,
+    # two unlinked, and the two tags the coloring and the predicates
+    # ride
+    gv = root / "gv"
+    gv.mkdir()
+    (gv / "a.md").write_text(
+        "---\ntags: [x]\n---\n\n[[b]] と [[c]] と [[zz]]\n",
+        encoding="utf-8", newline="\n")
+    (gv / "b.md").write_text("---\ntags: [y]\n---\n\n[[c]]\n",
+                             encoding="utf-8", newline="\n")
+    (gv / "c.md").write_text("", encoding="utf-8", newline="\n")
+    (gv / "d.md").write_text("", encoding="utf-8", newline="\n")
     # the published table and the external table the match rides, with
     # its config and one config that names an absent column
     link = root / "link"

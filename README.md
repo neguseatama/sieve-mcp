@@ -70,7 +70,7 @@ exits 0 when everything matches.
 
 ### Claude Desktop (the .mcpb bundle)
 
-Download `sieve-mcp-0.15.0.mcpb` from the release page of the
+Download `sieve-mcp-0.16.0.mcpb` from the release page of the
 repository and drag it into the Claude Desktop window. The installer
 asks for the two folders (the allowed folder and the output folder;
 two different folders, neither containing the other) and writes the
@@ -109,7 +109,7 @@ and the call examples, generated from the running server) rides
 | `ocr_pages` | Reads a PDF's pages or a PNG/JPEG image into text files in a fresh output folder through the OS's own text recognition (macOS Vision, Windows WinRT; Linux has no standard route and the tool says so) - the recognition is an observation that can differ with the OS version and the language | The route word, the OS version, the language and per-page char counts with file names and digests - the recognized text stays in the files, which `read_handoff` reads |
 | `mask_folder` | Masks a whole folder with the engine's own rule lines (a value or a builtin pattern, the engine's own grammar) into a fresh output folder's `handoff/`; Word documents mask through the same rules, the binaries and the vault folders stay out, the same input and rules answer the same bytes, and the two keep choices leave the comments and the properties in the output | The totals (files, redactions, skips, name matches), the replacement symbols with their occurrence and file counts, the per-file rows, the Word comment and property counts - never a file path, a body text or a masked value |
 | `verify_anonymization` | Checks an anonymized table against its config without writing anything (the k and l overrides included) | The engine's own judgment word (`satisfied` / `not_satisfied`) and findings: the records, the classes, the smallest class, the unique rows, the rows below k, the columns that stay identifiers, the sensitive-column diversity - no cell value |
-| `diff_versions` | Lines up two versions of a document (.txt or .md files, or folders) and answers which sentences changed, with the engine's observation tags; a confirmation record keeps the checked sentences checked | The change counts, the tag counts, the items still to confirm, the output folder - the engine's sentence-bearing JSON rides the run's `handoff/` alone |
+| `diff_versions` | Lines up two versions of a document (.txt or .md files, .docx or .odt documents, or folders of the text kinds) and answers which sentences changed, with the engine's observation tags; a confirmation record keeps the checked sentences checked, and the `html` switch writes the engine's self-contained report beside the JSON | The change counts, the tag counts, the items still to confirm, the output folder; with `html`, the report's path, and a Word or ODF input answers the kinds the extraction did not take (`skipped`) - the engine's sentence-bearing JSON and report ride the run's `handoff/` alone |
 | `link_tables` | Observes how far an external table reaches into a published table on the matched columns, writing nothing | The 0 / 1 / 2-or-more match counts, the per-mille share, the leave-one-out counts, the column pairs - no cell value |
 | `list_properties` | Inventories a note folder's properties without writing anything | The keys with usage counts and types, the key variant pairs, the totals, the top values on request |
 | `observe_properties` | Observes a note folder's properties against a definition file without writing anything | The finding kind counts, the per-note key names - no property value |
@@ -122,6 +122,7 @@ and the call examples, generated from the running server) rides
 | `run_search` | Runs one saved search by its exact name without writing anything | The matched notes' relative paths (cut at `top`, default 200, maximum 1000), the whole count, the truncated flag - no note text |
 | `list_views` | Lists the saved views (tables) of a note folder without writing anything | The names with the column forms as they are written, the row counts on request (`counts`), the totals and the file's own defect records - a view whose conditions refuse answers its reason word |
 | `export_view` | Exports one saved view's table as csv, markdown or html into a fresh output folder's `handoff/` (`view.csv`, `view.md`, `view.html`); the same view always exports the same bytes | The row and column counts, the output folder, the file name and size - the cell values ride the file alone, which `read_handoff` reads back |
+| `render_graph` | Draws the link graph of a note folder as a deterministic SVG into a fresh output folder's `handoff/graph.svg`; one note's neighborhood (the focus with its depth), a saved search, the `where` predicates, the tag or folder coloring, the theme and the orphan marks shape the drawing, and the same input always draws the same bytes | The node, edge and component counts, the color groups (`key`, `color`, `count`), the focused word, the output folder and the drawn file's name with its size - the note names ride the SVG file alone, which `read_handoff` reads back |
 
 ## How the answers stay safe
 

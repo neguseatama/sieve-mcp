@@ -134,6 +134,10 @@ DIAGRAM_OUTPUT_NAME = "diagram.svg"
 # in the same seat
 CANVAS_OUTPUT_NAME = "canvas.svg"
 
+# the output file name the graph render fixes: the drawn link graph
+# lands in the same seat
+GRAPH_OUTPUT_NAME = "graph.svg"
+
 # the one word that bundles every command name outside the engine's
 # own cannot-render list: the math findings of the vault observation
 # name the engine's words alone, never a name the note wrote
@@ -211,6 +215,11 @@ DIFF_LANGS = ("auto", "ja", "en")
 # the Tray's compare page names; the engine itself takes the texts)
 DIFF_SUFFIXES = (".txt", ".md")
 
+# the document kinds the version comparison reads as single files
+# through the engine's own readers: a folder's walk stays with the two
+# text kinds
+DIFF_DOC_SUFFIXES = (".docx", ".odt")
+
 # the Office kinds the observation's reply carries (the engine's own
 # closed vocabulary, read at call time - no copy here)
 def _office_kinds():
@@ -242,6 +251,21 @@ def _import_diff_engine():
     """The diff module of the version comparison, read at call time."""
     from sieve_referee import diff_engine
     return diff_engine
+
+
+def _import_diff_doc_input():
+    """The document-input module of the version comparison, read at
+    call time: the Word and the ODF readers and the closed word sets
+    ride the engine's own vocabulary - no copy here."""
+    from sieve_referee import doc_input
+    return doc_input
+
+
+def _import_diff_html():
+    """The html report renderer of the version comparison, read at
+    call time."""
+    from sieve_referee import diff_html
+    return diff_html
 
 
 def _import_crowd_link():
@@ -539,6 +563,7 @@ class ToolLayer:
             "render_diagram": self.render_diagram,
             "list_canvases": self.list_canvases,
             "render_canvas": self.render_canvas,
+            "render_graph": self.render_graph,
             "list_searches": self.list_searches,
             "run_search": self.run_search,
             "list_views": self.list_views,
@@ -2866,32 +2891,40 @@ class ToolLayer:
 
     def diff_versions(self, args) -> dict:
         """The version comparison: the diff engine lines up two
-        versions of one document (the two text kinds, or the two
-        folders' text files in name order) and answers which sentences
-        changed.  The reply carries the change counts, the tag words
-        with their counts and the items still to confirm - the engine's
-        own JSON, the sentence texts included, rides the run's
-        handoff/ alone, which read_handoff reads back."""
-        _reject_unknown(args, {"old", "new", "lang", "review", "name"})
+        versions of one document (the two text kinds, the two Word or
+        ODF documents in either mix, or the two folders' text files in
+        name order) and answers which sentences changed.  The reply
+        carries the change counts, the tag words with their counts and
+        the items still to confirm - the engine's own JSON, the
+        sentence texts included, rides the run's handoff/ alone, which
+        read_handoff reads back.  The `html` switch writes the engine's
+        own self-contained report beside the JSON (its path rides the
+        reply as `html_path`), and a Word or an ODF input that carries
+        kinds the extraction did not take answers them as the `skipped`
+        words."""
+        _reject_unknown(args, {"old", "new", "lang", "review", "name",
+                               "html"})
         old_arg = _req_str(args, "old")
         new_arg = _req_str(args, "new")
         lang = _opt_str(args, "lang")
         if lang is not None and lang not in DIFF_LANGS:
             raise ToolError("invalid_arguments")
         review_arg = _opt_str(args, "review")
+        html = _opt_bool(args, "html") or False
         name = _opt_str(args, "name")
         old, _old_rel = resolve_data(old_arg, self.spaces, need="either")
         new, _new_rel = resolve_data(new_arg, self.spaces, need="either")
         if old.is_dir() != new.is_dir():
             raise ToolError("invalid_arguments")
-        suffixes = DIFF_SUFFIXES
+        text_suffixes = DIFF_SUFFIXES
+        doc_suffixes = DIFF_SUFFIXES + DIFF_DOC_SUFFIXES
         if old.is_file():
-            if old.suffix.lower() not in suffixes \
-                    or new.suffix.lower() not in suffixes:
+            if old.suffix.lower() not in doc_suffixes \
+                    or new.suffix.lower() not in doc_suffixes:
                 raise ToolError("unsupported_type")
         else:
             for folder in (old, new):
-                if not any(name.lower().endswith(suffixes)
+                if not any(name.lower().endswith(text_suffixes)
                            for name in os.listdir(folder)
                            if (folder / name).is_file()):
                     raise ToolError("unsupported_type")
@@ -2905,26 +2938,40 @@ class ToolLayer:
         result = _run_engine(lambda: self._diff_run(
             old, new, lang or DIFF_LANGS[0], review_entries))
         payload = result["payload"]
+        skip_kinds = self._diff_skip_kinds(result["old_notices"],
+                                           result["new_notices"])
         outdir = self.spaces.next_output_dir(name)
         handoff = outdir / "handoff"
         handoff.mkdir()
         json_bytes = (json.dumps(payload, ensure_ascii=False, indent=1,
                                  sort_keys=True) + "\n").encode("utf-8")
         (handoff / "diff.json").write_bytes(json_bytes)
+        if html:
+            diff_html = _import_diff_html()
+            html_text = diff_html.render_diff_html(
+                result["result"], old.name, new.name,
+                result["old_notices"], result["new_notices"])
+            (handoff / "diff.html").write_bytes(
+                html_text.encode("utf-8"))
         counts = payload.get("counts") or {}
         pending = sum(1 for row in payload.get("changes") or []
                       if row.get("status") == "pending")
-        return {
+        reply = {
             "counts": {key: int(counts.get(key) or 0)
                        for key in ("replaced", "added", "removed",
                                    "moved", "unchanged")},
-            "json_path": "%s/handoff/diff.json" % outdir.name,
-            "ok": True,
-            "output_dir": outdir.name,
-            "pending": pending,
-            "tags": dict((counts.get("tags") or {})),
-            "tool": "diff_versions",
         }
+        if html:
+            reply["html_path"] = "%s/handoff/diff.html" % outdir.name
+        reply["json_path"] = "%s/handoff/diff.json" % outdir.name
+        reply["ok"] = True
+        reply["output_dir"] = outdir.name
+        reply["pending"] = pending
+        if skip_kinds:
+            reply["skipped"] = list(skip_kinds)
+        reply["tags"] = dict((counts.get("tags") or {}))
+        reply["tool"] = "diff_versions"
+        return reply
 
     @staticmethod
     def _diff_review(review_real: Path) -> dict:
@@ -2959,11 +3006,14 @@ class ToolLayer:
     def _diff_run(old: Path, new: Path, lang: str,
                   review_entries) -> dict:
         """One comparison over the engine's own diff lane: the two
-        inputs read as text (the byte-order mark accepted), the engine
+        inputs read as text (the byte-order mark accepted, a Word or an
+        ODF document through the engine's own reader), the engine
         called once.  The inputs are only read."""
         diff_engine = _import_diff_engine()
-        old_documents, old_shas, old_is_dir = _diff_bundle(old)
-        new_documents, new_shas, new_is_dir = _diff_bundle(new)
+        old_documents, old_shas, old_is_dir, old_notices = \
+            _diff_bundle(old)
+        new_documents, new_shas, new_is_dir, new_notices = \
+            _diff_bundle(new)
         result = diff_engine.diff_documents(
             old_documents, new_documents,
             lang=lang,
@@ -2978,7 +3028,27 @@ class ToolLayer:
         return {"payload": result.payload,
                 "review_out": result.review_out,
                 "old_sentence_count": result.old_sentence_count,
-                "new_sentence_count": result.new_sentence_count}
+                "new_sentence_count": result.new_sentence_count,
+                "result": result,
+                "old_notices": tuple(old_notices),
+                "new_notices": tuple(new_notices)}
+
+    @staticmethod
+    def _diff_skip_kinds(old_notices: tuple, new_notices: tuple) -> tuple:
+        """The kinds both document inputs did not hand over, in the
+        engine's own declaration order - the closed words ride the
+        engine's own vocabulary, read at call time.  A line outside the
+        engine's own words fails closed."""
+        doc_input = _import_diff_doc_input()
+        order = {kind: index for index, kind
+                 in enumerate(doc_input.DOC_SKIPPED_KINDS)}
+        words = set()
+        for line in tuple(old_notices) + tuple(new_notices):
+            word = line.split(" ", 1)[1].strip() if " " in line else ""
+            if word not in order:
+                raise ToolError("run_failed")
+            words.add(word)
+        return tuple(sorted(words, key=lambda kind: order[kind]))
 
     # --- link_tables -------------------------------------------------------
 
@@ -3593,6 +3663,97 @@ class ToolLayer:
         payload["output_dir"] = outdir.name
         return payload
 
+    # --- render_graph -------------------------------------------------------
+
+    def render_graph(self, args) -> dict:
+        """The graph render: the link graph of a note folder drawn as
+        the deterministic SVG into a fresh run folder's
+        handoff/graph.svg - the originals never change.  The reply
+        carries the drawn graph's counts alone: the node, edge and
+        component counts, the color groups with their colors when the
+        run colors by tag or folder, and the focused word when the run
+        narrowed to one note's neighborhood (a saved search's name and
+        the `where` predicates narrow the drawn notes beside the
+        focus).  The note names ride the SVG file alone, which
+        read_handoff reads back.  A focus that names no note and a
+        filter that keeps no note answer the engine's own closed words,
+        and nothing is written."""
+        _reject_unknown(args, {"path", "focus", "depth", "search",
+                               "where", "color_by", "theme",
+                               "mark_orphans", "aliases", "name"})
+        path_arg = _req_str(args, "path")
+        focus = _opt_str(args, "focus")
+        depth = _opt_int(args, "depth")
+        if depth is not None and focus is None:
+            # the neighborhood depth shapes one note's surroundings; a
+            # depth without a focus narrows nothing
+            raise ToolError("invalid_arguments")
+        if depth is not None and not 1 <= depth <= 5:
+            raise ToolError("invalid_arguments")
+        search = _opt_str(args, "search")
+        where = _opt_str_list(args, "where") or []
+        color_by = _opt_str(args, "color_by")
+        if color_by is not None \
+                and color_by not in sieve_notes.GRAPH_COLOR_KEYS:
+            raise ToolError("invalid_arguments")
+        theme = _opt_str(args, "theme")
+        if theme is not None and theme not in sieve_notes.GRAPH_THEMES:
+            raise ToolError("invalid_arguments")
+        mark_orphans = _opt_bool(args, "mark_orphans") or False
+        aliases = _opt_bool(args, "aliases") or False
+        name = _opt_str(args, "name")
+        target, rel = resolve_data(path_arg, self.spaces, need="dir")
+        if _count_folder_files(target,
+                               exclude_vault=True) > self.spaces.max_files:
+            raise ToolError("too_large")
+        # the node cap rides the server's own per-run file count, the
+        # same seat the link map draws with
+        result = _run_engine(lambda: sieve_notes.graph_vault(
+            target, view="links", fmt="svg", depth=depth,
+            max_nodes=self.spaces.max_files, aliases=aliases,
+            focus=focus, search=search, where=where,
+            color_by=color_by or "none", theme=theme or "fixed",
+            mark_orphans=mark_orphans))
+        if not isinstance(result, dict) or "error" in result:
+            word = result.get("error") if isinstance(result, dict) \
+                else None
+            if word in sieve_notes.GRAPH_ERROR_WORDS:
+                raise ToolError("invalid_arguments", detail=word)
+            raise ToolError("run_failed")
+        svg_text = result.get("output_text")
+        if not isinstance(svg_text, str) or not svg_text:
+            raise ToolError("run_failed")
+        outdir = self.spaces.next_output_dir(name)
+        handoff = outdir / "handoff"
+        handoff.mkdir()
+        svg_bytes = svg_text.encode("utf-8")
+        final_name = GRAPH_OUTPUT_NAME
+        if self.numbered:
+            final_name = "0001.svg"
+        (handoff / final_name).write_bytes(svg_bytes)
+        if self.numbered:
+            _numbered_mapping(outdir, "render_graph",
+                              {final_name: GRAPH_OUTPUT_NAME})
+        groups = result.get("groups")
+        payload = {
+            "components": len(result.get("components") or []),
+            "edges": len(result.get("edges") or []),
+            "files": [{"bytes": len(svg_bytes), "name": final_name}],
+        }
+        if focus is not None:
+            payload["focused"] = True
+        if isinstance(groups, list):
+            payload["groups"] = [{"color": row.get("color"),
+                                  "count": row.get("count"),
+                                  "key": row.get("key")}
+                                 for row in groups
+                                 if isinstance(row, dict)]
+        payload["nodes"] = len(result.get("nodes") or [])
+        payload["ok"] = True
+        payload["output_dir"] = outdir.name
+        payload["tool"] = "render_graph"
+        return payload
+
     def _canvas_node_index(self, root: Path, rel, node_id) -> int:
         """The one-based node number of one canvas node id: a fresh
         parse of the canvas the finding names maps the engine's own id
@@ -3852,12 +4013,15 @@ def _diff_version() -> str:
 
 
 def _diff_bundle(path: Path) -> tuple:
-    """One comparison input as (name -> text, name -> sha256, is_dir):
-    a single file arrives under its own name, a folder's text files in
-    the folder's own listing order (the match survives a
+    """One comparison input as (name -> text, name -> sha256, is_dir,
+    notice lines): a single file arrives under its own name, a folder's
+    text files in the folder's own listing order (the match survives a
     case-insensitive file system).  The text is UTF-8, the byte-order
-    mark accepted; a non-UTF-8 input answers the closed word.  The
-    inputs are only read."""
+    mark accepted; a non-UTF-8 input answers the closed word.  A Word
+    or an ODF document rides the engine's own reader, whose notice
+    lines name the kinds the extraction did not take and whose closed
+    error words answer a document that cannot be read.  The inputs are
+    only read."""
     if path.is_dir():
         documents = {}
         shas = {}
@@ -3868,10 +4032,23 @@ def _diff_bundle(path: Path) -> tuple:
             raw = (path / name).read_bytes()
             documents[name] = _diff_text(raw, name)
             shas[name] = hashlib.sha256(raw).hexdigest()
-        return documents, shas, True
+        return documents, shas, True, ()
     raw = path.read_bytes()
-    return {path.name: _diff_text(raw, path.name)}, \
-        {path.name: hashlib.sha256(raw).hexdigest()}, False
+    name = path.name
+    if path.suffix.lower() in DIFF_DOC_SUFFIXES:
+        doc_input = _import_diff_doc_input()
+        try:
+            text, notices = doc_input.read_document_text(
+                raw, name, path.suffix.lower())
+        except doc_input.DiffInputError as error:
+            word = str(error).split(":", 1)[0].strip()
+            if word not in doc_input.DOC_ERROR_WORDS:
+                raise ToolError("run_failed") from None
+            raise ToolError("invalid_arguments", detail=word) from None
+        return {name: text}, {name: hashlib.sha256(raw).hexdigest()}, \
+            False, tuple(notices)
+    return {name: _diff_text(raw, name)}, \
+        {name: hashlib.sha256(raw).hexdigest()}, False, ()
 
 
 def _diff_text(raw: bytes, _name: str) -> str:

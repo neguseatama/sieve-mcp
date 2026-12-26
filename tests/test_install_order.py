@@ -2,7 +2,10 @@
 answers with the engines the tools call, whatever order the engines
 arrive in - the Word masking route rides the bundled Redact engine,
 the external-table match rides the bundled Crowd engine, and the
-floored engines alone run the whole flow."""
+floored engines alone run the whole flow.  The newest Tray and the
+Notes and Referee floors install beside each other in either order,
+and the canvas, the Word comparison and the graph render run from the
+installed wheel in both orders."""
 
 import json
 import subprocess
@@ -13,14 +16,15 @@ from pathlib import Path
 from test_package import _build_wheel
 
 # the floors the server declares (the same four the pyproject carries)
-FLOORS = ("sieve-tray==2.37.0", "sieve-notes==0.35.0",
-          "sieve-referee==1.7.0", "sieve-probe==0.6.0")
+FLOORS = ("sieve-tray==2.37.0", "sieve-notes==0.37.0",
+          "sieve-referee==1.8.0", "sieve-probe==0.6.0")
 
-# the newest tray wheel and the notes floor the canvas tools ride,
-# pinned both ways below (the newest tray asks notes>=0.34.0 and
-# bundles none of it, so the pair installs in either order)
-NEWEST_TRAY = ("sieve-tray==2.43.1", "sieve-notes==0.35.0",
-               "sieve-referee==1.7.0", "sieve-probe==0.6.0")
+# the newest tray wheel and the floors the graph render and the
+# document readers ride, pinned both ways below (the newest tray asks
+# notes>=0.34.0 and bundles none of it, so the pair installs in either
+# order)
+NEWEST_TRAY = ("sieve-tray==2.46.0", "sieve-notes==0.37.0",
+               "sieve-referee==1.8.0", "sieve-probe==0.6.0")
 
 
 def _pip(venv_path: Path, *args: str) -> None:
@@ -71,8 +75,8 @@ def _check_engines(venv_path: Path) -> dict:
     assert answer["crowd_link"] is True, answer
     assert answer["redact_version"] == "0.14.0", answer
     assert answer["crowd_version"] == "0.11.0", answer
-    assert answer["notes_version"] >= "0.35.0", answer
-    assert answer["referee_version"] == "1.7.0", answer
+    assert answer["notes_version"] >= "0.37.0", answer
+    assert answer["referee_version"] == "1.8.0", answer
     assert answer["tray_version"] >= "2.37.0", answer
     return answer
 
@@ -93,8 +97,8 @@ def test_the_wheel_install_carries_the_new_engines(tmp_path):
                        "  'sieve-probe')}))")
     versions = json.loads(answer)
     assert versions["sieve-tray"] >= "2.37.0"
-    assert versions["sieve-notes"] >= "0.35.0"
-    assert versions["sieve-referee"] >= "1.7.0"
+    assert versions["sieve-notes"] >= "0.37.0"
+    assert versions["sieve-referee"] >= "1.8.0"
     assert versions["sieve-probe"] >= "0.6.0"
 
 
@@ -121,12 +125,15 @@ def test_the_floored_engines_in_swapped_order_run_the_flow(tmp_path):
         + proc.stderr.decode("utf-8", "replace")[-2000:])
 
 
-CANVAS_CODE = """
+ENGINE_CODE = """
+import io
 import json
 import tempfile
+import zipfile
 from pathlib import Path
 
 import sieve_notes
+import sieve_referee
 import sieve_tray
 
 from sieve_mcp_server.paths import Spaces
@@ -136,52 +143,93 @@ canvas = ('{"nodes":[{"id":"n1","type":"text","text":"t","x":0,"y":0,'
           '"width":240,"height":100},{"id":"n2","type":"file",'
           '"file":"a.md","x":320,"y":0,"width":240,"height":100}],'
           '"edges":[]}')
+W = ("http://schemas.openxmlformats.org/wordprocessingml/2006/main")
+XML = ("<?xml version=\\"1.0\\" encoding=\\"UTF-8\\" standalone=\\"yes\\"?>"
+       "<w:document xmlns:w=\\"" + W + "\\"><w:body>%s</w:body>"
+       "</w:document>")
+OLD = "".join("<w:p><w:r><w:t>%s</w:t></w:r></w:p>" % t
+              for t in ("月は地球の衛星です。", "この表は並びます。"))
+NEW = "".join("<w:p><w:r><w:t>%s</w:t></w:r></w:p>" % t
+              for t in ("月は地球の衛星ではない。", "この表は並びます。",
+                        "追加の文です。"))
+
+
+def docx(body):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("word/document.xml", XML % body)
+    return buf.getvalue()
+
+
 with tempfile.TemporaryDirectory() as td:
-    root = Path(td) / "vault"
+    root = Path(td) / "data"
     root.mkdir()
     (root / ".sieve-notes").mkdir()
     (root / "a.md").write_text("# A\\n", encoding="utf-8")
     (root / "c.canvas").write_text(canvas, encoding="utf-8")
+    (root / "o.docx").write_bytes(docx(OLD))
+    (root / "n.docx").write_bytes(docx(NEW))
+    gv = root / "gv"
+    gv.mkdir()
+    (gv / "a.md").write_text("---\\ntags: [x]\\n---\\n\\n[[b]]\\n",
+                             encoding="utf-8")
+    (gv / "b.md").write_text("", encoding="utf-8")
     out = Path(td) / "out"
     out.mkdir()
     layer = ToolLayer(Spaces([str(root)], str(out)))
     listed = layer.call("list_canvases", {"path": "."})
     drawn = layer.call("render_canvas", {"path": "c.canvas"})
+    diffed = layer.call("diff_versions", {"old": "o.docx",
+                                          "new": "n.docx",
+                                          "lang": "ja", "html": True})
+    graph = layer.call("render_graph", {"path": "gv", "color_by": "tag"})
     print(json.dumps({
         "notes_version": sieve_notes.__version__,
         "tray_version": sieve_tray.__version__,
+        "referee_version": sieve_referee.__version__,
         "nodes": drawn["nodes"], "edges": drawn["edges"],
         "ok": drawn["ok"], "file": drawn["files"][0]["name"],
         "rows": listed["canvases"],
+        "diff_counts": diffed["counts"], "diff_pending": diffed["pending"],
+        "html": diffed.get("html_path"),
+        "graph_nodes": graph["nodes"], "graph_groups": graph["groups"],
     }))
 """
 
 
-def _check_canvas(venv_path: Path) -> dict:
-    answer = json.loads(_run_code(venv_path, CANVAS_CODE))
+def _check_engines_flow(venv_path: Path) -> dict:
+    answer = json.loads(_run_code(venv_path, ENGINE_CODE))
     assert answer["ok"] is True, answer
     assert answer["nodes"] == 2 and answer["edges"] == 0, answer
     assert answer["file"] == "canvas.svg", answer
     assert answer["rows"] == [{"edges": 0, "files": 1, "missing": 0,
                                "nodes": 2, "path": "c.canvas",
                                "status": "ok"}], answer
+    assert answer["diff_counts"] == {"replaced": 1, "added": 1,
+                                     "removed": 0, "moved": 0,
+                                     "unchanged": 1}, answer
+    assert answer["diff_pending"] == 2, answer
+    assert answer["html"].endswith("/handoff/diff.html"), answer
+    assert answer["graph_nodes"] == 2, answer
+    assert answer["graph_groups"] == [{"color": "#0072B2", "count": 1,
+                                       "key": "x"}], answer
     return answer
 
 
-def test_the_newest_tray_and_the_notes_floor_run_the_canvas_both_ways(
-        tmp_path):
+def test_the_newest_tray_and_the_engine_floors_run_both_ways(tmp_path):
     wheel = _build_wheel(tmp_path)
-    # order A: the newest tray first, the notes floor downgrades beside
-    # it; order B: the notes floor first, the newest tray accepts it
-    for name, pinned in (("venv-canvas-a", NEWEST_TRAY),
-                         ("venv-canvas-b", (NEWEST_TRAY[1], NEWEST_TRAY[0],
-                                            NEWEST_TRAY[2],
-                                            NEWEST_TRAY[3]))):
+    # order A: the newest tray first, the engine floors downgrade beside
+    # it; order B: the engine floors first, the newest tray accepts them
+    for name, pinned in (("venv-engines-a", NEWEST_TRAY),
+                         ("venv-engines-b", (NEWEST_TRAY[1], NEWEST_TRAY[0],
+                                             NEWEST_TRAY[2],
+                                             NEWEST_TRAY[3]))):
         venv_path = tmp_path / name
         venv.create(str(venv_path), with_pip=True)
         _pip(venv_path, "pip", "--upgrade")
         _pip(venv_path, *pinned)
         _pip(venv_path, "--no-deps", str(wheel))
-        answer = _check_canvas(venv_path)
-        assert answer["notes_version"] == "0.35.0", answer
-        assert answer["tray_version"] == "2.43.1", answer
+        answer = _check_engines_flow(venv_path)
+        assert answer["notes_version"] == "0.37.0", answer
+        assert answer["tray_version"] == "2.46.0", answer
+        assert answer["referee_version"] == "1.8.0", answer
