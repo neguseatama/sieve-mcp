@@ -71,6 +71,16 @@ jobs:
           "$GITHUB_WORKSPACE/smoke-venv/bin/python" -m pytest \
             tests/test_view_search_tools.py -v
 
+      - name: Wheel feature check (the canvas tools run from the installed wheel)
+        if: runner.os == 'Linux' && matrix.python-version == '3.12'
+        run: |
+          mkdir -p "$RUNNER_TEMP/wheel-canvas/tests"
+          cp tests/test_canvas_tools.py tests/helpers.py \
+            tests/conftest.py "$RUNNER_TEMP/wheel-canvas/tests/"
+          cd "$RUNNER_TEMP/wheel-canvas"
+          "$GITHUB_WORKSPACE/smoke-venv/bin/python" -m pytest \
+            tests/test_canvas_tools.py -v
+
   commit-messages:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
