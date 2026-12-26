@@ -164,6 +164,7 @@ def test_the_sixteen_established_tools_answer_the_060_bytes(tmp_path):
             "verify_anonymization", "diff_versions", "link_tables",
             "list_properties", "observe_properties", "edit_properties",
             "list_diagrams", "render_diagram",
+            "list_canvases", "render_canvas",
             "list_searches", "run_search", "list_views", "export_view"]
 
         request_id = 10

@@ -545,21 +545,22 @@ def test_pob070_the_wire_answers_the_measured_values(tmp_path):
                      "method": "notifications/initialized"})
         server.send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         listed = server.recv()["result"]["tools"]
-        assert len(listed) == 32
-        assert listed[-16]["name"] == "probe_observe"
-        assert listed[-15]["name"] == "rearrange_pdf"
-        assert listed[-14]["name"] == "ocr_pages"
-        assert listed[-13]["name"] == "mask_folder"
-        assert listed[-12]["name"] == "verify_anonymization"
-        assert listed[-11]["name"] == "diff_versions"
-        assert listed[-10]["name"] == "link_tables"
-        assert listed[-9]["name"] == "list_properties"
-        assert listed[-8]["name"] == "observe_properties"
-        assert listed[-7]["name"] == "edit_properties"
-        assert [row["name"] for row in listed[-6:]] == [
-            "list_diagrams", "render_diagram", "list_searches",
+        assert len(listed) == 34
+        assert listed[-18]["name"] == "probe_observe"
+        assert listed[-17]["name"] == "rearrange_pdf"
+        assert listed[-16]["name"] == "ocr_pages"
+        assert listed[-15]["name"] == "mask_folder"
+        assert listed[-14]["name"] == "verify_anonymization"
+        assert listed[-13]["name"] == "diff_versions"
+        assert listed[-12]["name"] == "link_tables"
+        assert listed[-11]["name"] == "list_properties"
+        assert listed[-10]["name"] == "observe_properties"
+        assert listed[-9]["name"] == "edit_properties"
+        assert [row["name"] for row in listed[-8:]] == [
+            "list_diagrams", "render_diagram",
+            "list_canvases", "render_canvas", "list_searches",
             "run_search", "list_views", "export_view"]
-        schema = listed[-16]["inputSchema"]
+        schema = listed[-18]["inputSchema"]
         assert set(schema["properties"]) == {
             "analysis", "observations", "references", "declare",
             "min_samples", "min_cells", "top", "gaps"}

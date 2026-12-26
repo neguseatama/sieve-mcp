@@ -1,4 +1,4 @@
-"""The twenty-eight tool handlers.
+"""The thirty-four tool handlers.
 
 Every handler takes the arguments object, returns the response payload
 (a plain dict - the protocol layer sends it as ``structuredContent`` and
@@ -130,6 +130,10 @@ DIAGRAM_LANGS = ("auto", "ja", "en")
 # beside the receipts under the run's handoff/ folder
 DIAGRAM_OUTPUT_NAME = "diagram.svg"
 
+# the output file name the canvas render fixes: the drawn canvas lands
+# in the same seat
+CANVAS_OUTPUT_NAME = "canvas.svg"
+
 # the one word that bundles every command name outside the engine's
 # own cannot-render list: the math findings of the vault observation
 # name the engine's words alone, never a name the note wrote
@@ -173,6 +177,12 @@ def _definition_finding_kinds():
     searches carries none)."""
     return set(getattr(sieve_notes, "SEARCH_FINDING_KINDS", ())) \
         | set(getattr(sieve_notes, "VIEW_FINDING_KINDS", ()))
+
+
+def _canvas_finding_kinds():
+    """The engine's own canvas finding kinds, read at call time - no
+    copy here (an engine without the canvas findings carries none)."""
+    return set(getattr(sieve_notes, "CANVAS_FINDING_KINDS", ()))
 
 
 # the analyses of the distribution observation (the closed set the
@@ -335,6 +345,8 @@ TOOL_NAMES = (
     "edit_properties",
     "list_diagrams",
     "render_diagram",
+    "list_canvases",
+    "render_canvas",
     "list_searches",
     "run_search",
     "list_views",
@@ -525,6 +537,8 @@ class ToolLayer:
             "edit_properties": self.edit_properties,
             "list_diagrams": self.list_diagrams,
             "render_diagram": self.render_diagram,
+            "list_canvases": self.list_canvases,
+            "render_canvas": self.render_canvas,
             "list_searches": self.list_searches,
             "run_search": self.run_search,
             "list_views": self.list_views,
@@ -1175,6 +1189,23 @@ class ToolLayer:
                 if command is not None:
                     entry["command"] = command
                 entry["note"] = self._observe_note(row.get("note"), numbers)
+            elif row.get("kind") in _canvas_finding_kinds():
+                # the canvas findings ride the canvas file's relative
+                # path: the missing-file rows answer the node's
+                # one-based number (the engine's own node id maps to
+                # it, the id itself never rides) and the invalid rows
+                # answer the engine's word instead of a number
+                if row.get("kind") == "canvas_file_missing":
+                    entry = {"index": self._canvas_node_index(
+                                 target, row.get("note"), row.get("name")),
+                             "kind": row.get("kind"),
+                             "path": self._observe_note(row.get("note"),
+                                                        numbers)}
+                else:
+                    entry = {"kind": row.get("kind"),
+                             "path": self._observe_note(row.get("note"),
+                                                        numbers),
+                             "word": row.get("name")}
             elif row.get("kind") in _definition_finding_kinds():
                 # the saved search and the saved view findings carry
                 # the file position (the line field) and the reason
@@ -3417,16 +3448,169 @@ class ToolLayer:
     @staticmethod
     def _diagram_count_items(result: dict) -> dict:
         """The engine's own count items (the `--json` field names, one
-        pair per diagram shape)."""
+        pair per diagram shape; the timeline answers before the gantt,
+        whose `sections` key it shares)."""
+        if "events" in result:
+            return {"events": result["events"],
+                    "periods": result["periods"],
+                    "sections": result["sections"]}
         if "sections" in result:
             return {"sections": result["sections"],
                     "tasks": result["tasks"]}
+        if "messages" in result:
+            return {"messages": result["messages"],
+                    "participants": result["participants"]}
         if "entities" in result:
             return {"entities": result["entities"],
                     "relations": result["relations"]}
+        if "depth" in result:
+            return {"depth": result["depth"], "nodes": result["nodes"]}
         if "series" in result:
             return {"series": result["series"], "points": result["points"]}
         return {"nodes": result["nodes"], "edges": result["edges"]}
+
+    # --- list_canvases ------------------------------------------------------
+
+    def list_canvases(self, args) -> dict:
+        """The canvas listing: the `.canvas` files of a vault or a
+        folder, read-only, one row per canvas in the walk order (the
+        folders that start with a dot ride out, the same walk the
+        engine's own listing runs).  The reply carries the
+        vault-relative path, the node, edge, file-node and missing
+        counts and the status word of each canvas (the first error
+        word, or the read reason, or `ok`) and the totals alone - no
+        node text, no label, no file path of a `file` node, no link
+        address and no node or edge id ever enters it."""
+        _reject_unknown(args, {"path"})
+        path_arg = _req_str(args, "path")
+        target, rel = resolve_data(path_arg, self.spaces, need="dir")
+        if _count_folder_files(target,
+                               exclude_vault=True) > self.spaces.max_files:
+            raise ToolError("too_large")
+        data = _run_engine(lambda: sieve_notes.list_canvases(str(target)))
+        if not isinstance(data, dict) or "error" in data \
+                or not isinstance(data.get("canvases"), list):
+            raise ToolError("run_failed")
+        numbers = (_map_numbers([row.get("path") for row in data["canvases"]])
+                   if self.numbered else None)
+        rows = []
+        for row in data["canvases"]:
+            rows.append({
+                "edges": row.get("edges"),
+                "files": row.get("files"),
+                "missing": row.get("missing"),
+                "nodes": row.get("nodes"),
+                "path": self._observe_note(row.get("path"), numbers),
+                "status": row.get("status"),
+            })
+        return {"canvases": rows, "ok": True, "path": rel,
+                "tool": "list_canvases", "totals": data.get("totals") or {}}
+
+    # --- render_canvas ------------------------------------------------------
+
+    def render_canvas(self, args) -> dict:
+        """The canvas render: one `.canvas` file drawn as the
+        deterministic SVG into a fresh output folder's
+        handoff/canvas.svg - the original never changes.  The `file`
+        nodes resolve against the file's own vault (the first parent
+        that carries the vault folders, the same rule the engine's
+        canvas command runs).  The reply carries the node, edge and
+        group counts, the {kind, target, index} notice and error rows
+        (the node or edge position of the defect; an id never rides)
+        and the drawn file's name with its size alone - the node
+        texts, the labels and the link addresses ride the SVG file
+        alone, which read_handoff reads back.  A render the errors
+        stop writes nothing and answers ok: false."""
+        _reject_unknown(args, {"path", "lang", "name"})
+        path_arg = _req_str(args, "path")
+        lang = _opt_str(args, "lang")
+        if lang is not None and lang not in DIAGRAM_LANGS:
+            raise ToolError("invalid_arguments")
+        name = _opt_str(args, "name")
+        target, rel = resolve_data(path_arg, self.spaces, need="file")
+        if target.suffix.lower() != ".canvas":
+            raise ToolError("unsupported_type")
+        data, reason = sieve_notes._read_note_bytes(
+            target, self.spaces.max_file_bytes)
+        if reason == "too_large":
+            raise ToolError("too_large")
+        if reason is not None:
+            raise ToolError("run_failed")
+        text, decode_reason = sieve_notes._decode_policy(data)
+        if decode_reason is not None:
+            raise ToolError("unsupported_type")
+        vault = sieve_notes._canvas_default_vault(target)
+        options = {} if lang in (None, "auto") else {"lang": lang}
+        result = _run_engine(
+            lambda: sieve_notes.render_canvas(text, vault=vault, **options))
+        # the notices carry the engine's own node id; the closed reply
+        # turns it into the one-based node number (a fresh parse of
+        # the same text maps the ids - a notice only rides when the
+        # parse carried no error, so the array positions are the
+        # engine's own)
+        index_of = None
+        if result["notices"]:
+            st = sieve_notes._canvas_parse(text, vault)
+            index_of = {node["id"]: node["index"] for node in st.nodes}
+        notices = []
+        for row in result["notices"]:
+            index = index_of.get(row.get("id")) \
+                if isinstance(index_of, dict) else None
+            if not isinstance(index, int):
+                raise ToolError("run_failed")
+            notices.append({"index": index, "kind": row.get("kind"),
+                            "target": "node"})
+        errors = []
+        for row in result["errors"]:
+            entry = {"kind": row.get("word")}
+            if row.get("kind") is not None and row.get("index") is not None:
+                entry = {"index": row.get("index"), "kind": row.get("word"),
+                         "target": row.get("kind")}
+            errors.append(entry)
+        payload = {
+            "edges": result["edges"],
+            "errors": errors,
+            "groups": result["groups"],
+            "nodes": result["nodes"],
+            "notices": notices,
+            "ok": result["svg"] is not None,
+            "tool": "render_canvas",
+        }
+        if result["svg"] is None:
+            return payload
+        outdir = self.spaces.next_output_dir(name)
+        handoff = outdir / "handoff"
+        handoff.mkdir()
+        svg_bytes = result["svg"].encode("utf-8")
+        final_name = CANVAS_OUTPUT_NAME
+        if self.numbered:
+            final_name = "0001.svg"
+        (handoff / final_name).write_bytes(svg_bytes)
+        if self.numbered:
+            _numbered_mapping(outdir, "render_canvas",
+                              {final_name: CANVAS_OUTPUT_NAME})
+        payload["files"] = [{"bytes": len(svg_bytes), "name": final_name}]
+        payload["output_dir"] = outdir.name
+        return payload
+
+    def _canvas_node_index(self, root: Path, rel, node_id) -> int:
+        """The one-based node number of one canvas node id: a fresh
+        parse of the canvas the finding names maps the engine's own id
+        to its array position.  Anything off fails closed - no id and
+        no file path of a node ever rides the reply."""
+        path = root.joinpath(*str(rel).split("/"))
+        data, reason = sieve_notes._read_note_bytes(
+            path, self.spaces.max_file_bytes)
+        if reason is not None or data is None:
+            raise ToolError("run_failed")
+        text, decode_reason = sieve_notes._decode_policy(data)
+        if decode_reason is not None:
+            raise ToolError("run_failed")
+        st = sieve_notes._canvas_parse(text, root)
+        for node in st.nodes:
+            if node.get("id") == node_id:
+                return node["index"]
+        raise ToolError("run_failed")
 
     # --- list_searches ------------------------------------------------------
 

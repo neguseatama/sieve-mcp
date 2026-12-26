@@ -259,6 +259,25 @@ WHAT = {
               "出力フォルダの `handoff/diagram.svg` に描く。ラベルは"
               "ファイルの中だけに乗り、`read_handoff` で読み返せる。",
     },
+    "list_canvases": {
+        "en": "Lists the `.canvas` files of a vault or a folder without "
+              "writing anything: the node, edge, file-node and missing "
+              "counts and the status word of each canvas, with the "
+              "totals - no canvas text and no id.",
+        "ja": "vault またはフォルダの `.canvas` ファイルを、何も書かずに"
+              "一覧にする。キャンバスごとのノード・矢印・`file` ノード・"
+              "見つからないノードの数と状態の語、合計。キャンバスの文字と"
+              " id は出ない。",
+    },
+    "render_canvas": {
+        "en": "Draws one `.canvas` file as a deterministic SVG into a "
+              "fresh output folder's handoff/canvas.svg - the node "
+              "texts and the labels ride the file alone, and "
+              "read_handoff reads it back.",
+        "ja": "`.canvas` ファイル 1 つを、決定的な SVG として新しい出力"
+              "フォルダの `handoff/canvas.svg` に描く。ノードの文字や"
+              "ラベルはファイルの中だけに乗り、`read_handoff` で読み返せる。",
+    },
     "list_searches": {
         "en": "Lists the saved searches of a note folder without "
               "writing anything: the names with the predicate counts, "
@@ -351,6 +370,8 @@ CALLS = {
                                  "value": "c"}]},
     "list_diagrams": {"path": "dg"},
     "render_diagram": {"path": "dg/plan.md"},
+    "list_canvases": {"path": "cv"},
+    "render_canvas": {"path": "cv/c.canvas"},
     "list_searches": {"path": "sv", "counts": True},
     "run_search": {"path": "sv", "name": "下書き"},
     "list_views": {"path": "sv", "counts": True},
@@ -400,6 +421,8 @@ REFUSALS = {
                                  "value": "c"}]},
     "list_diagrams": {"path": "missing"},
     "render_diagram": {"path": "dg/plan.md", "block": 9},
+    "list_canvases": {"path": "missing"},
+    "render_canvas": {"path": "cv/a.md"},
     "list_searches": {"path": "missing"},
     "run_search": {"path": "sv", "name": "ない"},
     "list_views": {"path": "missing"},
@@ -453,6 +476,8 @@ SUCCESS = {
                                  "new_key": "name"}]},
     "list_diagrams": {"path": "dg"},
     "render_diagram": {"path": "dg/plan.md"},
+    "list_canvases": {"path": "cv"},
+    "render_canvas": {"path": "cv/c.canvas"},
     "list_searches": {"path": "sv", "counts": True},
     "run_search": {"path": "sv", "name": "下書き"},
     "list_views": {"path": "sv", "counts": True},
@@ -755,6 +780,23 @@ def _sample_tree(root: Path) -> None:
         "values: [12, 18, 9]\n```\n\n```mermaid\nstateDiagram-v2\n"
         "[*] --> Idle\nIdle --> [*]\n```\n",
         encoding="utf-8", newline="\n")
+    # the canvas vault the two canvas tools ride: the three-node canvas
+    # (the text node, the file node the vault carries and the one it
+    # does not), and the canvas whose text no JSON reads
+    cv = root / "cv"
+    (cv / ".sieve-notes").mkdir(parents=True)
+    (cv / "a.md").write_text("# A\n", encoding="utf-8", newline="\n")
+    (cv / "c.canvas").write_text(
+        '{"nodes":[{"id":"n1","type":"text","text":"# 計画\\n'
+        '設計から始める","x":0,"y":0,"width":240,"height":100},'
+        '{"id":"n2","type":"file","file":"a.md","x":320,"y":0,'
+        '"width":240,"height":100},{"id":"n3","type":"file",'
+        '"file":"zz.md","x":320,"y":160,"width":240,"height":100,'
+        '"color":"4"}],"edges":[{"id":"e1","fromNode":"n1",'
+        '"toNode":"n2","fromSide":"right","toSide":"left",'
+        '"label":"参照"}]}',
+        encoding="utf-8", newline="\n")
+    (cv / "broken.canvas").write_text("{", encoding="utf-8", newline="\n")
     # the saved-search and saved-view sample the four definition tools
     # ride: three small notes and the two definition files (the draft
     # search with a description, the empty one, and the two views - the

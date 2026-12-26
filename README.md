@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve-MCP v0.14.1 (sieve-mcp-server)
+# Sieve-MCP v0.15.0 (sieve-mcp-server)
 
 **The MCP server that hands local files to AI tools in a form ready to share**
 
@@ -20,14 +20,17 @@ as deterministic SVGs, the exports can carry them inline, and the math
 that cannot render names the word that stopped it. The saved searches and
 the saved tables of the notes ride too: the searches list and run by name,
 the tables list their columns and export as csv, markdown or html, and the
-pack and the property edit can ride a saved search's selection. The package
+pack and the property edit can ride a saved search's selection. The
+vault's `.canvas` boards are visible too: they list with their node,
+edge and missing counts and draw as deterministic SVGs, and the canvas
+embeds draw into the exports. The package
 installs as `sieve-mcp-server`; the product name is Sieve-MCP.
 
 ```
 pip install sieve-mcp-server
 ```
 
-The runtime dependencies are `sieve-notes>=0.33.0,<1`,
+The runtime dependencies are `sieve-notes>=0.35.0,<1`,
 `sieve-tray>=2.37.0,<3`, `sieve-referee>=1.7.0,<2` and
 `sieve-probe>=0.6.0,<1` (installed automatically, no extra
 needed). Requires Python >= 3.10.
@@ -67,7 +70,7 @@ exits 0 when everything matches.
 
 ### Claude Desktop (the .mcpb bundle)
 
-Download `sieve-mcp-0.14.1.mcpb` from the release page of the
+Download `sieve-mcp-0.15.0.mcpb` from the release page of the
 repository and drag it into the Claude Desktop window. The installer
 asks for the two folders (the allowed folder and the output folder;
 two different folders, neither containing the other) and writes the
@@ -95,8 +98,8 @@ and the call examples, generated from the running server) rides
 | `create_file_list` | Lists a tree with per-file hashes and the whole-tree checksum | The file count, the overall checksum, the record path |
 | `pack_handoff` | Packs a selection of the vault's notes into a shareable material (`handoff/pack.md`, numbered parts under a token budget) with the pack receipt; a saved search's name rides the selection beside the `where` predicates | The note count, the token estimates, the inspection counts, the hidden-character and masking counts, the handoff file names and sizes, the receipt digest |
 | `check_reply` | Checks a reply text against the material of a previous run | The quote and math rows (line ranges, char counts, digest prefixes, match paths), the level totals - the quoted and the material strings stay out |
-| `observe_vault` | Observes a note folder without writing anything: the index totals, the link states, the diagnose checks (markdown, attachments, duplicates, mermaid, math, chart, searches, views) and the findings - the math findings answer the reason word and the command name the engine's own cannot-render list names, and the saved-search and saved-view findings answer the file position and the reason word | Numbers, words and relative paths only - the finding notes, lines and kinds, the duplicate groups with the member paths and the content checksum, no link names or note text, and no command name the note wrote |
-| `export_notes` | Exports a note folder or one note as html, epub or slides into a run folder's `handoff/`, as the engine wrote it (the folder html can add the tag and the date pages, the slides form can split the speaker notes into a companion file, the render word of footnotes draws the footnotes under the body, the html exports take the print paper, the orientation, the print margin and the syntax color, the epub form takes the author, the description, a cover image, the publisher and the rights, and the `diagrams` switch draws the mermaid and the chart fences as the inline SVGs) | The engine's return numbers and words, the output folder, the handoff file names and sizes - the note text stays out |
+| `observe_vault` | Observes a note folder without writing anything: the index totals, the link states, the diagnose checks (markdown, attachments, duplicates, mermaid, math, chart, canvas, searches, views) and the findings - the math findings answer the reason word and the command name the engine's own cannot-render list names, the saved-search and saved-view findings answer the file position and the reason word, and the canvas findings answer the canvas path with the node number or the error word | Numbers, words and relative paths only - the finding notes, lines and kinds, the duplicate groups with the member paths and the content checksum, no link names or note text, no canvas id or file path of a canvas node, and no command name the note wrote |
+| `export_notes` | Exports a note folder or one note as html, epub or slides into a run folder's `handoff/`, as the engine wrote it (the folder html can add the tag and the date pages, the slides form can split the speaker notes into a companion file, the render word of footnotes draws the footnotes under the body, the html exports take the print paper, the orientation, the print margin and the syntax color, the epub form takes the author, the description, a cover image, the publisher and the rights, and the `diagrams` switch draws the mermaid and the chart fences and the canvas embeds as the inline SVGs) | The engine's return numbers and words, the output folder, the handoff file names and sizes - the note text stays out |
 | `list_vault_tags` | Maps the tags of a note folder without writing anything, with the per-note tag table on request | The tag names with their note, occurrence and per-kind counts, the totals - no note text |
 | `list_vault_attachments` | Maps the attachments of a note folder without writing anything: referenced, unreferenced, byte-identical | Relative paths, sizes, sha256 digests, reference counts, state words, the duplicate groups |
 | `map_vault_graph` | Maps the connections of a note folder without writing anything (the links, folders or tree view) | The totals, the connected components, the cycles, the isolated notes - the node and edge lists and the rendered figure stay out |
@@ -112,7 +115,9 @@ and the call examples, generated from the running server) rides
 | `observe_properties` | Observes a note folder's properties against a definition file without writing anything | The finding kind counts, the per-note key names - no property value |
 | `edit_properties` | Edits the chosen notes' properties on their copies in a fresh output folder; a saved search's name can choose the notes; the originals never change | The changed and the rejected note counts, the engine's own reason words, the per-note line counts, the output folder |
 | `list_diagrams` | Lists the mermaid and chart fences of one note or a note folder without writing anything, numbered the way the diagram render counts its blocks | The per-note block rows (the one-based index, the kind word, the fence lines, the ok word, the per-kind notice and error counts) and the totals - no code line, no label |
-| `render_diagram` | Draws one mermaid or chart block (or one bare code file) as a deterministic SVG into a fresh output folder's `handoff/diagram.svg`; the same input always draws the same bytes | The engine's own count items (nodes/edges, series/points, sections/tasks, entities/relations), the {kind, line} notice and error rows, the exit code, the output folder and the drawn file's name with its size - the labels ride the SVG file alone, which `read_handoff` reads back |
+| `render_diagram` | Draws one mermaid or chart block (or one bare code file) as a deterministic SVG into a fresh output folder's `handoff/diagram.svg`; the same input always draws the same bytes | The engine's own count items (nodes/edges, series/points, sections/tasks, entities/relations, participants/messages, nodes/depth, sections/periods/events), the {kind, line} notice and error rows, the exit code, the output folder and the drawn file's name with its size - the labels ride the SVG file alone, which `read_handoff` reads back |
+| `list_canvases` | Lists the `.canvas` files of a vault or a folder without writing anything, in the engine's own walk order | The vault-relative path, the node, edge, file-node and missing counts and the status word of each canvas, the totals - no canvas text, no label, no file path of a `file` node, no link address and no id |
+| `render_canvas` | Draws one `.canvas` file as a deterministic SVG into a fresh output folder's `handoff/canvas.svg`, the `file` nodes resolved against the canvas's own vault; the same input always draws the same bytes | The node, edge and group counts, the {kind, target, index} notice and error rows, the output folder and the drawn file's name with its size - the node texts, the labels and the link addresses ride the SVG file alone, which `read_handoff` reads back |
 | `list_searches` | Lists the saved searches of a note folder without writing anything | The names with the predicate counts, the description flags, the note counts on request (`counts`), the totals and the file's own defect records - a search the grammar refuses answers its reason word, and no predicate or description text rides |
 | `run_search` | Runs one saved search by its exact name without writing anything | The matched notes' relative paths (cut at `top`, default 200, maximum 1000), the whole count, the truncated flag - no note text |
 | `list_views` | Lists the saved views (tables) of a note folder without writing anything | The names with the column forms as they are written, the row counts on request (`counts`), the totals and the file's own defect records - a view whose conditions refuse answers its reason word |

@@ -243,6 +243,22 @@ _TOOL_DESCRIPTIONS = {
         "and error rows and the drawn file's name with its size only - "
         "the labels and the code lines stay out, and a render the "
         "errors stop writes nothing.",
+    "list_canvases":
+        "List the `.canvas` files of a vault or a folder without "
+        "writing anything: the vault-relative path, the node, edge, "
+        "file-node and missing counts and the status word of each "
+        "canvas, with the totals - no node text, no label, no file "
+        "path of a `file` node, no link address and no id.",
+    "render_canvas":
+        "Draw one `.canvas` file as a deterministic SVG into a fresh "
+        "output folder's handoff/canvas.svg - the original never "
+        "changes, and the `file` nodes resolve against the file's own "
+        "vault.  The reply carries the node, edge and group counts, "
+        "the {kind, target, index} notice and error rows and the "
+        "drawn file's name with its size only - the node texts, the "
+        "labels and the link addresses ride the SVG file alone, which "
+        "read_handoff reads back, and a render the errors stop writes "
+        "nothing.",
     "list_searches":
         "List the saved searches of a note folder without writing "
         "anything: the names with the predicate counts, the "
@@ -890,6 +906,30 @@ _TOOL_SCHEMAS = {
         "required": ["path"],
         "additionalProperties": False,
     },
+    "list_canvases": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The vault or folder, inside a "
+                                    "root, whose `.canvas` files list."},
+        },
+        "required": ["path"],
+        "additionalProperties": False,
+    },
+    "render_canvas": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "One `.canvas` file inside a root."},
+            "lang": {"type": "string",
+                     "description": "auto, ja or en - the fixed words "
+                                    "of the drawn SVG (optional)."},
+            "name": {"type": "string",
+                     "description": "The output folder name (optional)."},
+        },
+        "required": ["path"],
+        "additionalProperties": False,
+    },
     "list_searches": {
         "type": "object",
         "properties": {
@@ -985,6 +1025,8 @@ TOOL_DEFS = [
         "edit_properties",
         "list_diagrams",
         "render_diagram",
+        "list_canvases",
+        "render_canvas",
         "list_searches",
         "run_search",
         "list_views",

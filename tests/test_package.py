@@ -54,7 +54,7 @@ def test_mct11_wheel_metadata_declares_the_runtime_dependencies(
     tray = next(ln for ln in runtime if "sieve-tray" in ln)
     probe = next(ln for ln in runtime if "sieve-probe" in ln)
     referee = next(ln for ln in runtime if "sieve-referee" in ln)
-    for ln, floor, ceiling in ((notes, "0.33.0", "<1"),
+    for ln, floor, ceiling in ((notes, "0.35.0", "<1"),
                                (tray, "2.37.0", "<3"),
                                (probe, "0.6.0", "<1"),
                                (referee, "1.7.0", "<2")):

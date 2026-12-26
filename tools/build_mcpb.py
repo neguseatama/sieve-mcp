@@ -34,7 +34,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 BUNDLE_NAME = "sieve-mcp"
 DESCRIPTION = ("Hands local files and note material to AI tools in a "
                "shareable form: checks, masking, clean, diagrams, "
-               "searches, tables.")
+               "canvas, searches, tables.")
 LAUNCHER = """\
 import sys
 

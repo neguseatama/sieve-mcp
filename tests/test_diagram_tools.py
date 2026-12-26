@@ -531,3 +531,61 @@ def test_dg150_the_serial_folders_never_overwrite(dg_root, out_dir):
     second = layer.call("prepare_for_sharing", {"path": "plain.txt"})
     assert first["output_dir"] == "0001"
     assert second["output_dir"] == "0002"
+
+
+# --- the sequence, mind map and timeline shapes -----------------------------
+
+
+def test_dg160_the_newer_shapes_ride_their_own_count_items(
+        dg_root, out_dir):
+    layer = layer_for(dg_root, out_dir)
+    (dg_root / "dg" / "shapes.md").write_text(
+        "```mermaid\nsequenceDiagram\nparticipant A\nparticipant B\n"
+        "A->>B: hello\nB->>A: hi\n```\n\n"
+        "```mermaid\nmindmap\nroot(計画)\n  保存\n  検索\n    全文\n"
+        "  出力\n```\n\n"
+        "```mermaid\ntimeline\ntitle 歴史\n2020 : 事件A\n"
+        "2021 : 事件B : 事件C\n```\n",
+        encoding="utf-8", newline="\n")
+    payload = layer.call("render_diagram", {"path": "dg/shapes.md",
+                                            "block": 1})
+    assert payload["participants"] == 2 and payload["messages"] == 2
+    payload = layer.call("render_diagram", {"path": "dg/shapes.md",
+                                            "block": 2})
+    assert payload["nodes"] == 5 and payload["depth"] == 3
+    assert payload["notices"] == [{"kind": "unsupported_shape",
+                                   "line": 2}]
+    payload = layer.call("render_diagram", {"path": "dg/shapes.md",
+                                            "block": 3})
+    assert payload["sections"] == 0 and payload["periods"] == 2
+    assert payload["events"] == 3
+
+
+def test_dg160_the_newer_shapes_list_with_the_other_fences(
+        dg_root, out_dir):
+    layer = layer_for(dg_root, out_dir)
+    (dg_root / "dg" / "shapes.md").write_text(
+        "```mermaid\nsequenceDiagram\nparticipant A\nparticipant B\n"
+        "A->>B: hello\n```\n\n"
+        "```mermaid\nmindmap\nroot(計画)\n  保存\n```\n\n"
+        "```mermaid\ntimeline\ntitle 歴史\n2020 : 事件A\n```\n",
+        encoding="utf-8", newline="\n")
+    payload = layer.call("list_diagrams", {"path": "dg/shapes.md"})
+    assert payload["totals"] == {"blocks": 3, "notes": 1}
+    blocks = payload["notes"][0]["blocks"]
+    assert [(b["index"], b["lang"], b["ok"]) for b in blocks] == \
+        [(1, "mermaid", True), (2, "mermaid", True),
+         (3, "mermaid", True)]
+
+
+def test_dg160_no_shape_label_enters_the_render_reply(dg_root, out_dir):
+    layer = layer_for(dg_root, out_dir)
+    (dg_root / "dg" / "shapes.md").write_text(
+        "```mermaid\nsequenceDiagram\nparticipant 客\nparticipant 店\n"
+        "客->>店: 注文\n```\n\n"
+        "```mermaid\nmindmap\nroot(計画)\n  保存\n```\n",
+        encoding="utf-8", newline="\n")
+    payload = layer.call("render_diagram", {"path": "dg/shapes.md"})
+    blob = _blob(payload)
+    assert all(word not in blob for word in ("客", "店", "注文", "計画",
+                                             "保存"))

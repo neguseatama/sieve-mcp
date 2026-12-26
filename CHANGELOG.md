@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.15.0] - 2026-12-26
+
+### Added
+- **`list_canvases`** and **`render_canvas`**: the `.canvas` files of
+  a vault list their node, edge, file-node and missing counts with the
+  status word, and one canvas draws as a deterministic SVG into a
+  fresh output folder's `handoff/canvas.svg` (the `file` nodes resolve
+  against the canvas's own vault); the canvas texts, the labels and
+  the ids never enter a reply, the notices and the errors answer the
+  position of their node or edge, and the same input always draws the
+  same bytes.
+
+### Changed
+- The drawn canvas reads back through `read_handoff` as the XML text
+  it is, beside the drawn diagram.
+- The vault observation (`observe_vault`) accepts the `canvas` check,
+  whose findings answer the canvas path with the node number or the
+  error word, and the `diagrams` switch of the export
+  (`export_notes`) draws the canvas embeds as the inline SVGs.
+- `render_diagram` carries the sequence, mind map and timeline count
+  items the engine answers (`participants` and `messages`, `nodes` and
+  `depth`, `sections`, `periods` and `events`).
+- The dependency floor moves to `sieve-notes>=0.35.0,<1` (the engine
+  the canvas tools call), and `--self-check` walks the two canvas
+  tools, the canvas findings and the canvas embed export beside the
+  established flow (291 checks).
+
 ## [0.14.1] - 2026-12-25
 
 ### Changed

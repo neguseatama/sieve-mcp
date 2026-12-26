@@ -159,6 +159,8 @@ def test_the_export_flows_answer_the_080_bytes(tmp_path):
                                               "edit_properties",
                                               "list_diagrams",
                                               "render_diagram",
+                                              "list_canvases",
+                                              "render_canvas",
                                               "list_searches",
                                               "run_search",
                                               "list_views",
