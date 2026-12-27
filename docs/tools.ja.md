@@ -159,9 +159,9 @@ handoff の markdown・テキストのブロックの種類・見出し・部分
 
 ## export_notes
 
-ノートのフォルダまたは 1 ノートを `html`・`epub`・`slides` で、実行フォルダの `handoff/` へエンジンが書いたまま書き出す。`diagrams` を付けると、mermaid と chart の囲みを SVG として描き込む。
+ノートのフォルダまたは 1 ノートを `html`・`epub`・`slides` で、実行フォルダの `handoff/` へエンジンが書いたまま書き出す。フォルダの `html` には、タグと日付のページ、被リンクの一節、近傍の図、サイト全体のグラフページ、図の着色を付けられる。`diagrams` を付けると、mermaid と chart の囲みを SVG として描き込む。
 
-- 引数: `path`（必須）・`format`（必須）・`aliases`（省略可）・`theme`（省略可）・`math`（省略可）・`embeds`（省略可）・`toc`（省略可）・`tag_pages`（省略可）・`date_pages`（省略可）・`speaker_notes`（省略可）・`highlight`（省略可）・`paper`（省略可）・`orientation`（省略可）・`margin`（省略可）・`author`（省略可）・`description`（省略可）・`cover`（省略可）・`publisher`（省略可）・`rights`（省略可）・`diagrams`（省略可）・`name`（省略可）・`footnotes`（省略可）
+- 引数: `path`（必須）・`format`（必須）・`aliases`（省略可）・`theme`（省略可）・`math`（省略可）・`embeds`（省略可）・`toc`（省略可）・`tag_pages`（省略可）・`date_pages`（省略可）・`speaker_notes`（省略可）・`highlight`（省略可）・`paper`（省略可）・`orientation`（省略可）・`margin`（省略可）・`author`（省略可）・`description`（省略可）・`cover`（省略可）・`publisher`（省略可）・`rights`（省略可）・`diagrams`（省略可）・`backlinks`（省略可）・`local_graph`（省略可）・`local_depth`（省略可）・`graph_page`（省略可）・`graph_color`（省略可）・`name`（省略可）・`footnotes`（省略可）
 - 応答の鍵: `command`・`embeds`・`exit_code`・`files`・`footnotes`・`notes_version`・`ok`・`output_dir`・`path`・`tool`
 - 断り: `invalid_arguments`
 - 呼び出し例:
