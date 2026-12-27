@@ -16,14 +16,14 @@ from pathlib import Path
 from test_package import _build_wheel
 
 # the floors the server declares (the same four the pyproject carries)
-FLOORS = ("sieve-tray==2.37.0", "sieve-notes==0.40.0",
+FLOORS = ("sieve-tray==2.37.0", "sieve-notes==0.41.0",
           "sieve-referee==1.8.0", "sieve-probe==0.6.0")
 
-# the newest tray wheel and the floors the calendar render and the
-# graph tools ride, pinned both ways below (the newest tray asks
-# notes>=0.34.0 and bundles none of it, so the pair installs in either
-# order)
-NEWEST_TRAY = ("sieve-tray==2.48.0", "sieve-notes==0.40.0",
+# the newest tray wheel and the floors the calendar render, the task
+# tools and the graph tools ride, pinned both ways below (the newest
+# tray asks notes>=0.39.0 and bundles none of it, so the pair installs
+# in either order)
+NEWEST_TRAY = ("sieve-tray==2.49.0", "sieve-notes==0.41.0",
                "sieve-referee==1.8.0", "sieve-probe==0.6.0")
 
 
@@ -75,7 +75,7 @@ def _check_engines(venv_path: Path) -> dict:
     assert answer["crowd_link"] is True, answer
     assert answer["redact_version"] == "0.14.0", answer
     assert answer["crowd_version"] == "0.11.0", answer
-    assert answer["notes_version"] >= "0.40.0", answer
+    assert answer["notes_version"] >= "0.41.0", answer
     assert answer["referee_version"] == "1.8.0", answer
     assert answer["tray_version"] >= "2.37.0", answer
     return answer
@@ -97,7 +97,7 @@ def test_the_wheel_install_carries_the_new_engines(tmp_path):
                        "  'sieve-probe')}))")
     versions = json.loads(answer)
     assert versions["sieve-tray"] >= "2.37.0"
-    assert versions["sieve-notes"] >= "0.40.0"
+    assert versions["sieve-notes"] >= "0.41.0"
     assert versions["sieve-referee"] >= "1.8.0"
     assert versions["sieve-probe"] >= "0.6.0"
 
@@ -177,7 +177,8 @@ with tempfile.TemporaryDirectory() as td:
     cal = root / "cal"
     cal.mkdir()
     (cal / "a.md").write_text(
-        "---\\ndate: 2026-12-03\\n---\\n\\n# A\\n", encoding="utf-8")
+        "---\\ndate: 2026-12-03\\n---\\n\\n# A\\n\\n"
+        "- [ ] まとめる 📅 2026-12-30\\n", encoding="utf-8")
     out = Path(td) / "out"
     out.mkdir()
     layer = ToolLayer(Spaces([str(root)], str(out)))
@@ -189,6 +190,8 @@ with tempfile.TemporaryDirectory() as td:
     graph = layer.call("render_graph", {"path": "gv", "color_by": "tag"})
     calendar = layer.call("render_calendar", {"path": "cal",
                                               "month": "2026-12"})
+    tasks = layer.call("count_tasks", {"path": "cal",
+                                       "due_month": "2026-12"})
     print(json.dumps({
         "notes_version": sieve_notes.__version__,
         "tray_version": sieve_tray.__version__,
@@ -203,6 +206,9 @@ with tempfile.TemporaryDirectory() as td:
         "calendar_days": calendar["days"],
         "calendar_weeks": calendar["weeks"],
         "calendar_file": calendar["files"][0]["name"],
+        "task_open": tasks["open"], "task_due": tasks["due"],
+        "task_due_open": tasks["due_open"], "task_notes": tasks["notes"],
+        "task_notes_with": tasks["notes_with_tasks"],
     }))
 """
 
@@ -227,6 +233,10 @@ def _check_engines_flow(venv_path: Path) -> dict:
     assert answer["calendar_days"] == [{"day": 3, "count": 1}], answer
     assert answer["calendar_weeks"] == 5, answer
     assert answer["calendar_file"] == "calendar.svg", answer
+    assert answer["task_open"] == 1 and answer["task_due"] == 1, answer
+    assert answer["task_due_open"] == 1, answer
+    assert answer["task_notes"] == 1 and answer["task_notes_with"] == 1, \
+        answer
     return answer
 
 
@@ -244,6 +254,6 @@ def test_the_newest_tray_and_the_engine_floors_run_both_ways(tmp_path):
         _pip(venv_path, *pinned)
         _pip(venv_path, "--no-deps", str(wheel))
         answer = _check_engines_flow(venv_path)
-        assert answer["notes_version"] == "0.40.0", answer
-        assert answer["tray_version"] == "2.48.0", answer
+        assert answer["notes_version"] == "0.41.0", answer
+        assert answer["tray_version"] == "2.49.0", answer
         assert answer["referee_version"] == "1.8.0", answer

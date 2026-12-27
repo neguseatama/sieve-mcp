@@ -1,7 +1,7 @@
 """The release text and the shipped code agree: the wheel unpacks and
-its registry answers thirty-two tools, and every tool, argument,
+its registry answers thirty-seven tools, and every tool, argument,
 reply
-key and word the CHANGELOG's newest section and the twenty-two tool
+key and word the CHANGELOG's newest section and the twenty-seven tool
 chapters of the docs name exists in the shipped registry, the argument
 schemas, the live replies or the engine's own vocabulary."""
 
@@ -31,7 +31,8 @@ NEW_TOOLS = ("observe_vault", "export_notes",
              "list_diagrams", "render_diagram",
              "list_canvases", "render_canvas",
              "list_searches", "run_search", "list_views",
-             "export_view", "render_graph", "render_calendar")
+             "export_view", "render_graph", "render_calendar",
+             "count_tasks")
 PAGE_TOOLS = ("rearrange_pdf", "ocr_pages")
 CLI_FLAGS = {"--root", "--out", "--numbered-names", "--self-check",
              "--print-config", "--max-read-chars", "--max-file-bytes",
@@ -121,6 +122,12 @@ FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                # words and the newest release's floor
                "calendar.svg", "handoff/calendar.svg", "mon", "sun",
                "sieve-notes>=0.40.0,<1",
+               # the task tools' due counts and the newest release's
+               # floor
+               "tasks_total", "tasks_open", "tasks_done", "tasks_other",
+               "due_open", "due_done", "due_other", "bad_due",
+               "notes_with_tasks",
+               "sieve-notes>=0.41.0,<1",
                # the generated listing's own paths, which the README
                # and the CHANGELOG link
                "docs/tools.md", "docs/tools.ja.md"}
@@ -465,6 +472,29 @@ def _live_reply_keys(tmp: Path) -> set:
     walk(layer.call("export_notes", {"path": "cal", "format": "html",
                                      "date_pages": True,
                                      "calendar": True}))
+    # the task tools ride their own sample: the seven task lines the
+    # design values ride, the dated note beside them
+    tk = root / "tk"
+    tk.mkdir()
+    (tk / "p.md").write_text(
+        "# p\n\n"
+        "- [ ] 設計 #todo 📅 2026-12-30\n"
+        "- [x] 実装 ✅ 2026-12-20\n"
+        "- [ ] 検収 due:: 2026-12-31\n"
+        "- [-] 中止\n"
+        "- [/] 進行中\n"
+        "- [x] 提出 📅 2026-12-30\n"
+        "- [ ] 無効 📅 2026-02-30\n", encoding="utf-8")
+    (tk / "q.md").write_text(
+        "---\ndate: 2026-12-30\n---\n\n# Q\n", encoding="utf-8")
+    walk(layer.call("count_tasks", {"path": "tk"}))
+    walk(layer.call("count_tasks", {"path": "tk",
+                                    "due_month": "2026-12"}))
+    walk(layer.call("render_calendar", {"path": "tk", "month": "2026-12",
+                                        "tasks": True}))
+    walk(layer.call("export_notes", {"path": "tk", "format": "html",
+                                     "date_pages": True, "calendar": True,
+                                     "calendar_tasks": True}))
 
     def walk_refusal(call):
         # the refusals ride the raised closed word with the engine's
@@ -597,24 +627,25 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     sdist_registry = _registry_of(_unpacked_sdist(tmp_path))
     assert sdist_registry["names"] == registry["names"]
     assert sdist_registry["schemas"] == registry["schemas"]
-    # the registry's tail carries the calendar render after the graph
-    # render and the four definition tools, the additions before them
-    # stay in their own order
-    assert registry["names"][-6:-2] == ["list_searches", "run_search",
+    # the registry's tail carries the counts tool after the calendar
+    # render, the graph render and the four definition tools, the
+    # additions before them stay in their own order
+    assert registry["names"][-7:-3] == ["list_searches", "run_search",
                                         "list_views", "export_view"]
-    assert registry["names"][-2] == "render_graph"
-    assert registry["names"][-1] == "render_calendar"
-    assert registry["names"][-8:-6] == ["list_canvases",
+    assert registry["names"][-3] == "render_graph"
+    assert registry["names"][-2] == "render_calendar"
+    assert registry["names"][-1] == "count_tasks"
+    assert registry["names"][-9:-7] == ["list_canvases",
                                         "render_canvas"]
-    assert registry["names"][-10:-8] == ["list_diagrams",
+    assert registry["names"][-11:-9] == ["list_diagrams",
                                          "render_diagram"]
-    assert registry["names"][-15:-10] == ["diff_versions",
+    assert registry["names"][-16:-11] == ["diff_versions",
                                           "link_tables",
                                           "list_properties",
                                           "observe_properties",
                                           "edit_properties"]
-    assert registry["names"][-19:-17] == list(PAGE_TOOLS)
-    assert registry["names"][:-19][-7:] == list(NEW_TOOLS[:7])
+    assert registry["names"][-20:-18] == list(PAGE_TOOLS)
+    assert registry["names"][:-20][-7:] == list(NEW_TOOLS[:7])
     schemas = registry["schemas"]
     live_keys = _live_reply_keys(tmp_path)
     engine_words = set(sieve_notes.DIAGNOSE_CHECKS) \
@@ -669,9 +700,9 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     text = _section_text(tmp_path)
     tokens = set(re.findall(r"`([^`]+)`", text))
     # the newest section names the newest additions
-    assert {"render_calendar", "calendar", "handoff/calendar.svg",
-            "month", "week_start",
-            "sieve-notes>=0.40.0,<1"} <= tokens
+    assert {"count_tasks", "tasks", "calendar_tasks", "calendar",
+            "handoff/calendar.svg", "due_month",
+            "sieve-notes>=0.41.0,<1"} <= tokens
     # the previous release's section keeps naming its additions
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     changelog_tokens = set(re.findall(r"`([^`]+)`", changelog))
@@ -683,7 +714,9 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
             "sieve-referee>=1.8.0,<2",
             "backlinks", "local_graph", "local_depth",
             "graph_page", "graph_color", "graph.html",
-            "sieve-notes>=0.39.0,<1"} <= changelog_tokens
+            "sieve-notes>=0.39.0,<1",
+            "render_calendar", "handoff/calendar.svg",
+            "week_start", "sieve-notes>=0.40.0,<1"} <= changelog_tokens
     # the other way around: the chapters of the docs name every
     # argument the shipped schemas carry for the new tools
     for name in NEW_TOOLS:

@@ -31,7 +31,9 @@ requires-python = ">=3.10"
 # graph, the graph page and the coloring the folder html export
 # passes; the 0.40.0 release is the one whose month calendar the
 # calendar render draws and whose calendar date pages the folder html
-# export passes.  The
+# export passes; the 0.41.0 release is the one whose due-task overlay
+# the calendar render draws and whose calendar-tasks pages the folder
+# html export passes, and whose task totals the counts tool rides.  The
 # cohort of the submissions comparison
 # rides the Tray's run_cohort, which the 2.6.0 wheel already carries
 # with the signature the tool calls (verified across every released 2.x
@@ -47,7 +49,7 @@ requires-python = ">=3.10"
 # the version comparison calls, whose document readers carry the Word
 # and the ODF documents beside the text kinds, and whose html report
 # the `html` switch writes
-dependencies = ["sieve-notes>=0.40.0,<1", "sieve-tray>=2.37.0,<3", "sieve-probe>=0.6.0,<1", "sieve-referee>=1.8.0,<2"]
+dependencies = ["sieve-notes>=0.41.0,<1", "sieve-tray>=2.37.0,<3", "sieve-probe>=0.6.0,<1", "sieve-referee>=1.8.0,<2"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

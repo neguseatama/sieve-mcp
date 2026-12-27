@@ -13,6 +13,8 @@ import json
 import os
 import sys
 
+import sieve_notes
+
 from . import __version__
 from .errors import ToolError
 
@@ -52,6 +54,9 @@ _ERROR_MESSAGES = {
 }
 
 _TOOL_DESCRIPTIONS = {
+    # the vault observation's checks sentence reads the engine's own
+    # check names at import time - the words below never copy it
+    "observe_vault_checks": ", ".join(sieve_notes.DIAGNOSE_CHECKS),
     "prepare_for_sharing":
         "Copy a file or a folder from an allowed root into a fresh "
         "output folder: hidden characters are stripped, repeated "
@@ -127,7 +132,8 @@ _TOOL_DESCRIPTIONS = {
         "date pages, the backlinks section, the neighborhood figure "
         "of every page with its depth, the whole-site graph page, "
         "the figure coloring and the month calendar on the date "
-        "pages, the slides form can split the speaker "
+        "pages with the due tasks overlaid, the slides form can split "
+        "the speaker "
         "notes into a companion file, and the diagrams switch asks the "
         "html and the epub forms to draw the mermaid and the chart "
         "fences as the inline SVGs.  The reply carries the engine's "
@@ -283,12 +289,24 @@ _TOOL_DESCRIPTIONS = {
         "handoff/calendar.svg - the originals never change.  The "
         "frontmatter `date` (or a `YYYY-MM-DD` file stem) dates a "
         "note, the week start and the weekday words shape the drawn "
-        "grid, and a month without dated notes draws the empty grid. "
-        "The reply carries the month, the week start, the row count, "
-        "the month total and the per-day counts only - no note name "
-        "and no heading rides any output, and the drawn file reads "
-        "back through read_handoff.  A month outside the closed form "
-        "answers the engine's own word, and nothing is written.",
+        "grid, and a month without dated notes draws the empty grid; "
+        "the `tasks` switch overlays the month's due tasks on the "
+        "drawn grid and adds the due-task counts to the reply.  The "
+        "reply carries the month, the week start, the row count, the "
+        "month total and the per-day counts only - no note name, no "
+        "heading and no task text rides any output, and the drawn "
+        "file reads back through read_handoff.  A month outside the "
+        "closed form answers the engine's own word, and nothing is "
+        "written.",
+    "count_tasks":
+        "Count the task items of a note folder without writing "
+        "anything: the reply carries the sums alone - the notes, the "
+        "notes with tasks, the open, the done and the other tasks - "
+        "and with `due_month` the month's due counts (by the task "
+        "kind) and the bad due forms ride beside them.  The per-note "
+        "breakdown stays out: no note name, no task text and no date "
+        "text ever enters the reply.  A month outside the closed form "
+        "answers the engine's own word.",
     "list_searches":
         "List the saved searches of a note folder without writing "
         "anything: the names with the predicate counts, the "
@@ -516,9 +534,9 @@ _TOOL_SCHEMAS = {
                                        "(optional)."},
             "checks": {"type": "array", "items": {"type": "string"},
                        "description": "The engine's diagnose checks: "
-                                      "markdown, attachments, "
-                                      "duplicates, mermaid, math, chart "
-                                      "(optional)."},
+                                      + _TOOL_DESCRIPTIONS[
+                                          "observe_vault_checks"]
+                                      + " (optional)."},
         },
         "required": ["path"],
         "additionalProperties": False,
@@ -618,6 +636,12 @@ _TOOL_SCHEMAS = {
                                         "top of every date page - the "
                                         "html folder form with "
                                         "date_pages only (optional)."},
+            "calendar_tasks": {"type": "boolean",
+                               "description": "Overlay the due tasks on "
+                                              "the month calendar - the "
+                                              "html folder form with "
+                                              "date_pages and calendar "
+                                              "only (optional)."},
             "name": {"type": "string",
                      "description": "The output folder name (optional)."},
             "footnotes": {"type": "string",
@@ -1051,6 +1075,10 @@ _TOOL_SCHEMAS = {
             "lang": {"type": "string",
                      "description": "auto, ja or en - the weekday words "
                                     "of the drawn SVG (optional)."},
+            "tasks": {"type": "boolean",
+                      "description": "Overlay the month's due tasks on "
+                                     "the drawn grid and add the due-task "
+                                     "counts to the reply (optional)."},
             "aliases": {"type": "boolean",
                         "description": "Resolve a name-only link that "
                                        "no file name matches through "
@@ -1120,6 +1148,21 @@ _TOOL_SCHEMAS = {
         "required": ["path", "name", "format"],
         "additionalProperties": False,
     },
+    "count_tasks": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The note folder inside a root."},
+            "due_month": {"type": "string",
+                          "description": "The month to count the due "
+                                         "tasks in, `YYYY-MM` (optional)."},
+            "aliases": {"type": "boolean",
+                        "description": "Resolve the alias names too "
+                                       "(optional)."},
+        },
+        "required": ["path"],
+        "additionalProperties": False,
+    },
 }
 
 TOOL_DEFS = [
@@ -1165,6 +1208,7 @@ TOOL_DEFS = [
         "export_view",
         "render_graph",
         "render_calendar",
+        "count_tasks",
     )
 ]
 

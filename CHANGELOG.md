@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.19.0] - 2026-12-28
+
+### Added
+- **`count_tasks`**: the task items of a note folder count without
+  writing anything; the reply carries the sums alone, and `due_month`
+  adds the month's due counts and the bad due forms beside them - no
+  note name and no task text rides the reply.
+
+### Changed
+- **`render_calendar`** gains the `tasks` switch: the month's due
+  tasks overlay the drawn grid of `handoff/calendar.svg`, and the
+  reply adds the due-task counts per day with the month total beside;
+  without the switch the reply stays the 0.18.0 one.
+- **`export_notes`** gains the `calendar_tasks` switch: the folder
+  html form with `date_pages` and `calendar` on overlays the due
+  tasks on the month grid of every date page, and the reply keeps its
+  existing items.
+- The vault observation's `checks` description names the checks the
+  engine carries (`canvas` included); the replies do not change.
+- The dependency floor moves to `sieve-notes>=0.41.0,<1` (the engine
+  the task tools call), and `--self-check` walks the task tools
+  beside the established flow (381 checks).
+
 ## [0.18.0] - 2026-12-27
 
 ### Added

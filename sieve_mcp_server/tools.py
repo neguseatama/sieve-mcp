@@ -580,6 +580,7 @@ class ToolLayer:
             "render_canvas": self.render_canvas,
             "render_graph": self.render_graph,
             "render_calendar": self.render_calendar,
+            "count_tasks": self.count_tasks,
             "list_searches": self.list_searches,
             "run_search": self.run_search,
             "list_views": self.list_views,
@@ -1343,7 +1344,9 @@ class ToolLayer:
         graph page's name rides the manifest and the file list, and
         the note names, the bodies and the tag names stay out.  The
         calendar switch draws the month grid at the top of every date
-        page (the date pages on, the folder html form alone)."""
+        page (the date pages on, the folder html form alone), and the
+        calendar-tasks switch overlays the due tasks on that grid (the
+        calendar switch on)."""
         _reject_unknown(args, {"path", "format", "aliases", "theme",
                                "math", "embeds", "toc", "name",
                                "tag_pages", "date_pages",
@@ -1353,7 +1356,8 @@ class ToolLayer:
                                "cover", "publisher", "rights",
                                "diagrams", "backlinks", "local_graph",
                                "local_depth", "graph_page",
-                               "graph_color", "calendar"})
+                               "graph_color", "calendar",
+                               "calendar_tasks"})
         path_arg = _req_str(args, "path")
         fmt = _req_str(args, "format")
         if fmt not in EXPORT_FORMATS:
@@ -1365,6 +1369,7 @@ class ToolLayer:
         graph_page = _opt_bool(args, "graph_page") or False
         graph_color = _opt_str(args, "graph_color")
         calendar = _opt_bool(args, "calendar") or False
+        calendar_tasks = _opt_bool(args, "calendar_tasks") or False
         aliases = _opt_bool(args, "aliases") or False
         theme = _opt_str(args, "theme")
         if theme is not None and theme not in sieve_notes.EXPORT_THEMES:
@@ -1470,6 +1475,13 @@ class ToolLayer:
         # color word rides)
         if calendar and (fmt != "html" or not date_pages):
             raise ToolError("invalid_arguments")
+        # the calendar-tasks switch rides the calendar grid: the same
+        # seat the calendar switch rides, refused here before any run
+        # so no output folder appears and the engine's own usage word
+        # stays inside
+        if calendar_tasks and (fmt != "html" or not date_pages
+                               or not calendar):
+            raise ToolError("invalid_arguments")
         name = _opt_str(args, "name")
         target, rel = resolve_data(path_arg, self.spaces)
         if target.is_dir():
@@ -1483,10 +1495,11 @@ class ToolLayer:
                 raise ToolError("too_large")
         else:
             if (tag_pages is not None or date_pages is not None
-                    or calendar or graph_switches):
-                # the tag and the date pages, the calendar switch and
-                # the site-graph switches are folder pages - the
-                # single-note export takes none of them
+                    or calendar or calendar_tasks or graph_switches):
+                # the tag and the date pages, the calendar and the
+                # calendar-tasks switches and the site-graph switches
+                # are folder pages - the single-note export takes none
+                # of them
                 raise ToolError("invalid_arguments")
             if target.stat().st_size > self.spaces.max_file_bytes:
                 raise ToolError("too_large")
@@ -1504,7 +1517,7 @@ class ToolLayer:
                                              diagrams, backlinks,
                                              local_graph, local_depth,
                                              graph_page, graph_color,
-                                             calendar)
+                                             calendar, calendar_tasks)
             if result.get("error"):
                 # the engine judged the request invalid (the cover
                 # bytes, the book texts): its own word rides the closed
@@ -1534,16 +1547,17 @@ class ToolLayer:
                            publisher, rights, diagrams=False,
                            backlinks=False, local_graph=False,
                            local_depth=None, graph_page=False,
-                           graph_color=None, calendar=False) -> dict:
+                           graph_color=None, calendar=False,
+                           calendar_tasks=False) -> dict:
         """One engine export into the stage folder: a folder rides the
         vault forms, one note rides the note forms (the note's own
         folder is the vault, so the produced name is the note's).
         Only the provided options ride; the footnotes and the syntax
         color words ride every form they fit, and the diagram switch
         rides the html and the epub forms alone.  The site-graph
-        switches and the calendar switch ride the html folder form
-        alone (the caller refuses the other shapes and the broken
-        combinations first)."""
+        switches, the calendar switch and the calendar-tasks switch
+        ride the html folder form alone (the caller refuses the other
+        shapes and the broken combinations first)."""
         if target.is_dir():
             vault = target
             if fmt == "html":
@@ -1584,6 +1598,8 @@ class ToolLayer:
                     options["graph_color"] = graph_color
                 if calendar:
                     options["calendar"] = True
+                if calendar_tasks:
+                    options["calendar_tasks"] = True
                 return _run_engine(lambda: sieve_notes.export_vault(
                     vault, stage, aliases=aliases, **options))
             options = {}
@@ -3856,15 +3872,19 @@ class ToolLayer:
         of a note follows the engine's own date-pages rule (the
         frontmatter `date` first, else a `YYYY-MM-DD` file stem), the
         week start and the weekday words shape the drawn grid, and the
-        grid draws even for a month without dated notes.  The reply
-        carries the calendar's numbers alone: the asked month, the
-        week start, the row count, the month total and the per-day
-        counts (the zero days stay out) - no note name, no heading and
-        no second month enters the reply, and the drawn file reads
-        back through read_handoff.  A month outside the closed form
-        answers the engine's own word, and nothing is written."""
+        grid draws even for a month without dated notes.  With the
+        `tasks` switch the due tasks of the month ride the drawn grid
+        beside the dated notes (the engine's own marks), and the reply
+        carries the due-task counts per day with the month total
+        beside.  The reply carries the calendar's numbers alone: the
+        asked month, the week start, the row count, the month total
+        and the per-day counts (the zero days stay out) - no note
+        name, no heading, no task text and no second month enters the
+        reply, and the drawn file reads back through read_handoff.  A
+        month outside the closed form answers the engine's own word,
+        and nothing is written."""
         _reject_unknown(args, {"path", "month", "week_start", "lang",
-                               "aliases", "name"})
+                               "aliases", "name", "tasks"})
         path_arg = _req_str(args, "path")
         month = _req_str(args, "month")
         week_start = _opt_str(args, "week_start")
@@ -3875,6 +3895,7 @@ class ToolLayer:
         if lang is not None and lang not in sieve_notes.CALENDAR_LANGS:
             raise ToolError("invalid_arguments")
         aliases = _opt_bool(args, "aliases") or False
+        tasks = _opt_bool(args, "tasks") or False
         name = _opt_str(args, "name")
         target, rel = resolve_data(path_arg, self.spaces, need="dir")
         if _count_folder_files(target,
@@ -3882,7 +3903,7 @@ class ToolLayer:
             raise ToolError("too_large")
         result = _run_engine(lambda: sieve_notes.calendar_month(
             target, month, week_start=week_start or "mon", fmt="svg",
-            lang=lang or "auto", aliases=aliases))
+            lang=lang or "auto", aliases=aliases, tasks=tasks))
         if not isinstance(result, dict) or "error" in result:
             word = result.get("error") if isinstance(result, dict) \
                 else None
@@ -3903,20 +3924,74 @@ class ToolLayer:
         if self.numbered:
             _numbered_mapping(outdir, "render_calendar",
                               {final_name: CALENDAR_OUTPUT_NAME})
+        days = []
+        for row in (result.get("days") or []):
+            if not isinstance(row, dict):
+                continue
+            # the engine's own field names ride as they are: a field
+            # the row does not carry stays out (the plain rows carry
+            # the count alone, the task fields ride the days with due
+            # tasks)
+            entry = {"day": row.get("day")}
+            if "count" in row:
+                entry["count"] = row.get("count")
+            if tasks:
+                for key in ("tasks", "tasks_open", "tasks_done",
+                            "tasks_other"):
+                    if key in row:
+                        entry[key] = row.get(key)
+            days.append(entry)
         payload = {
-            "days": [{"day": row.get("day"), "count": row.get("count")}
-                     for row in (result.get("days") or [])
-                     if isinstance(row, dict)],
+            "days": days,
             "files": [{"bytes": len(svg_bytes), "name": final_name}],
             "month": result.get("month"),
             "ok": True,
             "output_dir": outdir.name,
-            "tool": "render_calendar",
-            "total": result.get("total"),
-            "week_start": result.get("week_start"),
-            "weeks": result.get("weeks"),
         }
+        if tasks:
+            payload["tasks_total"] = result.get("tasks_total")
+        payload["tool"] = "render_calendar"
+        payload["total"] = result.get("total")
+        payload["week_start"] = result.get("week_start")
+        payload["weeks"] = result.get("weeks")
         return payload
+
+    # --- count_tasks --------------------------------------------------------
+
+    def count_tasks(self, args) -> dict:
+        """The task counts: the task items of a note folder counted
+        the engine's own way, without writing anything - the reply
+        carries the sums alone (the engine's own totals names), and
+        with `due_month` the month's due counts and the bad due forms
+        ride beside them.  The per-note breakdown (the names and the
+        line numbers) stays inside this function, and no note name, no
+        task text and no date text ever enters the reply.  A month
+        outside the closed form answers the engine's own word."""
+        _reject_unknown(args, {"path", "due_month", "aliases"})
+        path_arg = _req_str(args, "path")
+        due_month = _opt_str(args, "due_month")
+        aliases = _opt_bool(args, "aliases") or False
+        target, rel = resolve_data(path_arg, self.spaces, need="dir")
+        if _count_folder_files(target,
+                               exclude_vault=True) > self.spaces.max_files:
+            raise ToolError("too_large")
+        result = _run_engine(lambda: sieve_notes.tasks_vault(
+            target, due_month=due_month,
+            max_file_bytes=self.spaces.max_file_bytes,
+            max_files=self.spaces.max_files))
+        if not isinstance(result, dict) or "error" in result:
+            word = result.get("error") if isinstance(result, dict) \
+                else None
+            if word in sieve_notes.CALENDAR_ERROR_WORDS:
+                raise ToolError("invalid_arguments", detail=word)
+            raise ToolError("run_failed")
+        # the sums ride the engine's own totals names, as they are -
+        # the per-note rows the engine answers stay out (the same seat
+        # the link map's node lists ride)
+        return {key: value for key, value in (result.get("totals")
+                                              or {}).items()
+                if isinstance(value, int)
+                and not isinstance(value, bool)}
 
     def _canvas_node_index(self, root: Path, rel, node_id) -> int:
         """The one-based node number of one canvas node id: a fresh

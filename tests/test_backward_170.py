@@ -8,8 +8,8 @@ request line rides both servers: the answer lines must be
 byte-identical.  The flows ride the options the 0.17.0 wheel already
 carried - the folder and single-note exports without the calendar
 switch, the date-pages export the calendar redraws - and the calendar
-tool and the calendar switch answer this tree alone, so the tool
-listing grows by the one name at the tail."""
+tool, the calendar switch and the task tools answer this tree alone,
+so the tool listing grows by the two names at the tail."""
 
 import json
 import os
@@ -177,10 +177,12 @@ def test_the_export_flows_answer_the_0170_bytes(tmp_path):
         names_new = [t["name"] for t in listed_new["result"]["tools"]]
         names_old = [t["name"] for t in listed_old["result"]["tools"]]
         # the same thirty-five names ride in the same order, the
-        # calendar render rides this tree alone at the tail - the
-        # schema of export_notes grows, the first names do not move
+        # calendar render and the counts tool answer this tree alone
+        # at the tail - the schema of export_notes grows, the first
+        # names do not move
         assert names_new[:len(names_old)] == names_old
-        assert names_new[len(names_old):] == ["render_calendar"]
+        assert names_new[len(names_old):] == ["render_calendar",
+                                              "count_tasks"]
         assert len(names_old) == 35
 
         request_id = 10
