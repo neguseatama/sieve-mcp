@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve-MCP v0.17.0 (sieve-mcp-server)
+# Sieve-MCP v0.18.0 (sieve-mcp-server)
 
 **The MCP server that hands local files to AI tools in a form ready to share**
 
@@ -18,7 +18,10 @@ and check the reply's quotes and math against it. The notes' diagrams
 and math are visible too: the mermaid and chart fences list and draw
 as deterministic SVGs (the journeys and the quadrant charts included),
 the exports can carry them inline, and the math
-that cannot render names the word that stopped it. The folder html
+that cannot render names the word that stopped it. The month calendar
+draws too: the dated notes of one month draw as a deterministic SVG
+(the week start and the weekday words shape the grid), and the folder
+html export can draw the grid on the date pages. The folder html
 export can turn a note folder into the readable site: the backlinks
 section, the neighborhood figure of every page, the whole-site graph
 page and the figure coloring ride the export. The saved searches and
@@ -34,7 +37,7 @@ installs as `sieve-mcp-server`; the product name is Sieve-MCP.
 pip install sieve-mcp-server
 ```
 
-The runtime dependencies are `sieve-notes>=0.39.0,<1`,
+The runtime dependencies are `sieve-notes>=0.40.0,<1`,
 `sieve-tray>=2.37.0,<3`, `sieve-referee>=1.8.0,<2` and
 `sieve-probe>=0.6.0,<1` (installed automatically, no extra
 needed). Requires Python >= 3.10.
@@ -74,7 +77,7 @@ exits 0 when everything matches.
 
 ### Claude Desktop (the .mcpb bundle)
 
-Download `sieve-mcp-0.17.0.mcpb` from the release page of the
+Download `sieve-mcp-0.18.0.mcpb` from the release page of the
 repository and drag it into the Claude Desktop window. The installer
 asks for the two folders (the allowed folder and the output folder;
 two different folders, neither containing the other) and writes the
@@ -103,7 +106,7 @@ and the call examples, generated from the running server) rides
 | `pack_handoff` | Packs a selection of the vault's notes into a shareable material (`handoff/pack.md`, numbered parts under a token budget) with the pack receipt; a saved search's name rides the selection beside the `where` predicates | The note count, the token estimates, the inspection counts, the hidden-character and masking counts, the handoff file names and sizes, the receipt digest |
 | `check_reply` | Checks a reply text against the material of a previous run | The quote and math rows (line ranges, char counts, digest prefixes, match paths), the level totals - the quoted and the material strings stay out |
 | `observe_vault` | Observes a note folder without writing anything: the index totals, the link states, the diagnose checks (markdown, attachments, duplicates, mermaid, math, chart, canvas, searches, views) and the findings - the math findings answer the reason word and the command name the engine's own cannot-render list names, the saved-search and saved-view findings answer the file position and the reason word, and the canvas findings answer the canvas path with the node number or the error word | Numbers, words and relative paths only - the finding notes, lines and kinds, the duplicate groups with the member paths and the content checksum, no link names or note text, no canvas id or file path of a canvas node, and no command name the note wrote |
-| `export_notes` | Exports a note folder or one note as html, epub or slides into a run folder's `handoff/`, as the engine wrote it (the folder html can add the tag and the date pages, the backlinks section, the neighborhood figure of every page with its depth, the whole-site graph page and the figure coloring, the slides form can split the speaker notes into a companion file, the render word of footnotes draws the footnotes under the body, the html exports take the print paper, the orientation, the print margin and the syntax color, the epub form takes the author, the description, a cover image, the publisher and the rights, and the `diagrams` switch draws the mermaid and the chart fences and the canvas embeds as the inline SVGs) | The engine's return numbers and words, the output folder, the handoff file names and sizes - the note text stays out |
+| `export_notes` | Exports a note folder or one note as html, epub or slides into a run folder's `handoff/`, as the engine wrote it (the folder html can add the tag and the date pages, the month calendar on the date pages, the backlinks section, the neighborhood figure of every page with its depth, the whole-site graph page and the figure coloring, the slides form can split the speaker notes into a companion file, the render word of footnotes draws the footnotes under the body, the html exports take the print paper, the orientation, the print margin and the syntax color, the epub form takes the author, the description, a cover image, the publisher and the rights, and the `diagrams` switch draws the mermaid and the chart fences and the canvas embeds as the inline SVGs) | The engine's return numbers and words, the output folder, the handoff file names and sizes - the note text stays out |
 | `list_vault_tags` | Maps the tags of a note folder without writing anything, with the per-note tag table on request | The tag names with their note, occurrence and per-kind counts, the totals - no note text |
 | `list_vault_attachments` | Maps the attachments of a note folder without writing anything: referenced, unreferenced, byte-identical | Relative paths, sizes, sha256 digests, reference counts, state words, the duplicate groups |
 | `map_vault_graph` | Maps the connections of a note folder without writing anything (the links, folders or tree view) | The totals, the connected components, the cycles, the isolated notes - the node and edge lists and the rendered figure stay out |
@@ -127,6 +130,7 @@ and the call examples, generated from the running server) rides
 | `list_views` | Lists the saved views (tables) of a note folder without writing anything | The names with the column forms as they are written, the row counts on request (`counts`), the totals and the file's own defect records - a view whose conditions refuse answers its reason word |
 | `export_view` | Exports one saved view's table as csv, markdown or html into a fresh output folder's `handoff/` (`view.csv`, `view.md`, `view.html`); the same view always exports the same bytes | The row and column counts, the output folder, the file name and size - the cell values ride the file alone, which `read_handoff` reads back |
 | `render_graph` | Draws the link graph of a note folder as a deterministic SVG into a fresh output folder's `handoff/graph.svg`; one note's neighborhood (the focus with its depth), a saved search, the `where` predicates, the tag or folder coloring, the theme and the orphan marks shape the drawing, and the same input always draws the same bytes | The node, edge and component counts, the color groups (`key`, `color`, `count`), the focused word, the output folder and the drawn file's name with its size - the note names ride the SVG file alone, which `read_handoff` reads back |
+| `render_calendar` | Draws the month calendar of one month's dated notes as a deterministic SVG into a fresh output folder's `handoff/calendar.svg`; the week start (`mon` or `sun`), the weekday words (`lang`) and the alias resolution shape the grid, and the same month always draws the same bytes | The month, the week start, the row count, the month total and the per-day counts (`{day, count}`, the zero days stay out), the output folder and the drawn file's name with its size - no note name rides any output, and `read_handoff` reads the drawn file back |
 
 ## How the answers stay safe
 
