@@ -467,7 +467,7 @@ def test_mct27_the_errors_stay_the_fixed_sentences(root_dir, out_dir):
 
 # --- MC-T28: the registry of the tools ---------------------------------
 
-def test_mct28_the_registry_carries_the_thirty_six_tools():
+def test_mct28_the_registry_carries_the_thirty_seven_tools():
     from sieve_mcp_server.protocol import TOOL_DEFS
     names = [t["name"] for t in TOOL_DEFS]
     assert names == ["prepare_for_sharing", "read_handoff",
@@ -487,7 +487,7 @@ def test_mct28_the_registry_carries_the_thirty_six_tools():
                      "list_canvases", "render_canvas",
                      "list_searches", "run_search", "list_views",
                      "export_view", "render_graph",
-                     "render_calendar"]
+                     "render_calendar", "count_tasks"]
 
 
 def test_mct28_the_new_schemas_are_closed_and_the_old_ones_unmoved():
@@ -531,7 +531,8 @@ def test_mct28_the_new_schemas_are_closed_and_the_old_ones_unmoved():
                                          "rights", "diagrams",
                                          "backlinks", "local_graph",
                                          "local_depth", "graph_page",
-                                         "graph_color", "calendar"}
+                                         "graph_color", "calendar",
+                                         "calendar_tasks"}
     listing = by_name["list_diagrams"]["inputSchema"]
     assert listing["required"] == ["path"]
     assert listing["additionalProperties"] is False
@@ -545,7 +546,12 @@ def test_mct28_the_new_schemas_are_closed_and_the_old_ones_unmoved():
     assert calendar["required"] == ["path", "month"]
     assert calendar["additionalProperties"] is False
     assert set(calendar["properties"]) == {"path", "month", "week_start",
-                                           "lang", "aliases", "name"}
+                                           "lang", "tasks", "aliases",
+                                           "name"}
+    tasks = by_name["count_tasks"]["inputSchema"]
+    assert tasks["required"] == ["path"]
+    assert tasks["additionalProperties"] is False
+    assert set(tasks["properties"]) == {"path", "due_month", "aliases"}
     # the old tool shapes keep their argument sets
     assert set(by_name["prepare_for_sharing"]["inputSchema"]
                ["properties"]) == {"path", "name", "same_value"}

@@ -545,23 +545,23 @@ def test_pob070_the_wire_answers_the_measured_values(tmp_path):
                      "method": "notifications/initialized"})
         server.send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         listed = server.recv()["result"]["tools"]
-        assert len(listed) == 36
-        assert listed[-20]["name"] == "probe_observe"
-        assert listed[-19]["name"] == "rearrange_pdf"
-        assert listed[-18]["name"] == "ocr_pages"
-        assert listed[-17]["name"] == "mask_folder"
-        assert listed[-16]["name"] == "verify_anonymization"
-        assert listed[-15]["name"] == "diff_versions"
-        assert listed[-14]["name"] == "link_tables"
-        assert listed[-13]["name"] == "list_properties"
-        assert listed[-12]["name"] == "observe_properties"
-        assert listed[-11]["name"] == "edit_properties"
-        assert [row["name"] for row in listed[-10:]] == [
+        assert len(listed) == 37
+        assert listed[-21]["name"] == "probe_observe"
+        assert listed[-20]["name"] == "rearrange_pdf"
+        assert listed[-19]["name"] == "ocr_pages"
+        assert listed[-18]["name"] == "mask_folder"
+        assert listed[-17]["name"] == "verify_anonymization"
+        assert listed[-16]["name"] == "diff_versions"
+        assert listed[-15]["name"] == "link_tables"
+        assert listed[-14]["name"] == "list_properties"
+        assert listed[-13]["name"] == "observe_properties"
+        assert listed[-12]["name"] == "edit_properties"
+        assert [row["name"] for row in listed[-11:]] == [
             "list_diagrams", "render_diagram",
             "list_canvases", "render_canvas", "list_searches",
             "run_search", "list_views", "export_view",
-            "render_graph", "render_calendar"]
-        schema = listed[-20]["inputSchema"]
+            "render_graph", "render_calendar", "count_tasks"]
+        schema = listed[-21]["inputSchema"]
         assert set(schema["properties"]) == {
             "analysis", "observations", "references", "declare",
             "min_samples", "min_cells", "top", "gaps"}
