@@ -125,8 +125,9 @@ _TOOL_DESCRIPTIONS = {
         "the engine wrote them and the html exports read back through "
         "read_handoff.  The folder html form can add the tag and the "
         "date pages, the backlinks section, the neighborhood figure "
-        "of every page with its depth, the whole-site graph page and "
-        "the figure coloring, the slides form can split the speaker "
+        "of every page with its depth, the whole-site graph page, "
+        "the figure coloring and the month calendar on the date "
+        "pages, the slides form can split the speaker "
         "notes into a companion file, and the diagrams switch asks the "
         "html and the epub forms to draw the mermaid and the chart "
         "fences as the inline SVGs.  The reply carries the engine's "
@@ -276,6 +277,18 @@ _TOOL_DESCRIPTIONS = {
         "which read_handoff reads back.  A focus that names no note "
         "and a filter that keeps no note answer the engine's own "
         "closed words, and nothing is written.",
+    "render_calendar":
+        "Draw the month calendar of one month's dated notes as a "
+        "deterministic SVG into a fresh output folder's "
+        "handoff/calendar.svg - the originals never change.  The "
+        "frontmatter `date` (or a `YYYY-MM-DD` file stem) dates a "
+        "note, the week start and the weekday words shape the drawn "
+        "grid, and a month without dated notes draws the empty grid. "
+        "The reply carries the month, the week start, the row count, "
+        "the month total and the per-day counts only - no note name "
+        "and no heading rides any output, and the drawn file reads "
+        "back through read_handoff.  A month outside the closed form "
+        "answers the engine's own word, and nothing is written.",
     "list_searches":
         "List the saved searches of a note folder without writing "
         "anything: the names with the predicate counts, the "
@@ -600,6 +613,11 @@ _TOOL_SCHEMAS = {
                                            "the graph figures, with "
                                            "graph_page or local_graph "
                                            "(optional)."},
+            "calendar": {"type": "boolean",
+                         "description": "Draw the month calendar at the "
+                                        "top of every date page - the "
+                                        "html folder form with "
+                                        "date_pages only (optional)."},
             "name": {"type": "string",
                      "description": "The output folder name (optional)."},
             "footnotes": {"type": "string",
@@ -1019,6 +1037,31 @@ _TOOL_SCHEMAS = {
         "required": ["path"],
         "additionalProperties": False,
     },
+    "render_calendar": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The note folder inside a root."},
+            "month": {"type": "string",
+                      "description": "The month to draw, `YYYY-MM`."},
+            "week_start": {"type": "string",
+                           "description": "mon or sun - the day the "
+                                          "grid starts at, the default "
+                                          "mon (optional)."},
+            "lang": {"type": "string",
+                     "description": "auto, ja or en - the weekday words "
+                                    "of the drawn SVG (optional)."},
+            "aliases": {"type": "boolean",
+                        "description": "Resolve a name-only link that "
+                                       "no file name matches through "
+                                       "the `aliases` frontmatter "
+                                       "values (optional)."},
+            "name": {"type": "string",
+                     "description": "The output folder name (optional)."},
+        },
+        "required": ["path", "month"],
+        "additionalProperties": False,
+    },
     "list_searches": {
         "type": "object",
         "properties": {
@@ -1121,6 +1164,7 @@ TOOL_DEFS = [
         "list_views",
         "export_view",
         "render_graph",
+        "render_calendar",
     )
 ]
 

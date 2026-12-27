@@ -1,4 +1,4 @@
-"""The thirty-four tool handlers.
+"""The thirty-six tool handlers.
 
 Every handler takes the arguments object, returns the response payload
 (a plain dict - the protocol layer sends it as ``structuredContent`` and
@@ -148,6 +148,10 @@ CANVAS_OUTPUT_NAME = "canvas.svg"
 # the output file name the graph render fixes: the drawn link graph
 # lands in the same seat
 GRAPH_OUTPUT_NAME = "graph.svg"
+
+# the output file name the calendar render fixes: the drawn month grid
+# lands in the same seat
+CALENDAR_OUTPUT_NAME = "calendar.svg"
 
 # the one word that bundles every command name outside the engine's
 # own cannot-render list: the math findings of the vault observation
@@ -575,6 +579,7 @@ class ToolLayer:
             "list_canvases": self.list_canvases,
             "render_canvas": self.render_canvas,
             "render_graph": self.render_graph,
+            "render_calendar": self.render_calendar,
             "list_searches": self.list_searches,
             "run_search": self.run_search,
             "list_views": self.list_views,
@@ -1336,7 +1341,9 @@ class ToolLayer:
         whole-site graph page and the figure coloring - the reply
         carries the engine's own numbers and words as they are, the
         graph page's name rides the manifest and the file list, and
-        the note names, the bodies and the tag names stay out."""
+        the note names, the bodies and the tag names stay out.  The
+        calendar switch draws the month grid at the top of every date
+        page (the date pages on, the folder html form alone)."""
         _reject_unknown(args, {"path", "format", "aliases", "theme",
                                "math", "embeds", "toc", "name",
                                "tag_pages", "date_pages",
@@ -1346,7 +1353,7 @@ class ToolLayer:
                                "cover", "publisher", "rights",
                                "diagrams", "backlinks", "local_graph",
                                "local_depth", "graph_page",
-                               "graph_color"})
+                               "graph_color", "calendar"})
         path_arg = _req_str(args, "path")
         fmt = _req_str(args, "format")
         if fmt not in EXPORT_FORMATS:
@@ -1357,6 +1364,7 @@ class ToolLayer:
         local_depth = _opt_int(args, "local_depth")
         graph_page = _opt_bool(args, "graph_page") or False
         graph_color = _opt_str(args, "graph_color")
+        calendar = _opt_bool(args, "calendar") or False
         aliases = _opt_bool(args, "aliases") or False
         theme = _opt_str(args, "theme")
         if theme is not None and theme not in sieve_notes.EXPORT_THEMES:
@@ -1455,6 +1463,13 @@ class ToolLayer:
             raise ToolError("invalid_arguments")
         if local_depth is not None and not 1 <= local_depth <= 3:
             raise ToolError("invalid_arguments")
+        # the calendar switch rides the date pages of the folder html
+        # form alone - the combination the engine cannot honor answers
+        # here, before any run, so no output folder appears and the
+        # engine's own usage word stays inside (the same seat the
+        # color word rides)
+        if calendar and (fmt != "html" or not date_pages):
+            raise ToolError("invalid_arguments")
         name = _opt_str(args, "name")
         target, rel = resolve_data(path_arg, self.spaces)
         if target.is_dir():
@@ -1468,10 +1483,10 @@ class ToolLayer:
                 raise ToolError("too_large")
         else:
             if (tag_pages is not None or date_pages is not None
-                    or graph_switches):
-                # the tag and the date pages and the site-graph switches
-                # are folder pages - the single-note export takes none
-                # of them
+                    or calendar or graph_switches):
+                # the tag and the date pages, the calendar switch and
+                # the site-graph switches are folder pages - the
+                # single-note export takes none of them
                 raise ToolError("invalid_arguments")
             if target.stat().st_size > self.spaces.max_file_bytes:
                 raise ToolError("too_large")
@@ -1488,7 +1503,8 @@ class ToolLayer:
                                              cover, publisher, rights,
                                              diagrams, backlinks,
                                              local_graph, local_depth,
-                                             graph_page, graph_color)
+                                             graph_page, graph_color,
+                                             calendar)
             if result.get("error"):
                 # the engine judged the request invalid (the cover
                 # bytes, the book texts): its own word rides the closed
@@ -1518,15 +1534,16 @@ class ToolLayer:
                            publisher, rights, diagrams=False,
                            backlinks=False, local_graph=False,
                            local_depth=None, graph_page=False,
-                           graph_color=None) -> dict:
+                           graph_color=None, calendar=False) -> dict:
         """One engine export into the stage folder: a folder rides the
         vault forms, one note rides the note forms (the note's own
         folder is the vault, so the produced name is the note's).
         Only the provided options ride; the footnotes and the syntax
         color words ride every form they fit, and the diagram switch
         rides the html and the epub forms alone.  The site-graph
-        switches ride the html folder form alone (the caller refuses
-        the other shapes and the broken combinations first)."""
+        switches and the calendar switch ride the html folder form
+        alone (the caller refuses the other shapes and the broken
+        combinations first)."""
         if target.is_dir():
             vault = target
             if fmt == "html":
@@ -1565,6 +1582,8 @@ class ToolLayer:
                     options["graph_page"] = True
                 if graph_color is not None:
                     options["graph_color"] = graph_color
+                if calendar:
+                    options["calendar"] = True
                 return _run_engine(lambda: sieve_notes.export_vault(
                     vault, stage, aliases=aliases, **options))
             options = {}
@@ -3826,6 +3845,77 @@ class ToolLayer:
         payload["ok"] = True
         payload["output_dir"] = outdir.name
         payload["tool"] = "render_graph"
+        return payload
+
+    # --- render_calendar ----------------------------------------------------
+
+    def render_calendar(self, args) -> dict:
+        """The calendar render: the dated notes of one month draw as
+        the deterministic month grid into a fresh run folder's
+        handoff/calendar.svg - the originals never change.  The date
+        of a note follows the engine's own date-pages rule (the
+        frontmatter `date` first, else a `YYYY-MM-DD` file stem), the
+        week start and the weekday words shape the drawn grid, and the
+        grid draws even for a month without dated notes.  The reply
+        carries the calendar's numbers alone: the asked month, the
+        week start, the row count, the month total and the per-day
+        counts (the zero days stay out) - no note name, no heading and
+        no second month enters the reply, and the drawn file reads
+        back through read_handoff.  A month outside the closed form
+        answers the engine's own word, and nothing is written."""
+        _reject_unknown(args, {"path", "month", "week_start", "lang",
+                               "aliases", "name"})
+        path_arg = _req_str(args, "path")
+        month = _req_str(args, "month")
+        week_start = _opt_str(args, "week_start")
+        if week_start is not None \
+                and week_start not in sieve_notes.CALENDAR_WEEK_STARTS:
+            raise ToolError("invalid_arguments")
+        lang = _opt_str(args, "lang")
+        if lang is not None and lang not in sieve_notes.CALENDAR_LANGS:
+            raise ToolError("invalid_arguments")
+        aliases = _opt_bool(args, "aliases") or False
+        name = _opt_str(args, "name")
+        target, rel = resolve_data(path_arg, self.spaces, need="dir")
+        if _count_folder_files(target,
+                               exclude_vault=True) > self.spaces.max_files:
+            raise ToolError("too_large")
+        result = _run_engine(lambda: sieve_notes.calendar_month(
+            target, month, week_start=week_start or "mon", fmt="svg",
+            lang=lang or "auto", aliases=aliases))
+        if not isinstance(result, dict) or "error" in result:
+            word = result.get("error") if isinstance(result, dict) \
+                else None
+            if word in sieve_notes.CALENDAR_ERROR_WORDS:
+                raise ToolError("invalid_arguments", detail=word)
+            raise ToolError("run_failed")
+        svg_text = result.get("output_text")
+        if not isinstance(svg_text, str) or not svg_text:
+            raise ToolError("run_failed")
+        outdir = self.spaces.next_output_dir(name)
+        handoff = outdir / "handoff"
+        handoff.mkdir()
+        svg_bytes = svg_text.encode("utf-8")
+        final_name = CALENDAR_OUTPUT_NAME
+        if self.numbered:
+            final_name = "0001.svg"
+        (handoff / final_name).write_bytes(svg_bytes)
+        if self.numbered:
+            _numbered_mapping(outdir, "render_calendar",
+                              {final_name: CALENDAR_OUTPUT_NAME})
+        payload = {
+            "days": [{"day": row.get("day"), "count": row.get("count")}
+                     for row in (result.get("days") or [])
+                     if isinstance(row, dict)],
+            "files": [{"bytes": len(svg_bytes), "name": final_name}],
+            "month": result.get("month"),
+            "ok": True,
+            "output_dir": outdir.name,
+            "tool": "render_calendar",
+            "total": result.get("total"),
+            "week_start": result.get("week_start"),
+            "weeks": result.get("weeks"),
+        }
         return payload
 
     def _canvas_node_index(self, root: Path, rel, node_id) -> int:

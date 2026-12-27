@@ -1,5 +1,5 @@
 """The ``--self-check`` auxiliary command: the whole flow in one
-process - the protocol handshake, the tool list, the thirty-five tools
+process - the protocol handshake, the tool list, the thirty-six tools
 over bundled samples, and the standard error forms - with the exit
 contract 0 (all matched) / 1 (a difference) / 2 (the check could not
 run)."""
@@ -2556,6 +2556,219 @@ def _run_graph_checks(runner) -> None:
                       "not refuse")
 
 
+def _build_calendar_fixture(base: Path) -> Path:
+    """The sample the calendar render and the calendar export ride:
+    two notes dated in december, one dated in november, one without a
+    date - the four notes the design values ride."""
+    root = base / "calendar"
+    cal = root / "cal"
+    cal.mkdir(parents=True)
+    (cal / "a.md").write_text(
+        "---\ndate: 2026-12-03\n---\n\n# A\n", encoding="utf-8",
+        newline="\n")
+    (cal / "b.md").write_text(
+        "---\ndate: 2026-12-03\n---\n\n# B\n", encoding="utf-8",
+        newline="\n")
+    (cal / "c.md").write_text(
+        "---\ndate: 2026-11-30\n---\n\n# C\n", encoding="utf-8",
+        newline="\n")
+    (cal / "d.md").write_text("# D\n", encoding="utf-8", newline="\n")
+    return root
+
+
+def _run_calendar_checks(runner) -> None:
+    """The calendar render and the calendar export over their sample:
+    the drawn month grid answers the asked month's numbers alone (no
+    note name, no heading, no second month), the week start lays out
+    the rows, the empty month draws the empty grid, the same month
+    draws the same bytes, the closed-form refusals write nothing, and
+    the export's calendar switch draws the grid on the date pages
+    alone."""
+    before = _tree_digest(runner.spaces.roots[0])
+
+    drawn = runner.request({
+        "jsonrpc": "2.0", "id": 190, "method": "tools/call",
+        "params": {"name": "render_calendar",
+                   "arguments": {"path": "cal", "month": "2026-12"}},
+    })
+    payload = (drawn.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("ok") is True
+                  and payload.get("month") == "2026-12"
+                  and payload.get("week_start") == "mon"
+                  and payload.get("weeks") == 5
+                  and payload.get("total") == 2
+                  and payload.get("days") == [{"day": 3, "count": 2}],
+                  "render_calendar: the december numbers do not match "
+                  "the sample")
+    svg_path = (runner.spaces.out / payload["output_dir"] / "handoff"
+                / "calendar.svg")
+    runner.expect(payload.get("files") == [
+        {"name": "calendar.svg", "bytes": svg_path.stat().st_size}],
+        "render_calendar: the drawn file does not answer its size")
+    blob = json.dumps(payload, ensure_ascii=False)
+    runner.expect(all(word not in blob for word in
+                      ("a.md", "b.md", "c.md", "d.md", "A", "B", "C", "D",
+                       "2026-11")),
+                  "render_calendar: a note name or a heading entered the "
+                  "reply")
+    svg = (runner.spaces.out / payload["output_dir"] / "handoff"
+           / "calendar.svg").read_text("utf-8")
+    runner.expect(svg.startswith("<svg") and "2026-12" in svg
+                  and all(word in svg for word in
+                          ("月", "火", "水", "木", "金", "土", "日")),
+                  "render_calendar: the drawn grid does not carry the "
+                  "month and the weekday words")
+    runner.expect(all(word not in svg for word in
+                      ("a.md", "d.md", "2026-11-30")),
+                  "render_calendar: a note name entered the drawn grid")
+    rel = "%s/handoff/calendar.svg" % payload["output_dir"]
+    read = runner.request({
+        "jsonrpc": "2.0", "id": 191, "method": "tools/call",
+        "params": {"name": "read_handoff", "arguments": {"path": rel}},
+    })
+    read_payload = (read.get("result") or {}).get("structuredContent") \
+        or {}
+    runner.expect(read_payload.get("ok") is True
+                  and "2026-12" in (read_payload.get("content") or ""),
+                  "render_calendar: the drawn grid does not read back")
+
+    again = runner.request({
+        "jsonrpc": "2.0", "id": 192, "method": "tools/call",
+        "params": {"name": "render_calendar",
+                   "arguments": {"path": "cal", "month": "2026-12",
+                                 "name": "again"}},
+    })
+    again_payload = (again.get("result") or {}).get("structuredContent") \
+        or {}
+    runner.expect(
+        (runner.spaces.out / again_payload["output_dir"] / "handoff"
+         / "calendar.svg").read_bytes()
+        == (runner.spaces.out / payload["output_dir"] / "handoff"
+            / "calendar.svg").read_bytes(),
+        "render_calendar: the same month drew different bytes")
+
+    sunday = runner.request({
+        "jsonrpc": "2.0", "id": 193, "method": "tools/call",
+        "params": {"name": "render_calendar",
+                   "arguments": {"path": "cal", "month": "2026-11",
+                                 "week_start": "sun"}},
+    })
+    sunday_payload = (sunday.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(sunday_payload.get("ok") is True
+                  and sunday_payload.get("weeks") == 5
+                  and sunday_payload.get("total") == 1
+                  and sunday_payload.get("days")
+                  == [{"day": 30, "count": 1}],
+                  "render_calendar: the sunday november numbers do not "
+                  "match the sample")
+    monday = runner.request({
+        "jsonrpc": "2.0", "id": 194, "method": "tools/call",
+        "params": {"name": "render_calendar",
+                   "arguments": {"path": "cal", "month": "2026-11",
+                                 "week_start": "mon"}},
+    })
+    monday_payload = (monday.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(monday_payload.get("weeks") == 6,
+                  "render_calendar: the monday november rows do not "
+                  "match the sample")
+
+    empty = runner.request({
+        "jsonrpc": "2.0", "id": 195, "method": "tools/call",
+        "params": {"name": "render_calendar",
+                   "arguments": {"path": "cal", "month": "2026-10"}},
+    })
+    empty_payload = (empty.get("result") or {}).get("structuredContent") \
+        or {}
+    runner.expect(empty_payload.get("ok") is True
+                  and empty_payload.get("total") == 0
+                  and empty_payload.get("days") == [],
+                  "render_calendar: the empty month does not answer the "
+                  "empty grid")
+
+    runs_before = len([p for p in runner.spaces.out.iterdir()
+                       if p.is_dir()])
+    for identifier, arguments in (
+            (196, {"path": "cal", "month": "2026-13"}),
+            (197, {"path": "cal", "month": "2026-1"}),
+            (198, {"path": "cal", "month": "abc"}),
+            (199, {"path": "cal", "month": "2026-12",
+                   "week_start": "tue"}),
+            (200, {"path": "cal", "month": "2026-12", "lang": "fr"})):
+        refused = runner.request({
+            "jsonrpc": "2.0", "id": identifier, "method": "tools/call",
+            "params": {"name": "render_calendar", "arguments": arguments},
+        })
+        refusal = ((refused.get("result") or {}).get("structuredContent")
+                   or {})
+        runner.expect(refusal.get("ok") is False
+                      and refusal.get("code") == "invalid_arguments",
+                      "render_calendar: the shape outside the closed "
+                      "words does not refuse")
+        if arguments.get("month") in ("2026-13", "2026-1", "abc"):
+            runner.expect(refusal.get("detail") == "bad_month",
+                          "render_calendar: the closed month word does "
+                          "not ride the detail")
+    runner.expect(runs_before == len([p for p in runner.spaces.out.iterdir()
+                                      if p.is_dir()]),
+                  "render_calendar: the refused runs wrote folders")
+
+    exported = runner.request({
+        "jsonrpc": "2.0", "id": 201, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "cal", "format": "html",
+                                 "date_pages": True, "calendar": True}},
+    })
+    export_payload = (exported.get("result") or {}).get(
+        "structuredContent") or {}
+    paths = [row.get("path") for row in (export_payload.get("manifest")
+                                         or [])]
+    runner.expect(export_payload.get("ok") is True
+                  and export_payload.get("pages") == 4
+                  and "dates/2026-12.html" in paths
+                  and "dates/2026-11.html" in paths,
+                  "export_notes: the calendar export does not ride the "
+                  "date pages")
+    page = (runner.spaces.out / export_payload["output_dir"] / "handoff"
+            / "dates" / "2026-12.html").read_text("utf-8")
+    runner.expect(page.count("<svg") == 1 and 'href="#d-03"' in page,
+                  "export_notes: the december date page does not carry "
+                  "the grid and the day link")
+    blob = json.dumps(export_payload, ensure_ascii=False)
+    runner.expect(all(word not in blob for word in
+                      ("a.md", "b.md", "# A", "# B")),
+                  "export_notes: a note name entered the export reply")
+
+    runs_before = len([p for p in runner.spaces.out.iterdir()
+                       if p.is_dir()])
+    for identifier, arguments in (
+            (202, {"path": "cal", "format": "html", "calendar": True}),
+            (203, {"path": "cal", "format": "html", "calendar": True,
+                   "date_pages": False}),
+            (204, {"path": "cal", "format": "epub", "calendar": True,
+                   "date_pages": True}),
+            (205, {"path": "cal/a.md", "format": "html", "calendar": True,
+                   "date_pages": True})):
+        refused = runner.request({
+            "jsonrpc": "2.0", "id": identifier, "method": "tools/call",
+            "params": {"name": "export_notes", "arguments": arguments},
+        })
+        refusal = ((refused.get("result") or {}).get("structuredContent")
+                   or {})
+        runner.expect(refusal.get("ok") is False
+                      and refusal.get("code") == "invalid_arguments",
+                      "export_notes: the calendar switch outside the "
+                      "date pages does not refuse")
+    runner.expect(runs_before == len([p for p in runner.spaces.out.iterdir()
+                                      if p.is_dir()]),
+                  "export_notes: the refused calendar runs wrote folders")
+
+    runner.expect(
+        _tree_digest(runner.spaces.roots[0]) == before,
+        "the calendar tools changed the vault")
+
+
 def _build_search_view_fixture(base: Path) -> Path:
     """The sample the four saved-search and saved-view tools and the
     two definition extensions ride: four notes, five saved searches
@@ -3330,7 +3543,7 @@ def _run() -> tuple:
                                or [])]
             runner.expect(
                 names == [t["name"] for t in TOOL_DEFS],
-                "tools/list: the tool list does not match the thirty-five "
+                "tools/list: the tool list does not match the thirty-six "
                 "tools")
 
             prepared = runner.request({
@@ -3829,6 +4042,21 @@ def _run() -> tuple:
             if graph_runner.problems:
                 raise _Difference(graph_runner.problems)
 
+            # the calendar render and the calendar export ride their
+            # own sample root, so the established checks above keep
+            # theirs
+            calendar_root = _build_calendar_fixture(base)
+            calendar_out = base / "calendar-out"
+            calendar_out.mkdir()
+            calendar_runner = _Runner(
+                Spaces([str(calendar_root)], str(calendar_out)))
+            try:
+                _run_calendar_checks(calendar_runner)
+            finally:
+                calendar_runner.close()
+            if calendar_runner.problems:
+                raise _Difference(calendar_runner.problems)
+
             # the four definition tools and the two extensions ride
             # their own sample root, so the established checks above
             # keep theirs
@@ -3847,7 +4075,9 @@ def _run() -> tuple:
                     + submissions_runner.checks + probe_runner.checks
                     + pdf_runner.checks + mask_runner.checks
                     + version_runner.checks + diagram_runner.checks
-                    + canvas_runner.checks + search_view_runner.checks,
+                    + canvas_runner.checks + graph_runner.checks
+                    + calendar_runner.checks
+                    + search_view_runner.checks,
                     first_dir)
     finally:
         if runner is not None:

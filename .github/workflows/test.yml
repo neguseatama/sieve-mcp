@@ -102,6 +102,16 @@ jobs:
           "$GITHUB_WORKSPACE/smoke-venv/bin/python" -m pytest \
             tests/test_export_site_graph.py -v
 
+      - name: Wheel feature check (the calendar tools run from the installed wheel)
+        if: runner.os == 'Linux' && matrix.python-version == '3.12'
+        run: |
+          mkdir -p "$RUNNER_TEMP/wheel-calendar/tests"
+          cp tests/test_calendar_tools.py tests/helpers.py \
+            tests/conftest.py "$RUNNER_TEMP/wheel-calendar/tests/"
+          cd "$RUNNER_TEMP/wheel-calendar"
+          "$GITHUB_WORKSPACE/smoke-venv/bin/python" -m pytest \
+            tests/test_calendar_tools.py -v
+
   commit-messages:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'

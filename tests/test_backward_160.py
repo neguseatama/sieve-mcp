@@ -165,9 +165,11 @@ def test_the_export_flows_answer_the_0160_bytes(tmp_path):
                          "method": "tools/list"}))
         names_new = [t["name"] for t in listed_new["result"]["tools"]]
         names_old = [t["name"] for t in listed_old["result"]["tools"]]
-        # the same thirty-five names ride in the same order - the
-        # schema of export_notes grows, the listing itself does not
-        assert names_new == names_old
+        # the same thirty-five names ride in the same order, the
+        # calendar render rides the 0.18.0 tree alone at the tail - the
+        # schema of export_notes grows, the first names do not move
+        assert names_new[:len(names_old)] == names_old
+        assert names_new[len(names_old):] == ["render_calendar"]
 
         request_id = 10
         for name, args in STEPS:

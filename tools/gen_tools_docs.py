@@ -302,6 +302,22 @@ WHAT = {
               "孤立ノートの目印が図を形づくる。応答は数だけ、ノート名は"
               "ファイルの中だけに乗り、`read_handoff` で読み返せる。",
     },
+    "render_calendar": {
+        "en": "Draws the month calendar of one month's dated notes as a "
+              "deterministic SVG into a fresh output folder's "
+              "handoff/calendar.svg; the week start and the weekday "
+              "words shape the grid, and a month without dated notes "
+              "draws the empty grid - the reply carries the month, the "
+              "week start, the row count, the month total and the "
+              "per-day counts alone, no note name rides any output, "
+              "and read_handoff reads the drawn file back.",
+        "ja": "ある月の日付のあるノートの月間カレンダーを、決定的な SVG "
+              "として新しい出力フォルダの `handoff/calendar.svg` に描く。"
+              "週の始まりと曜日の語が格子を形づくり、日付のあるノートが "
+              "1 つもない月は空の格子を描く。応答は月・週の始まり・"
+              "行の数・月の合計・日ごとの件数だけ、ノートの名前はどの"
+              "出力にも乗らず、`read_handoff` で読み返せる。",
+    },
     "list_searches": {
         "en": "Lists the saved searches of a note folder without "
               "writing anything: the names with the predicate counts, "
@@ -398,6 +414,7 @@ CALLS = {
     "render_canvas": {"path": "cv/c.canvas"},
     "render_graph": {"path": "gv", "focus": "b.md", "depth": 1,
                      "color_by": "tag"},
+    "render_calendar": {"path": "cal", "month": "2026-12"},
     "list_searches": {"path": "sv", "counts": True},
     "run_search": {"path": "sv", "name": "下書き"},
     "list_views": {"path": "sv", "counts": True},
@@ -450,6 +467,7 @@ REFUSALS = {
     "list_canvases": {"path": "missing"},
     "render_canvas": {"path": "cv/a.md"},
     "render_graph": {"path": "gv", "focus": "zz.md"},
+    "render_calendar": {"path": "cal", "month": "2026-13"},
     "list_searches": {"path": "missing"},
     "run_search": {"path": "sv", "name": "ない"},
     "list_views": {"path": "missing"},
@@ -507,6 +525,7 @@ SUCCESS = {
     "render_canvas": {"path": "cv/c.canvas"},
     "render_graph": {"path": "gv", "focus": "b.md", "depth": 1,
                      "color_by": "tag"},
+    "render_calendar": {"path": "cal", "month": "2026-12"},
     "list_searches": {"path": "sv", "counts": True},
     "run_search": {"path": "sv", "name": "下書き"},
     "list_views": {"path": "sv", "counts": True},
@@ -783,6 +802,20 @@ def _sample_tree(root: Path) -> None:
                              encoding="utf-8", newline="\n")
     (gv / "c.md").write_text("", encoding="utf-8", newline="\n")
     (gv / "d.md").write_text("", encoding="utf-8", newline="\n")
+    # the dated-note vault the calendar render draws: two notes dated
+    # in december, one dated in november, one without a date
+    cal = root / "cal"
+    cal.mkdir()
+    (cal / "a.md").write_text(
+        "---\ndate: 2026-12-03\n---\n\n# A\n", encoding="utf-8",
+        newline="\n")
+    (cal / "b.md").write_text(
+        "---\ndate: 2026-12-03\n---\n\n# B\n", encoding="utf-8",
+        newline="\n")
+    (cal / "c.md").write_text(
+        "---\ndate: 2026-11-30\n---\n\n# C\n", encoding="utf-8",
+        newline="\n")
+    (cal / "d.md").write_text("# D\n", encoding="utf-8", newline="\n")
     # the published table and the external table the match rides, with
     # its config and one config that names an absent column
     link = root / "link"
