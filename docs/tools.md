@@ -149,7 +149,7 @@ Checks a reply text against a previous run's material and reports which quotes a
 
 ## observe_vault
 
-Observes a note folder without writing anything: the index totals, the link states, the diagnose counts and the per-note findings; the math findings name the engine's own cannot-render words.
+Observes a note folder without writing anything: the index totals, the link states, the diagnose checks (markdown, attachments, duplicates, mermaid, math, chart, canvas) and the per-note findings; the math findings name the engine's own cannot-render words.
 
 - Arguments: `path` (required), `aliases` (optional), `checks` (optional)
 - Reply keys: `counts`, `findings`, `link_states`, `path`, `totals`

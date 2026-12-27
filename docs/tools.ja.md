@@ -148,7 +148,7 @@ handoff の markdown・テキストのブロックの種類・見出し・部分
 
 ## observe_vault
 
-ノートのフォルダを何も書かずに観測する。索引の合計・リンクの状態・診断の件数・ノートごとの検出。数式の検出は、エンジンが描けないと決めた語で答える。
+ノートのフォルダを何も書かずに観測する。索引の合計・リンクの状態・診断の点検（markdown・attachments・duplicates・mermaid・math・chart・canvas）・ノートごとの検出。数式の検出は、エンジンが描けないと決めた語で答える。
 
 - 引数: `path`（必須）・`aliases`（省略可）・`checks`（省略可）
 - 応答の鍵: `counts`・`findings`・`link_states`・`path`・`totals`

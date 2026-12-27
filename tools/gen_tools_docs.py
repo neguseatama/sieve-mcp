@@ -34,6 +34,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+import sieve_notes                                       # noqa: E402
+
 from sieve_mcp_server import protocol                    # noqa: E402
 from sieve_mcp_server.errors import CODES, MESSAGES      # noqa: E402
 from sieve_mcp_server.paths import Spaces                # noqa: E402
@@ -48,6 +50,12 @@ DOC_PATHS = {
 # The hand-written fragments: the one-line sentence per tool (what the
 # tool can do, stated first) and the minimal call example.  Everything
 # else in the listing is measured or read from the registry.
+
+# the engine's own check words, read when the generator starts - the
+# words never copy here (the observation's schema description carries
+# the same words, built the same way)
+CHECKS_WORDS_EN = ", ".join(sieve_notes.DIAGNOSE_CHECKS)
+CHECKS_WORDS_JA = "・".join(sieve_notes.DIAGNOSE_CHECKS)
 
 WHAT = {
     "prepare_for_sharing": {
@@ -128,12 +136,13 @@ WHAT = {
     },
     "observe_vault": {
         "en": "Observes a note folder without writing anything: the "
-              "index totals, the link states, the diagnose counts and "
+              "index totals, the link states, the diagnose checks ("
+              + CHECKS_WORDS_EN + ") and "
               "the per-note findings; the math findings name the "
               "engine's own cannot-render words.",
         "ja": "ノートのフォルダを何も書かずに観測する。索引の合計・リンク"
-              "の状態・診断の件数・ノートごとの検出。数式の検出は、"
-              "エンジンが描けないと決めた語で答える。",
+              "の状態・診断の点検（" + CHECKS_WORDS_JA + "）・ノートごとの"
+              "検出。数式の検出は、エンジンが描けないと決めた語で答える。",
     },
     "export_notes": {
         "en": "Exports a note folder or one note as `html`, `epub` or "
