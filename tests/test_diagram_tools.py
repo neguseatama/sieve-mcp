@@ -827,6 +827,33 @@ def test_dg170_the_new_shapes_list_with_the_other_fences(
          (3, "mermaid", True)]
 
 
+# --- the 0.40.0 shape: the quadrant chart without the axis lines ----------
+
+
+def test_dg180_the_axisless_quadrant_answers_the_measured_counts(
+        dg_root, out_dir):
+    """The quadrant chart draws without the axis lines: the one point
+    rides the open tail of the count items under the engine's own
+    names (the completeness rule every shape rides), and the reply
+    carries the label alone in the SVG file."""
+    layer = layer_for(dg_root, out_dir)
+    (dg_root / "dg" / "quad40.md").write_text(
+        "```mermaid\nquadrantChart\n  Point A: [0.3, 0.6]\n```\n",
+        encoding="utf-8", newline="\n")
+    payload = layer.call("render_diagram", {"path": "dg/quad40.md"})
+    assert payload["ok"] is True
+    assert payload["exit_code"] == 0
+    assert payload["notices"] == [] and payload["errors"] == []
+    counts = {k: v for k, v in payload.items()
+              if k not in _REPLY_FIXED_KEYS}
+    assert counts == {"points": 1, "quadrants": 0}
+    svg = (out_dir / payload["output_dir"] / "handoff"
+           / "diagram.svg").read_bytes()
+    assert svg.startswith(b"<svg")
+    blob = _blob(payload)
+    assert all(word not in blob for word in ("Point A", "quadrantChart"))
+
+
 def test_dg170_the_stopped_new_shape_writes_nothing(dg_root, out_dir):
     layer = layer_for(dg_root, out_dir)
     (dg_root / "dg" / "broken39.md").write_text(
