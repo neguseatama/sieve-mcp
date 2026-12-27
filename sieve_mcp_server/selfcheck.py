@@ -2769,6 +2769,218 @@ def _run_calendar_checks(runner) -> None:
         "the calendar tools changed the vault")
 
 
+def _build_tasks_fixture(base: Path) -> Path:
+    """The sample the task tools and the task switches ride: one note
+    with the seven task lines (the open, the done, the other states
+    and the two due forms, one of them not a real calendar day) and
+    one dated note without tasks - the two notes the design values
+    ride."""
+    root = base / "tasks"
+    tk = root / "tk"
+    tk.mkdir(parents=True)
+    (tk / "p.md").write_text(
+        "# p\n\n"
+        "- [ ] 設計 #todo 📅 2026-12-30\n"
+        "- [x] 実装 ✅ 2026-12-20\n"
+        "- [ ] 検収 due:: 2026-12-31\n"
+        "- [-] 中止\n"
+        "- [/] 進行中\n"
+        "- [x] 提出 📅 2026-12-30\n"
+        "- [ ] 無効 📅 2026-02-30\n",
+        encoding="utf-8", newline="\n")
+    (tk / "q.md").write_text(
+        "---\ndate: 2026-12-30\n---\n\n# Q\n",
+        encoding="utf-8", newline="\n")
+    return root
+
+
+# the words the task replies never carry (the note names, the task
+# texts and the date the bad due form wrote)
+_TASK_LEAKS = ("p.md", "q.md", "設計", "実装", "検収", "中止", "進行中",
+               "提出", "無効", "# Q", "2026-02-30", "2026-12-20")
+
+
+def _run_task_checks(runner) -> None:
+    """The task tools over their sample: the calendar render's tasks
+    switch overlays the due tasks and answers the engine's own count
+    fields (the plain call answers the 0.18.0 items alone), the
+    counts tool answers the sums alone, the export's calendar-tasks
+    switch rides the calendar date pages alone, and no note name and
+    no task text rides any reply."""
+    before = _tree_digest(runner.spaces.roots[0])
+
+    plain = runner.request({
+        "jsonrpc": "2.0", "id": 210, "method": "tools/call",
+        "params": {"name": "render_calendar",
+                   "arguments": {"path": "tk", "month": "2026-12"}},
+    })
+    plain_payload = (plain.get("result") or {}).get("structuredContent") \
+        or {}
+    runner.expect(plain_payload.get("ok") is True
+                  and plain_payload.get("days") == [{"day": 30,
+                                                     "count": 1}]
+                  and plain_payload.get("total") == 1,
+                  "render_calendar: the plain call does not answer the "
+                  "plain items")
+    runner.expect("tasks_total" not in plain_payload
+                  and all("tasks" not in row
+                          for row in plain_payload.get("days") or []),
+                  "render_calendar: the plain call grew a task item")
+
+    drawn = runner.request({
+        "jsonrpc": "2.0", "id": 211, "method": "tools/call",
+        "params": {"name": "render_calendar",
+                   "arguments": {"path": "tk", "month": "2026-12",
+                                 "tasks": True}},
+    })
+    payload = (drawn.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("ok") is True
+                  and payload.get("weeks") == 5
+                  and payload.get("total") == 1
+                  and payload.get("tasks_total") == 3
+                  and payload.get("days") == [
+                      {"day": 30, "count": 1, "tasks": 2,
+                       "tasks_open": 1, "tasks_done": 1,
+                       "tasks_other": 0},
+                      {"day": 31, "tasks": 1, "tasks_open": 1,
+                       "tasks_done": 0, "tasks_other": 0}],
+                  "render_calendar: the task overlay does not answer "
+                  "the measured days")
+    blob = json.dumps(payload, ensure_ascii=False)
+    runner.expect(all(word not in blob for word in _TASK_LEAKS),
+                  "render_calendar: a note name or a task text entered "
+                  "the reply")
+    svg_path = (runner.spaces.out / payload["output_dir"] / "handoff"
+                / "calendar.svg")
+    runner.expect(payload.get("files") == [
+        {"name": "calendar.svg", "bytes": svg_path.stat().st_size}],
+        "render_calendar: the drawn file does not answer its size")
+    svg = svg_path.read_text("utf-8")
+    runner.expect(svg.startswith("<svg")
+                  and svg.count("calendar-tasks") == 2,
+                  "render_calendar: the drawn grid does not carry the "
+                  "due-task marks")
+    runner.expect(all(word not in svg for word in
+                      ("p.md", "q.md", "設計", "検収")),
+                  "render_calendar: a note name or a task text entered "
+                  "the drawn grid")
+    again = runner.request({
+        "jsonrpc": "2.0", "id": 212, "method": "tools/call",
+        "params": {"name": "render_calendar",
+                   "arguments": {"path": "tk", "month": "2026-12",
+                                 "tasks": True, "name": "again"}},
+    })
+    again_payload = (again.get("result") or {}).get("structuredContent") \
+        or {}
+    runner.expect(
+        (runner.spaces.out / again_payload["output_dir"] / "handoff"
+         / "calendar.svg").read_bytes() == svg_path.read_bytes(),
+        "render_calendar: the same task month drew different bytes")
+
+    counts = runner.request({
+        "jsonrpc": "2.0", "id": 213, "method": "tools/call",
+        "params": {"name": "count_tasks", "arguments": {"path": "tk"}},
+    })
+    counts_payload = (counts.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(counts_payload == {"notes": 2, "notes_with_tasks": 1,
+                                     "open": 3, "done": 2, "other": 2},
+                  "count_tasks: the sums do not match the sample")
+    monthly = runner.request({
+        "jsonrpc": "2.0", "id": 214, "method": "tools/call",
+        "params": {"name": "count_tasks",
+                   "arguments": {"path": "tk",
+                                 "due_month": "2026-12"}},
+    })
+    monthly_payload = (monthly.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(monthly_payload == {
+        "notes": 2, "notes_with_tasks": 1, "open": 3, "done": 2,
+        "other": 2, "due": 3, "due_open": 2, "due_done": 1,
+        "due_other": 0, "bad_due": 1},
+        "count_tasks: the december due counts do not match the sample")
+    november = runner.request({
+        "jsonrpc": "2.0", "id": 215, "method": "tools/call",
+        "params": {"name": "count_tasks",
+                   "arguments": {"path": "tk",
+                                 "due_month": "2026-11"}},
+    })
+    november_payload = (november.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(november_payload.get("due") == 0
+                  and november_payload.get("bad_due") == 1,
+                  "count_tasks: the november due counts do not match "
+                  "the sample")
+    for blob in (json.dumps(counts_payload, ensure_ascii=False),
+                 json.dumps(monthly_payload, ensure_ascii=False)):
+        runner.expect(all(word not in blob for word in _TASK_LEAKS),
+                      "count_tasks: a note name or a task text entered "
+                      "the reply")
+
+    exported = runner.request({
+        "jsonrpc": "2.0", "id": 216, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "tk", "format": "html",
+                                 "date_pages": True, "calendar": True,
+                                 "calendar_tasks": True}},
+    })
+    export_payload = (exported.get("result") or {}).get(
+        "structuredContent") or {}
+    paths = [row.get("path") for row in (export_payload.get("manifest")
+                                         or [])]
+    runner.expect(export_payload.get("ok") is True
+                  and export_payload.get("pages") == 2
+                  and "dates/2026-12.html" in paths,
+                  "export_notes: the calendar-tasks export does not "
+                  "ride the date pages")
+    page = (runner.spaces.out / export_payload["output_dir"] / "handoff"
+            / "dates" / "2026-12.html").read_text("utf-8")
+    runner.expect(page.count("<svg") == 1
+                  and page.count("calendar-tasks") == 2,
+                  "export_notes: the december date page does not carry "
+                  "the grid and the due-task marks")
+    export_blob = json.dumps(export_payload, ensure_ascii=False)
+    runner.expect(all(word not in export_blob for word in _TASK_LEAKS),
+                  "export_notes: a note name or a task text entered "
+                  "the export reply")
+
+    runs_before = len([p for p in runner.spaces.out.iterdir()
+                       if p.is_dir()])
+    for identifier, arguments in (
+            (217, {"path": "tk", "format": "html",
+                   "calendar_tasks": True}),
+            (218, {"path": "tk", "format": "html", "date_pages": True,
+                   "calendar": False, "calendar_tasks": True}),
+            (219, {"path": "tk", "format": "epub", "date_pages": True,
+                   "calendar": True, "calendar_tasks": True}),
+            (220, {"path": "tk/p.md", "format": "html",
+                   "date_pages": True, "calendar": True,
+                   "calendar_tasks": True}),
+            (221, {"path": "tk", "due_month": "2026-13",
+                   "_tool": "count_tasks"})):
+        name = arguments.pop("_tool", "export_notes")
+        refused = runner.request({
+            "jsonrpc": "2.0", "id": identifier, "method": "tools/call",
+            "params": {"name": name, "arguments": arguments},
+        })
+        refusal = ((refused.get("result") or {}).get("structuredContent")
+                   or {})
+        runner.expect(refusal.get("ok") is False
+                      and refusal.get("code") == "invalid_arguments",
+                      "%s: the refused call does not refuse" % name)
+        if name == "count_tasks":
+            runner.expect(refusal.get("detail") == "bad_month",
+                          "count_tasks: the closed month word does not "
+                          "ride the detail")
+    runner.expect(runs_before == len([p for p in runner.spaces.out.iterdir()
+                                      if p.is_dir()]),
+                  "the refused task runs wrote folders")
+
+    runner.expect(
+        _tree_digest(runner.spaces.roots[0]) == before,
+        "the task tools changed the vault")
+
+
 def _build_search_view_fixture(base: Path) -> Path:
     """The sample the four saved-search and saved-view tools and the
     two definition extensions ride: four notes, five saved searches
@@ -4057,6 +4269,20 @@ def _run() -> tuple:
             if calendar_runner.problems:
                 raise _Difference(calendar_runner.problems)
 
+            # the task tools and the task switches ride their own
+            # sample root, so the established checks above keep theirs
+            tasks_root = _build_tasks_fixture(base)
+            tasks_out = base / "tasks-out"
+            tasks_out.mkdir()
+            tasks_runner = _Runner(
+                Spaces([str(tasks_root)], str(tasks_out)))
+            try:
+                _run_task_checks(tasks_runner)
+            finally:
+                tasks_runner.close()
+            if tasks_runner.problems:
+                raise _Difference(tasks_runner.problems)
+
             # the four definition tools and the two extensions ride
             # their own sample root, so the established checks above
             # keep theirs
@@ -4076,7 +4302,7 @@ def _run() -> tuple:
                     + pdf_runner.checks + mask_runner.checks
                     + version_runner.checks + diagram_runner.checks
                     + canvas_runner.checks + graph_runner.checks
-                    + calendar_runner.checks
+                    + calendar_runner.checks + tasks_runner.checks
                     + search_view_runner.checks,
                     first_dir)
     finally:
