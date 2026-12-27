@@ -317,22 +317,22 @@ def test_csh60_the_wire_answers_the_measured_values(tmp_path):
                      "method": "notifications/initialized"})
         server.send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         listed = server.recv()["result"]["tools"]
-        assert listed[-19]["name"] == "compare_submissions"
-        assert listed[-18]["name"] == "probe_observe"
-        assert listed[-17]["name"] == "rearrange_pdf"
-        assert listed[-16]["name"] == "ocr_pages"
-        assert listed[-15]["name"] == "mask_folder"
-        assert listed[-14]["name"] == "verify_anonymization"
-        assert listed[-13]["name"] == "diff_versions"
-        assert listed[-12]["name"] == "link_tables"
-        assert listed[-11]["name"] == "list_properties"
-        assert listed[-10]["name"] == "observe_properties"
-        assert listed[-9]["name"] == "edit_properties"
-        assert [row["name"] for row in listed[-8:]] == [
+        assert listed[-20]["name"] == "compare_submissions"
+        assert listed[-19]["name"] == "probe_observe"
+        assert listed[-18]["name"] == "rearrange_pdf"
+        assert listed[-17]["name"] == "ocr_pages"
+        assert listed[-16]["name"] == "mask_folder"
+        assert listed[-15]["name"] == "verify_anonymization"
+        assert listed[-14]["name"] == "diff_versions"
+        assert listed[-13]["name"] == "link_tables"
+        assert listed[-12]["name"] == "list_properties"
+        assert listed[-11]["name"] == "observe_properties"
+        assert listed[-10]["name"] == "edit_properties"
+        assert [row["name"] for row in listed[-9:]] == [
             "list_diagrams", "render_diagram",
             "list_canvases", "render_canvas", "list_searches",
-            "run_search", "list_views", "export_view"]
-        schema = listed[-19]["inputSchema"]
+            "run_search", "list_views", "export_view", "render_graph"]
+        schema = listed[-20]["inputSchema"]
         assert set(schema["properties"]) == {"path", "exclude_quotes",
                                              "exclude_bibliography",
                                              "name"}

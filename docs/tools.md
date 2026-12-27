@@ -270,14 +270,14 @@ Judges an anonymized table against its config, the `k` and `l` overrides include
 
 ## diff_versions
 
-Lines up two versions of one document and answers which sentences changed, with the engine's own observation tags; the confirmation record keeps the checked sentences checked.
+Lines up two versions of one document and answers which sentences changed, with the engine's own observation tags; the confirmation record keeps the checked sentences checked, the text kinds and the Word and the ODF documents read as files, and the `html` switch writes the engine's own self-contained report beside the JSON.
 
-- Arguments: `old` (required), `new` (required), `lang` (optional), `review` (optional), `name` (optional)
-- Reply keys: `counts`, `json_path`, `ok`, `output_dir`, `pending`, `tags`, `tool`
+- Arguments: `old` (required), `new` (required), `lang` (optional), `review` (optional), `html` (optional), `name` (optional)
+- Reply keys: `counts`, `html_path`, `json_path`, `ok`, `output_dir`, `pending`, `skipped`, `tags`, `tool`
 - Refusal: `not_found`
 - Example call:
 
-    {"lang": "ja", "new": "compare/v2.md", "old": "compare/v1.md"}
+    {"html": true, "lang": "ja", "new": "dv/n.docx", "old": "dv/o.docx"}
 
 ## link_tables
 
@@ -410,3 +410,14 @@ Exports the table of one saved view as csv, markdown or html into a fresh output
 - Example call:
 
     {"format": "csv", "name": "一覧", "path": "sv"}
+
+## render_graph
+
+Draws the link graph of a note folder as a deterministic SVG into a fresh output folder's handoff/graph.svg; one note's neighborhood, a saved search, the predicates, the tag or folder coloring, the theme and the orphan marks shape the drawing - the reply carries the counts alone, the note names ride the file alone, and read_handoff reads it back.
+
+- Arguments: `path` (required), `focus` (optional), `depth` (optional), `search` (optional), `where` (optional), `color_by` (optional), `theme` (optional), `mark_orphans` (optional), `aliases` (optional), `name` (optional)
+- Reply keys: `components`, `edges`, `files`, `focused`, `groups`, `nodes`, `ok`, `output_dir`, `tool`
+- Refusal: `invalid_arguments` (one engine line rides `detail`)
+- Example call:
+
+    {"color_by": "tag", "depth": 1, "focus": "b.md", "path": "gv"}

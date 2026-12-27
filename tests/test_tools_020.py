@@ -486,7 +486,7 @@ def test_mct28_the_registry_carries_the_thirty_two_tools():
                      "list_diagrams", "render_diagram",
                      "list_canvases", "render_canvas",
                      "list_searches", "run_search", "list_views",
-                     "export_view"]
+                     "export_view", "render_graph"]
 
 
 def test_mct28_the_new_schemas_are_closed_and_the_old_ones_unmoved():

@@ -165,7 +165,8 @@ def test_the_fifteen_established_tools_answer_the_050_bytes(tmp_path):
             "observe_properties", "edit_properties",
             "list_diagrams", "render_diagram",
             "list_canvases", "render_canvas",
-            "list_searches", "run_search", "list_views", "export_view"]
+            "list_searches", "run_search", "list_views", "export_view",
+            "render_graph"]
 
         request_id = 10
         prepared = None

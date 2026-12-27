@@ -31,7 +31,7 @@ NEW_TOOLS = ("observe_vault", "export_notes",
              "list_diagrams", "render_diagram",
              "list_canvases", "render_canvas",
              "list_searches", "run_search", "list_views",
-             "export_view")
+             "export_view", "render_graph")
 PAGE_TOOLS = ("rearrange_pdf", "ocr_pages")
 CLI_FLAGS = {"--root", "--out", "--numbered-names", "--self-check",
              "--print-config", "--max-read-chars", "--max-file-bytes",
@@ -106,6 +106,13 @@ FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                # the tools read and the newest release's floor
                "canvas.svg", "handoff/canvas.svg", ".canvas",
                "sieve-notes>=0.35.0,<1",
+               # the graph render's fixed file name, the document kinds
+               # the comparison reads and the newest release's floors
+               "graph.svg", "handoff/graph.svg", ".docx", ".odt",
+               "html_path", "skipped", "color_by", "focus", "depth",
+               "where", "theme", "mark_orphans", "aliases", "tag",
+               "folder", "none", "fixed", "currentcolor", "focused",
+               "sieve-notes>=0.37.0,<1", "sieve-referee>=1.8.0,<2",
                # the generated listing's own paths, which the README
                # and the CHANGELOG link
                "docs/tools.md", "docs/tools.ja.md"}
@@ -562,21 +569,23 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     sdist_registry = _registry_of(_unpacked_sdist(tmp_path))
     assert sdist_registry["names"] == registry["names"]
     assert sdist_registry["schemas"] == registry["schemas"]
-    # the registry's tail carries the four definition tools, the
-    # additions before them stay in their own order
-    assert registry["names"][-4:] == ["list_searches", "run_search",
-                                      "list_views", "export_view"]
-    assert registry["names"][-6:-4] == ["list_canvases",
+    # the registry's tail carries the graph render after the four
+    # definition tools, the additions before them stay in their own
+    # order
+    assert registry["names"][-5:-1] == ["list_searches", "run_search",
+                                        "list_views", "export_view"]
+    assert registry["names"][-1] == "render_graph"
+    assert registry["names"][-7:-5] == ["list_canvases",
                                         "render_canvas"]
-    assert registry["names"][-8:-6] == ["list_diagrams",
+    assert registry["names"][-9:-7] == ["list_diagrams",
                                         "render_diagram"]
-    assert registry["names"][-13:-8] == ["diff_versions",
+    assert registry["names"][-14:-9] == ["diff_versions",
                                          "link_tables",
                                          "list_properties",
                                          "observe_properties",
                                          "edit_properties"]
-    assert registry["names"][-17:-15] == list(PAGE_TOOLS)
-    assert registry["names"][:-17][-7:] == list(NEW_TOOLS[:7])
+    assert registry["names"][-18:-16] == list(PAGE_TOOLS)
+    assert registry["names"][:-18][-7:] == list(NEW_TOOLS[:7])
     schemas = registry["schemas"]
     live_keys = _live_reply_keys(tmp_path)
     engine_words = set(sieve_notes.DIAGNOSE_CHECKS) \
@@ -628,15 +637,14 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     text = _section_text(tmp_path)
     tokens = set(re.findall(r"`([^`]+)`", text))
     # the newest section names the newest additions
-    assert {"list_canvases", "render_canvas", "handoff/canvas.svg",
-            ".canvas", "canvas", "sieve-notes>=0.35.0,<1"} <= tokens
+    assert {"render_graph", "handoff/graph.svg", ".docx", ".odt",
+            "skipped", "html_path", "html",
+            "sieve-notes>=0.37.0,<1", "sieve-referee>=1.8.0,<2"} <= tokens
     # the previous release's section keeps naming its additions
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     changelog_tokens = set(re.findall(r"`([^`]+)`", changelog))
-    assert {"list_searches", "run_search", "list_views", "export_view",
-            "view.csv", "view.md", "view.html",
-            "sieve-notes>=0.33.0,<1", "searches", "views"} \
-        <= changelog_tokens
+    assert {"list_canvases", "render_canvas", "handoff/canvas.svg",
+            ".canvas", "sieve-notes>=0.35.0,<1"} <= changelog_tokens
     # the other way around: the chapters of the docs name every
     # argument the shipped schemas carry for the new tools
     for name in NEW_TOOLS:

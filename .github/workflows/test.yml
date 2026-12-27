@@ -81,6 +81,17 @@ jobs:
           "$GITHUB_WORKSPACE/smoke-venv/bin/python" -m pytest \
             tests/test_canvas_tools.py -v
 
+      - name: Wheel feature check (the version and the graph tools run from the installed wheel)
+        if: runner.os == 'Linux' && matrix.python-version == '3.12'
+        run: |
+          mkdir -p "$RUNNER_TEMP/wheel-diffgraph/tests"
+          cp tests/test_diff_versions.py tests/test_graph_render.py \
+            tests/helpers.py tests/conftest.py \
+            "$RUNNER_TEMP/wheel-diffgraph/tests/"
+          cd "$RUNNER_TEMP/wheel-diffgraph"
+          "$GITHUB_WORKSPACE/smoke-venv/bin/python" -m pytest \
+            tests/test_diff_versions.py tests/test_graph_render.py -v
+
   commit-messages:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'

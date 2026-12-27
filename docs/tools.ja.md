@@ -269,14 +269,14 @@ PDF のページや PNG・JPEG の画像を、OS 標準の文字認識でテキ�
 
 ## diff_versions
 
-文書の新旧を並べて、どの文が変わったかを、観測のタグつきで答える。確認の記録があると、確認済みの文は次も確認済みのまま。
+文書の新旧を並べて、どの文が変わったかを、観測のタグつきで答える。確認の記録があると、確認済みの文は次も確認済みのまま。テキストの 2 形に加えて Word と ODF の文書をファイルで読み、`html` を付けるとエンジン自身の 1 枚にまとまった html 報告が JSON の隣に乗る。
 
-- 引数: `old`（必須）・`new`（必須）・`lang`（省略可）・`review`（省略可）・`name`（省略可）
-- 応答の鍵: `counts`・`json_path`・`ok`・`output_dir`・`pending`・`tags`・`tool`
+- 引数: `old`（必須）・`new`（必須）・`lang`（省略可）・`review`（省略可）・`html`（省略可）・`name`（省略可）
+- 応答の鍵: `counts`・`html_path`・`json_path`・`ok`・`output_dir`・`pending`・`skipped`・`tags`・`tool`
 - 断り: `not_found`
 - 呼び出し例:
 
-    {"lang": "ja", "new": "compare/v2.md", "old": "compare/v1.md"}
+    {"html": true, "lang": "ja", "new": "dv/n.docx", "old": "dv/o.docx"}
 
 ## link_tables
 
@@ -409,3 +409,14 @@ vault またはフォルダの `.canvas` ファイルを、何も書かずに一
 - 呼び出し例:
 
     {"format": "csv", "name": "一覧", "path": "sv"}
+
+## render_graph
+
+ノートのフォルダのリンクの図を、決定的な SVG として新しい出力フォルダの `handoff/graph.svg` に描く。1 つのノートの近傍・保存した検索・述語・タグとフォルダの色分け・テーマ・孤立ノートの目印が図を形づくる。応答は数だけ、ノート名はファイルの中だけに乗り、`read_handoff` で読み返せる。
+
+- 引数: `path`（必須）・`focus`（省略可）・`depth`（省略可）・`search`（省略可）・`where`（省略可）・`color_by`（省略可）・`theme`（省略可）・`mark_orphans`（省略可）・`aliases`（省略可）・`name`（省略可）
+- 応答の鍵: `components`・`edges`・`files`・`focused`・`groups`・`nodes`・`ok`・`output_dir`・`tool`
+- 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
+- 呼び出し例:
+
+    {"color_by": "tag", "depth": 1, "focus": "b.md", "path": "gv"}
