@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.18.0] - 2026-12-27
+
+### Added
+- **`render_calendar`**: the month calendar of one month's dated notes
+  draws as a deterministic SVG into a fresh output folder's
+  `handoff/calendar.svg`; the `week_start` (`mon` or `sun`), the
+  weekday words (`lang`) and the alias resolution shape the drawn
+  grid, a month without dated notes draws the empty grid, the reply
+  carries the month, the week start, the row count, the month total
+  and the per-day counts alone, and no note name rides any output.
+
+### Changed
+- **`export_notes`** gains the `calendar` switch: the folder html form
+  with `date_pages` on draws the month grid at the top of every date
+  page, and the reply keeps its existing items (the date-pages paths
+  ride the manifest as before).
+- The dependency floor moves to `sieve-notes>=0.40.0,<1` (the engine
+  the calendar render draws and the calendar date pages the export
+  passes), and `--self-check` walks the calendar render and the
+  calendar export beside the established flow (357 checks).
+
 ## [0.17.0] - 2026-12-27
 
 ### Fixed

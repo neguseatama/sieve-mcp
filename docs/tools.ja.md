@@ -161,7 +161,7 @@ handoff の markdown・テキストのブロックの種類・見出し・部分
 
 ノートのフォルダまたは 1 ノートを `html`・`epub`・`slides` で、実行フォルダの `handoff/` へエンジンが書いたまま書き出す。フォルダの `html` には、タグと日付のページ、被リンクの一節、近傍の図、サイト全体のグラフページ、図の着色を付けられる。`diagrams` を付けると、mermaid と chart の囲みを SVG として描き込む。
 
-- 引数: `path`（必須）・`format`（必須）・`aliases`（省略可）・`theme`（省略可）・`math`（省略可）・`embeds`（省略可）・`toc`（省略可）・`tag_pages`（省略可）・`date_pages`（省略可）・`speaker_notes`（省略可）・`highlight`（省略可）・`paper`（省略可）・`orientation`（省略可）・`margin`（省略可）・`author`（省略可）・`description`（省略可）・`cover`（省略可）・`publisher`（省略可）・`rights`（省略可）・`diagrams`（省略可）・`backlinks`（省略可）・`local_graph`（省略可）・`local_depth`（省略可）・`graph_page`（省略可）・`graph_color`（省略可）・`name`（省略可）・`footnotes`（省略可）
+- 引数: `path`（必須）・`format`（必須）・`aliases`（省略可）・`theme`（省略可）・`math`（省略可）・`embeds`（省略可）・`toc`（省略可）・`tag_pages`（省略可）・`date_pages`（省略可）・`speaker_notes`（省略可）・`highlight`（省略可）・`paper`（省略可）・`orientation`（省略可）・`margin`（省略可）・`author`（省略可）・`description`（省略可）・`cover`（省略可）・`publisher`（省略可）・`rights`（省略可）・`diagrams`（省略可）・`backlinks`（省略可）・`local_graph`（省略可）・`local_depth`（省略可）・`graph_page`（省略可）・`graph_color`（省略可）・`calendar`（省略可）・`name`（省略可）・`footnotes`（省略可）
 - 応答の鍵: `command`・`embeds`・`exit_code`・`files`・`footnotes`・`notes_version`・`ok`・`output_dir`・`path`・`tool`
 - 断り: `invalid_arguments`
 - 呼び出し例:
@@ -420,3 +420,14 @@ vault またはフォルダの `.canvas` ファイルを、何も書かずに一
 - 呼び出し例:
 
     {"color_by": "tag", "depth": 1, "focus": "b.md", "path": "gv"}
+
+## render_calendar
+
+ある月の日付のあるノートの月間カレンダーを、決定的な SVG として新しい出力フォルダの `handoff/calendar.svg` に描く。週の始まりと曜日の語が格子を形づくり、日付のあるノートが 1 つもない月は空の格子を描く。応答は月・週の始まり・行の数・月の合計・日ごとの件数だけ、ノートの名前はどの出力にも乗らず、`read_handoff` で読み返せる。
+
+- 引数: `path`（必須）・`month`（必須）・`week_start`（省略可）・`lang`（省略可）・`aliases`（省略可）・`name`（省略可）
+- 応答の鍵: `days`・`files`・`month`・`ok`・`output_dir`・`tool`・`total`・`week_start`・`weeks`
+- 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
+- 呼び出し例:
+
+    {"month": "2026-12", "path": "cal"}
