@@ -25,7 +25,11 @@ requires-python = ">=3.10"
 # the one whose graph lane answers the focus, the depth, the saved
 # search, the predicates, the coloring, the theme and the orphan marks
 # the graph render calls (the canvas lane runs from the 0.35.0
-# release).  The
+# release); the 0.39.0 release is the one whose diagram render draws
+# the journeys and the quadrant charts the reply's count items name,
+# and whose site export answers the backlinks section, the local
+# graph, the graph page and the coloring the folder html export
+# passes.  The
 # cohort of the submissions comparison
 # rides the Tray's run_cohort, which the 2.6.0 wheel already carries
 # with the signature the tool calls (verified across every released 2.x
@@ -41,7 +45,7 @@ requires-python = ">=3.10"
 # the version comparison calls, whose document readers carry the Word
 # and the ODF documents beside the text kinds, and whose html report
 # the `html` switch writes
-dependencies = ["sieve-notes>=0.37.0,<1", "sieve-tray>=2.37.0,<3", "sieve-probe>=0.6.0,<1", "sieve-referee>=1.8.0,<2"]
+dependencies = ["sieve-notes>=0.39.0,<1", "sieve-tray>=2.37.0,<3", "sieve-probe>=0.6.0,<1", "sieve-referee>=1.8.0,<2"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

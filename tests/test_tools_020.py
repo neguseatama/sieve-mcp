@@ -527,7 +527,10 @@ def test_mct28_the_new_schemas_are_closed_and_the_old_ones_unmoved():
                                          "orientation", "margin",
                                          "author", "description",
                                          "cover", "publisher",
-                                         "rights", "diagrams"}
+                                         "rights", "diagrams",
+                                         "backlinks", "local_graph",
+                                         "local_depth", "graph_page",
+                                         "graph_color"}
     listing = by_name["list_diagrams"]["inputSchema"]
     assert listing["required"] == ["path"]
     assert listing["additionalProperties"] is False

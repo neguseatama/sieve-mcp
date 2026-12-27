@@ -113,6 +113,10 @@ FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                "where", "theme", "mark_orphans", "aliases", "tag",
                "folder", "none", "fixed", "currentcolor", "focused",
                "sieve-notes>=0.37.0,<1", "sieve-referee>=1.8.0,<2",
+               # the site-graph switches of the folder html export and
+               # the newest release's floor
+               "graph.html", "local_depth",
+               "sieve-notes>=0.39.0,<1",
                # the generated listing's own paths, which the README
                # and the CHANGELOG link
                "docs/tools.md", "docs/tools.ja.md"}
@@ -637,14 +641,18 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     text = _section_text(tmp_path)
     tokens = set(re.findall(r"`([^`]+)`", text))
     # the newest section names the newest additions
-    assert {"render_graph", "handoff/graph.svg", ".docx", ".odt",
-            "skipped", "html_path", "html",
-            "sieve-notes>=0.37.0,<1", "sieve-referee>=1.8.0,<2"} <= tokens
+    assert {"backlinks", "local_graph", "local_depth",
+            "graph_page", "graph_color", "graph.html",
+            "sieve-notes>=0.39.0,<1"} <= tokens
     # the previous release's section keeps naming its additions
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     changelog_tokens = set(re.findall(r"`([^`]+)`", changelog))
     assert {"list_canvases", "render_canvas", "handoff/canvas.svg",
-            ".canvas", "sieve-notes>=0.35.0,<1"} <= changelog_tokens
+            ".canvas", "sieve-notes>=0.35.0,<1",
+            "render_graph", "handoff/graph.svg", ".docx", ".odt",
+            "skipped", "html_path", "html",
+            "sieve-notes>=0.37.0,<1",
+            "sieve-referee>=1.8.0,<2"} <= changelog_tokens
     # the other way around: the chapters of the docs name every
     # argument the shipped schemas carry for the new tools
     for name in NEW_TOOLS:

@@ -16,14 +16,14 @@ from pathlib import Path
 from test_package import _build_wheel
 
 # the floors the server declares (the same four the pyproject carries)
-FLOORS = ("sieve-tray==2.37.0", "sieve-notes==0.37.0",
+FLOORS = ("sieve-tray==2.37.0", "sieve-notes==0.39.0",
           "sieve-referee==1.8.0", "sieve-probe==0.6.0")
 
 # the newest tray wheel and the floors the graph render and the
 # document readers ride, pinned both ways below (the newest tray asks
 # notes>=0.34.0 and bundles none of it, so the pair installs in either
 # order)
-NEWEST_TRAY = ("sieve-tray==2.46.0", "sieve-notes==0.37.0",
+NEWEST_TRAY = ("sieve-tray==2.47.0", "sieve-notes==0.39.0",
                "sieve-referee==1.8.0", "sieve-probe==0.6.0")
 
 
@@ -75,7 +75,7 @@ def _check_engines(venv_path: Path) -> dict:
     assert answer["crowd_link"] is True, answer
     assert answer["redact_version"] == "0.14.0", answer
     assert answer["crowd_version"] == "0.11.0", answer
-    assert answer["notes_version"] >= "0.37.0", answer
+    assert answer["notes_version"] >= "0.39.0", answer
     assert answer["referee_version"] == "1.8.0", answer
     assert answer["tray_version"] >= "2.37.0", answer
     return answer
@@ -97,7 +97,7 @@ def test_the_wheel_install_carries_the_new_engines(tmp_path):
                        "  'sieve-probe')}))")
     versions = json.loads(answer)
     assert versions["sieve-tray"] >= "2.37.0"
-    assert versions["sieve-notes"] >= "0.37.0"
+    assert versions["sieve-notes"] >= "0.39.0"
     assert versions["sieve-referee"] >= "1.8.0"
     assert versions["sieve-probe"] >= "0.6.0"
 
@@ -230,6 +230,6 @@ def test_the_newest_tray_and_the_engine_floors_run_both_ways(tmp_path):
         _pip(venv_path, *pinned)
         _pip(venv_path, "--no-deps", str(wheel))
         answer = _check_engines_flow(venv_path)
-        assert answer["notes_version"] == "0.37.0", answer
-        assert answer["tray_version"] == "2.46.0", answer
+        assert answer["notes_version"] == "0.39.0", answer
+        assert answer["tray_version"] == "2.47.0", answer
         assert answer["referee_version"] == "1.8.0", answer
