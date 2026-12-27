@@ -124,12 +124,14 @@ _TOOL_DESCRIPTIONS = {
         "into a fresh output folder's handoff/: the exports land as "
         "the engine wrote them and the html exports read back through "
         "read_handoff.  The folder html form can add the tag and the "
-        "date pages, the slides form can split the speaker notes into "
-        "a companion file, and the diagrams switch asks the html and "
-        "the epub forms to draw the mermaid and the chart fences as "
-        "the inline SVGs.  The reply carries the engine's return "
-        "numbers and words, the output folder and the handoff file "
-        "names with sizes only - no note text.",
+        "date pages, the backlinks section, the neighborhood figure "
+        "of every page with its depth, the whole-site graph page and "
+        "the figure coloring, the slides form can split the speaker "
+        "notes into a companion file, and the diagrams switch asks the "
+        "html and the epub forms to draw the mermaid and the chart "
+        "fences as the inline SVGs.  The reply carries the engine's "
+        "return numbers and words, the output folder and the handoff "
+        "file names with sizes only - no note text.",
     "list_vault_tags":
         "Map the tags of a note folder without writing anything: the "
         "tag names with their note, occurrence and per-kind counts ride "
@@ -577,6 +579,27 @@ _TOOL_SCHEMAS = {
                                         "fences as the inline SVGs - "
                                         "the html and the epub forms "
                                         "(optional)."},
+            "backlinks": {"type": "boolean",
+                          "description": "Add the backlinks section to "
+                                         "every page - the html folder "
+                                         "form only (optional)."},
+            "local_graph": {"type": "boolean",
+                            "description": "Add the neighborhood figure "
+                                           "of every page - the html "
+                                           "folder form only (optional)."},
+            "local_depth": {"type": "integer",
+                            "description": "The neighborhood depth, "
+                                           "1 to 3, the default 1 - with "
+                                           "local_graph only (optional)."},
+            "graph_page": {"type": "boolean",
+                           "description": "Add the whole-site graph page "
+                                          "(graph.html) - the html folder "
+                                          "form only (optional)."},
+            "graph_color": {"type": "string",
+                            "description": "tag, folder or none - colors "
+                                           "the graph figures, with "
+                                           "graph_page or local_graph "
+                                           "(optional)."},
             "name": {"type": "string",
                      "description": "The output folder name (optional)."},
             "footnotes": {"type": "string",

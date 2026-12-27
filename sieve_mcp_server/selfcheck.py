@@ -1,5 +1,5 @@
 """The ``--self-check`` auxiliary command: the whole flow in one
-process - the protocol handshake, the tool list, the thirty-four tools
+process - the protocol handshake, the tool list, the thirty-five tools
 over bundled samples, and the standard error forms - with the exit
 contract 0 (all matched) / 1 (a difference) / 2 (the check could not
 run)."""
@@ -667,6 +667,75 @@ def _run_map_checks(runner) -> None:
          or {}).get("code") == "invalid_arguments",
         "export_notes: the paper word on the epub form does not answer "
         "with the closed word")
+
+    # the site-graph switches: the readable site rides the folder html
+    # form, the reply carries the engine's own numbers with the graph
+    # page's manifest row, the note bodies and the names stay out, and
+    # the broken combinations answer before any run
+    exported_site = runner.request({
+        "jsonrpc": "2.0", "id": 56, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "nv", "format": "html",
+                                 "backlinks": True, "local_graph": True,
+                                 "local_depth": 1, "graph_page": True,
+                                 "graph_color": "folder"}},
+    })
+    esg = (exported_site.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(
+        esg.get("ok") is True and esg.get("pages") == 4
+        and esg.get("exit_code") == 0,
+        "export_notes: the site-graph flags do not ride the folder "
+        "export")
+    runner.expect(
+        "graph.html" in [row.get("path")
+                         for row in (esg.get("manifest") or [])]
+        and [row.get("path") for row in (esg.get("manifest") or [])]
+        == [f.get("name") for f in (esg.get("files") or [])],
+        "export_notes: the graph page does not ride the manifest and "
+        "the file list")
+    site_blob = json.dumps(esg, ensure_ascii=False)
+    runner.expect(
+        all(word not in site_blob for word in
+            ("索引", "計画", "本文", "重複")),
+        "export_notes: a note name or a body line entered the site "
+        "reply")
+    refused_site_color = runner.request({
+        "jsonrpc": "2.0", "id": 57, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "nv", "format": "html",
+                                 "graph_color": "tag"}},
+    })
+    runner.expect(
+        ((refused_site_color.get("result") or {}).get(
+            "structuredContent") or {}).get("code")
+        == "invalid_arguments",
+        "export_notes: the color word without a figure does not answer "
+        "with the closed word")
+    refused_site_depth = runner.request({
+        "jsonrpc": "2.0", "id": 58, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "nv", "format": "html",
+                                 "local_depth": 4}},
+    })
+    runner.expect(
+        ((refused_site_depth.get("result") or {}).get(
+            "structuredContent") or {}).get("code")
+        == "invalid_arguments",
+        "export_notes: the depth over three does not answer with the "
+        "closed word")
+    refused_site_note = runner.request({
+        "jsonrpc": "2.0", "id": 59, "method": "tools/call",
+        "params": {"name": "export_notes",
+                   "arguments": {"path": "nv/index.md", "format": "html",
+                                 "backlinks": True}},
+    })
+    runner.expect(
+        ((refused_site_note.get("result") or {}).get(
+            "structuredContent") or {}).get("code")
+        == "invalid_arguments",
+        "export_notes: the site-graph switches on the single note do "
+        "not answer with the closed word")
 
     runner.expect(
         _tree_digest(root) == before,
@@ -2266,8 +2335,10 @@ def _run_version_checks(runner) -> None:
 def _build_diagram_fixture(base: Path) -> Path:
     """The sample the two diagram tools and the math findings ride:
     one gantt note, one three-fence note (the chart bar, the state
-    diagram and the flowchart), one ER note, and the math note whose
-    expressions the engine's closed words answer."""
+    diagram and the flowchart), one ER note, one three-fence note of
+    the 0.39.0 shapes (the journey, the quadrant chart and the class
+    diagram), and the math note whose expressions the engine's closed
+    words answer."""
     root = base / "diagrams"
     dg = root / "dg"
     dg.mkdir(parents=True)
@@ -2286,6 +2357,16 @@ def _build_diagram_fixture(base: Path) -> Path:
         "```mermaid\nerDiagram\nCUSTOMER ||--o{ ORDER : places\n"
         "ORDER ||--|{ ITEM : contains\nCUSTOMER {\nstring name\n"
         "int id PK\n}\n```\n", encoding="utf-8", newline="\n")
+    (dg / "shapes39.md").write_text(
+        "```mermaid\njourney\ntitle 一日\nsection 朝\n起きる: 3: 私\n"
+        "食べる: 5: 私, 猫\nsection 昼\n働く: 2: 私\n```\n\n"
+        "```mermaid\nquadrantChart\ntitle 配置\nx-axis 左 --> 右\n"
+        "y-axis 下 --> 上\nquadrant-1 一\nquadrant-2 二\n"
+        "quadrant-3 三\nquadrant-4 四\n案A: [0.3, 0.6]\n"
+        "案B: [0.8, 0.2]\n```\n\n"
+        "```mermaid\nclassDiagram\nclass Animal {\n  +name\n"
+        "  +speak()\n}\nclass Dog\nAnimal <|-- Dog\n```\n",
+        encoding="utf-8", newline="\n")
     (root / "math").mkdir()
     (root / "math" / "a.md").write_text(
         "# a\n\nInline $\\frac{a}{b}$ and $\\foo{x}$ here.\n\n$$\n"
@@ -2572,10 +2653,10 @@ def _run_diagram_checks(runner) -> None:
                   "failed")
     rows = {row.get("note"): row for row in (payload.get("notes") or [])}
     runner.expect(set(rows) == {"broken.md", "er.md", "figs.md",
-                                "plan.md"},
+                                "plan.md", "shapes39.md"},
                   "list_diagrams: the note rows do not match the sample")
     runner.expect((payload.get("totals") or {})
-                  == {"blocks": 6, "notes": 4},
+                  == {"blocks": 9, "notes": 5},
                   "list_diagrams: the totals do not match the sample")
     blocks = (rows.get("figs.md") or {}).get("blocks") or []
     runner.expect(
@@ -2706,6 +2787,45 @@ def _run_diagram_checks(runner) -> None:
                   and "output_dir" not in failed,
                   "render_diagram: the stopped render does not answer "
                   "ok: false with no file")
+
+    # the 0.39.0 shapes ride their own count items: the journey carries
+    # the actor count beside the gantt pair it shares, the quadrant
+    # chart and the class diagram ride the engine's own items as they
+    # are, and the labels stay out of every reply
+    journey = _call_diagram(133, {"path": "dg/shapes39.md", "block": 1})
+    runner.expect(journey.get("ok") is True
+                  and journey.get("sections") == 2
+                  and journey.get("tasks") == 3
+                  and journey.get("actors") == 2,
+                  "render_diagram: the journey counts do not match")
+    quad = _call_diagram(134, {"path": "dg/shapes39.md", "block": 2})
+    runner.expect(quad.get("ok") is True
+                  and quad.get("points") == 2
+                  and quad.get("quadrants") == 4,
+                  "render_diagram: the quadrant counts do not match")
+    klass = _call_diagram(135, {"path": "dg/shapes39.md", "block": 3})
+    runner.expect(klass.get("ok") is True
+                  and klass.get("classes") == 2
+                  and klass.get("relations") == 1
+                  and klass.get("markers") == 1,
+                  "render_diagram: the class counts do not match")
+    journey_svg = (runner.spaces.out / (journey.get("output_dir") or "")
+                   / "handoff" / "diagram.svg").read_bytes()
+    quad_svg = (runner.spaces.out / (quad.get("output_dir") or "")
+                / "handoff" / "diagram.svg").read_bytes()
+    klass_svg = (runner.spaces.out / (klass.get("output_dir") or "")
+                 / "handoff" / "diagram.svg").read_bytes()
+    runner.expect(journey_svg != quad_svg != klass_svg
+                  and journey_svg.startswith(b"<svg ")
+                  and klass_svg.count(b"<marker ") == 1,
+                  "render_diagram: the 0.39.0 shapes do not draw their "
+                  "own SVGs")
+    shapes_blob = json.dumps([journey, quad, klass], ensure_ascii=False)
+    runner.expect(all(word not in shapes_blob for word in
+                      ("一日", "起きる", "食べる", "働く", "私", "猫",
+                       "案A", "案B", "Animal", "Dog", "speak")),
+                  "render_diagram: a 0.39.0 shape label entered the "
+                  "reply")
     runner.expect(
         [(e.get("kind"), e.get("line")) for e in (failed.get("errors")
                                                   or [])]
@@ -2749,7 +2869,7 @@ def _run_diagram_checks(runner) -> None:
     html_dir = runner.spaces.out / (payload.get("output_dir") or "")
     pages = list(html_dir.rglob("*.html"))
     runner.expect(sum(1 for p in pages
-                      if b"<svg" in p.read_bytes()) == 3,
+                      if b"<svg" in p.read_bytes()) == 4,
                   "export_notes: the drawn diagrams did not ride the "
                   "pages")
     slides = runner.request({
