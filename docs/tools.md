@@ -160,9 +160,9 @@ Observes a note folder without writing anything: the index totals, the link stat
 
 ## export_notes
 
-Exports a note folder or one note as `html`, `epub` or `slides` into a run folder's `handoff/`, as the engine wrote it; the `diagrams` switch draws the mermaid and the chart fences as the inline SVGs.
+Exports a note folder or one note as `html`, `epub` or `slides` into a run folder's `handoff/`, as the engine wrote it; the folder `html` form can add the tag and the date pages, the backlinks section, the neighborhood figure, the whole-site graph page and the figure coloring, and the `diagrams` switch draws the mermaid and the chart fences as the inline SVGs.
 
-- Arguments: `path` (required), `format` (required), `aliases` (optional), `theme` (optional), `math` (optional), `embeds` (optional), `toc` (optional), `tag_pages` (optional), `date_pages` (optional), `speaker_notes` (optional), `highlight` (optional), `paper` (optional), `orientation` (optional), `margin` (optional), `author` (optional), `description` (optional), `cover` (optional), `publisher` (optional), `rights` (optional), `diagrams` (optional), `name` (optional), `footnotes` (optional)
+- Arguments: `path` (required), `format` (required), `aliases` (optional), `theme` (optional), `math` (optional), `embeds` (optional), `toc` (optional), `tag_pages` (optional), `date_pages` (optional), `speaker_notes` (optional), `highlight` (optional), `paper` (optional), `orientation` (optional), `margin` (optional), `author` (optional), `description` (optional), `cover` (optional), `publisher` (optional), `rights` (optional), `diagrams` (optional), `backlinks` (optional), `local_graph` (optional), `local_depth` (optional), `graph_page` (optional), `graph_color` (optional), `name` (optional), `footnotes` (optional)
 - Reply keys: `command`, `embeds`, `exit_code`, `files`, `footnotes`, `notes_version`, `ok`, `output_dir`, `path`, `tool`
 - Refusal: `invalid_arguments`
 - Example call:

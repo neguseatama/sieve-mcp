@@ -130,6 +130,17 @@ DIAGRAM_LANGS = ("auto", "ja", "en")
 # beside the receipts under the run's handoff/ folder
 DIAGRAM_OUTPUT_NAME = "diagram.svg"
 
+# the result headers of the diagram render that never ride the count
+# items: the render reply carries them in its own fixed seats (the
+# errors and the notices as the {kind, line} rows, the ok as the reply
+# word, the exit code as its own key).  Every integer item outside
+# these rides the open tail of the count items as it is, under the
+# engine's own name
+_DIAGRAM_RESULT_HEADERS = frozenset((
+    "ok", "errors", "notices", "command", "notes_version",
+    "svg", "exit_code", "lang",
+))
+
 # the output file name the canvas render fixes: the drawn canvas lands
 # in the same seat
 CANVAS_OUTPUT_NAME = "canvas.svg"
@@ -1319,7 +1330,13 @@ class ToolLayer:
         and words, the output folder and the handoff file names with
         sizes alone.  The `diagrams` switch asks the html and the epub
         forms to draw the mermaid and the chart fences as the inline
-        SVGs (the slides form takes none)."""
+        SVGs (the slides form takes none).  The site-graph switches
+        ride the html folder form alone: the backlinks section, the
+        neighborhood figure of every page with its depth, the
+        whole-site graph page and the figure coloring - the reply
+        carries the engine's own numbers and words as they are, the
+        graph page's name rides the manifest and the file list, and
+        the note names, the bodies and the tag names stay out."""
         _reject_unknown(args, {"path", "format", "aliases", "theme",
                                "math", "embeds", "toc", "name",
                                "tag_pages", "date_pages",
@@ -1327,12 +1344,19 @@ class ToolLayer:
                                "highlight", "paper", "orientation",
                                "margin", "author", "description",
                                "cover", "publisher", "rights",
-                               "diagrams"})
+                               "diagrams", "backlinks", "local_graph",
+                               "local_depth", "graph_page",
+                               "graph_color"})
         path_arg = _req_str(args, "path")
         fmt = _req_str(args, "format")
         if fmt not in EXPORT_FORMATS:
             raise ToolError("invalid_arguments")
         diagrams = _opt_bool(args, "diagrams") or False
+        backlinks = _opt_bool(args, "backlinks") or False
+        local_graph = _opt_bool(args, "local_graph") or False
+        local_depth = _opt_int(args, "local_depth")
+        graph_page = _opt_bool(args, "graph_page") or False
+        graph_color = _opt_str(args, "graph_color")
         aliases = _opt_bool(args, "aliases") or False
         theme = _opt_str(args, "theme")
         if theme is not None and theme not in sieve_notes.EXPORT_THEMES:
@@ -1411,6 +1435,26 @@ class ToolLayer:
             # the slides form carries no diagram switch - the engine's
             # slides lane renders no mermaid or chart fence
             raise ToolError("invalid_arguments")
+        # the site-graph switches ride the html folder form alone - the
+        # form that exports the whole vault as the interlinked site
+        graph_switches = (backlinks or local_graph
+                          or local_depth is not None
+                          or graph_page or graph_color is not None)
+        if graph_switches and fmt != "html":
+            raise ToolError("invalid_arguments")
+        # the color word rides the engine's own closed set, read at
+        # call time - no copy here; the combination the engine cannot
+        # honor answers here, before any run, so no output folder
+        # appears and the engine's own usage word stays inside
+        if graph_color is not None:
+            if graph_color not in sieve_notes.GRAPH_COLOR_KEYS:
+                raise ToolError("invalid_arguments")
+            if not graph_page and not local_graph:
+                raise ToolError("invalid_arguments")
+        if local_depth is not None and not local_graph:
+            raise ToolError("invalid_arguments")
+        if local_depth is not None and not 1 <= local_depth <= 3:
+            raise ToolError("invalid_arguments")
         name = _opt_str(args, "name")
         target, rel = resolve_data(path_arg, self.spaces)
         if target.is_dir():
@@ -1423,9 +1467,11 @@ class ToolLayer:
                     > self.spaces.max_files:
                 raise ToolError("too_large")
         else:
-            if tag_pages is not None or date_pages is not None:
-                # the tag and the date pages are folder pages - the
-                # single-note export takes none of them
+            if (tag_pages is not None or date_pages is not None
+                    or graph_switches):
+                # the tag and the date pages and the site-graph switches
+                # are folder pages - the single-note export takes none
+                # of them
                 raise ToolError("invalid_arguments")
             if target.stat().st_size > self.spaces.max_file_bytes:
                 raise ToolError("too_large")
@@ -1440,7 +1486,9 @@ class ToolLayer:
                                              highlight, paper, orientation,
                                              margin, author, description,
                                              cover, publisher, rights,
-                                             diagrams)
+                                             diagrams, backlinks,
+                                             local_graph, local_depth,
+                                             graph_page, graph_color)
             if result.get("error"):
                 # the engine judged the request invalid (the cover
                 # bytes, the book texts): its own word rides the closed
@@ -1467,13 +1515,18 @@ class ToolLayer:
                            tag_pages, date_pages, speaker_notes,
                            footnotes, highlight, paper, orientation,
                            margin, author, description, cover,
-                           publisher, rights, diagrams=False) -> dict:
+                           publisher, rights, diagrams=False,
+                           backlinks=False, local_graph=False,
+                           local_depth=None, graph_page=False,
+                           graph_color=None) -> dict:
         """One engine export into the stage folder: a folder rides the
         vault forms, one note rides the note forms (the note's own
         folder is the vault, so the produced name is the note's).
         Only the provided options ride; the footnotes and the syntax
         color words ride every form they fit, and the diagram switch
-        rides the html and the epub forms alone."""
+        rides the html and the epub forms alone.  The site-graph
+        switches ride the html folder form alone (the caller refuses
+        the other shapes and the broken combinations first)."""
         if target.is_dir():
             vault = target
             if fmt == "html":
@@ -1502,6 +1555,16 @@ class ToolLayer:
                     options["margin"] = margin
                 if diagrams:
                     options["diagrams"] = True
+                if backlinks:
+                    options["backlinks"] = True
+                if local_graph:
+                    options["local_graph"] = True
+                if local_depth is not None:
+                    options["local_depth"] = local_depth
+                if graph_page:
+                    options["graph_page"] = True
+                if graph_color is not None:
+                    options["graph_color"] = graph_color
                 return _run_engine(lambda: sieve_notes.export_vault(
                     vault, stage, aliases=aliases, **options))
             options = {}
@@ -3519,11 +3582,20 @@ class ToolLayer:
     def _diagram_count_items(result: dict) -> dict:
         """The engine's own count items (the `--json` field names, one
         pair per diagram shape; the timeline answers before the gantt,
-        whose `sections` key it shares)."""
+        whose `sections` key it shares, and the journey answers before
+        the gantt too, whose `actors` key only the journey carries).
+        The open tail takes every integer item the engine answered as
+        it is, under the engine's own name, with the known headers
+        aside - a shape this version does not name a pair for rides
+        whole instead of turning the render into a failure."""
         if "events" in result:
             return {"events": result["events"],
                     "periods": result["periods"],
                     "sections": result["sections"]}
+        if "actors" in result:
+            return {"sections": result["sections"],
+                    "tasks": result["tasks"],
+                    "actors": result["actors"]}
         if "sections" in result:
             return {"sections": result["sections"],
                     "tasks": result["tasks"]}
@@ -3537,7 +3609,9 @@ class ToolLayer:
             return {"depth": result["depth"], "nodes": result["nodes"]}
         if "series" in result:
             return {"series": result["series"], "points": result["points"]}
-        return {"nodes": result["nodes"], "edges": result["edges"]}
+        return {key: value for key, value in result.items()
+                if isinstance(value, int)
+                and key not in _DIAGRAM_RESULT_HEADERS}
 
     # --- list_canvases ------------------------------------------------------
 

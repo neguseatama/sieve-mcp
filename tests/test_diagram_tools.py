@@ -589,3 +589,259 @@ def test_dg160_no_shape_label_enters_the_render_reply(dg_root, out_dir):
     blob = _blob(payload)
     assert all(word not in blob for word in ("客", "店", "注文", "計画",
                                              "保存"))
+
+
+# --- the 0.39.0 shapes: the journey, the quadrant chart and the class
+# diagram, with the completeness walk over every shape the installed
+# engine publishes -----------------------------------------------------
+
+JOURNEY_CODE = ("journey\n  title 一日\n  section 朝\n"
+                "    起きる: 3: 私\n    食べる: 5: 私, 猫\n"
+                "  section 昼\n    働く: 2: 私")
+QUADRANT_CODE = ("quadrantChart\n  title 配置\n  x-axis 左 --> 右\n"
+                 "  y-axis 下 --> 上\n  quadrant-1 一\n  quadrant-2 二\n"
+                 "  quadrant-3 三\n  quadrant-4 四\n"
+                 "  案A: [0.3, 0.6]\n  案B: [0.8, 0.2]")
+CLASS_CODE = ("classDiagram\n  class Animal {\n    +name\n"
+              "    +speak()\n  }\n  class Dog\n  Animal <|-- Dog")
+
+# the reply keys the count items never ride: the fixed seats of the
+# render reply
+_REPLY_FIXED_KEYS = frozenset((
+    "ok", "tool", "errors", "exit_code", "notices",
+    "files", "output_dir",
+))
+
+
+def _engine_diagram_kinds() -> dict:
+    """The diagram kinds the installed engine publishes, read off the
+    engine's own word-set constants (no copy in this suite): every
+    renderer word set carries the `missing_header` word except the
+    chart fence's own set, the mermaid set rides the three fence kinds
+    the mermaid renderer dispatches (the flowchart, the state diagram
+    and the pie), and every other set names one kind."""
+    import sieve_notes
+    stems = sorted(name[:-len("_ERROR_WORDS")]
+                   for name in dir(sieve_notes)
+                   if name.endswith("_ERROR_WORDS")
+                   and "missing_header"
+                   in getattr(sieve_notes, name))
+    kinds = {}
+    for stem in stems:
+        if stem == "MERMAID":
+            kinds.update({"flowchart": "MERMAID",
+                          "state": "MERMAID",
+                          "pie": "MERMAID"})
+        else:
+            kinds[stem.lower()] = stem
+    kinds["chart"] = "CHART"
+    return kinds
+
+
+# one clean, notice-free code sample per kind, with the count keys the
+# engine answers for it (the engine's own names)
+KIND_SAMPLES = {
+    "flowchart": ("flowchart TD\n  A[開始] --> B[終了]",
+                  ("nodes", "edges")),
+    "state": ("stateDiagram-v2\n  [*] --> s1\n  s1 --> [*]",
+              ("nodes", "edges")),
+    "pie": ("pie title 割合\n  \"りんご\" : 45\n  \"みかん\" : 55",
+            ("series", "points")),
+    "gantt": ("gantt\ntitle 計画\ndateFormat YYYY-MM-DD\nsection 一\n"
+              "taskA :a1, 2026-01-01, 2d",
+              ("sections", "tasks")),
+    "er": ("erDiagram\n  CUSTOMER ||--o{ ORDER : places",
+           ("entities", "relations")),
+    "sequence": ("sequenceDiagram\n  Alice->>Bob: こんにちは",
+                 ("messages", "participants")),
+    "mindmap": ("mindmap\n中心\n  子A\n    子B",
+                ("depth", "nodes")),
+    "timeline": ("timeline\ntitle 歴史\n2020 : 事件A\n2021 : 事件B",
+                 ("events", "periods", "sections")),
+    "class": (CLASS_CODE, ("classes", "relations", "markers")),
+    "journey": (JOURNEY_CODE, ("sections", "tasks", "actors")),
+    "quadrant": (QUADRANT_CODE, ("points", "quadrants")),
+    "chart": ("type: bar\nlabels: [1月, 2月, 3月]\n"
+              "values: [12, 18, 9]",
+              ("series", "points")),
+}
+
+
+@pytest.fixture
+def kinds_root(tmp_path):
+    """One note per diagram kind the installed engine publishes - the
+    fence of the mermaid kinds rides a ` ```mermaid ` block, the chart
+    kind rides a ` ```chart ` block."""
+    root = tmp_path / "root"
+    dg = root / "kinds"
+    dg.mkdir(parents=True)
+    for kind, (code, _keys) in KIND_SAMPLES.items():
+        fence = "chart" if kind == "chart" else "mermaid"
+        (dg / ("%s.md" % kind)).write_text(
+            "```%s\n%s\n```\n" % (fence, code),
+            encoding="utf-8", newline="\n")
+    return root
+
+
+def test_dg170_every_published_kind_rides_its_count_items(
+        kinds_root, out_dir):
+    """The completeness walk: the fixture holds one note per kind the
+    installed engine publishes (the note count answers the engine's
+    own kind count), every render answers ok with no notice and no
+    error, and the reply's count items are exactly the engine's own
+    integer items, under the engine's own names.  A kind the engine
+    gains without a note here turns this test red on the missing
+    fixture."""
+    import sieve_notes
+    kinds = _engine_diagram_kinds()
+    assert set(kinds) == set(KIND_SAMPLES), (sorted(kinds),
+                                             sorted(KIND_SAMPLES))
+    layer = layer_for(kinds_root, out_dir)
+    for kind, (code, keys) in KIND_SAMPLES.items():
+        payload = layer.call("render_diagram",
+                             {"path": "kinds/%s.md" % kind})
+        assert payload["ok"] is True, (kind, payload)
+        assert payload["exit_code"] == 0, (kind, payload)
+        assert payload["notices"] == [] and payload["errors"] == [], \
+            (kind, payload)
+        counts = {k: v for k, v in payload.items()
+                  if k not in _REPLY_FIXED_KEYS}
+        # the engine's own integer items, read off the engine in this
+        # process (the same call the tool layer makes)
+        if kind == "chart":
+            result = sieve_notes.render_chart(code)
+        else:
+            result = sieve_notes.render_mermaid(code)
+        engine_items = {k: v for k, v in result.items()
+                        if isinstance(v, int) and k not in
+                        ("ok", "errors", "notices", "command",
+                         "notes_version", "svg", "exit_code", "lang")}
+        assert counts == engine_items, (kind, counts, engine_items)
+        assert tuple(counts) == keys, (kind, tuple(counts), keys)
+
+
+def test_dg170_the_journey_answers_the_measured_counts(dg_root, out_dir):
+    layer = layer_for(dg_root, out_dir)
+    (dg_root / "dg" / "journey.md").write_text(
+        "```mermaid\n%s\n```\n" % JOURNEY_CODE,
+        encoding="utf-8", newline="\n")
+    payload = layer.call("render_diagram", {"path": "dg/journey.md"})
+    assert payload["ok"] is True
+    assert payload["sections"] == 2 and payload["tasks"] == 3
+    assert payload["actors"] == 2
+    assert payload["exit_code"] == 0 and payload["errors"] == []
+    assert payload["files"] == [
+        {"name": "diagram.svg",
+         "bytes": (out_dir / payload["output_dir"] / "handoff"
+                   / "diagram.svg").stat().st_size}]
+    svg = (out_dir / payload["output_dir"] / "handoff"
+           / "diagram.svg").read_bytes()
+    assert "一日".encode("utf-8") in svg
+    blob = _blob(payload)
+    assert all(word not in blob for word in
+               ("一日", "朝", "昼", "起きる", "食べる", "働く",
+                "私", "猫"))
+
+
+def test_dg170_the_quadrant_answers_the_measured_counts(dg_root, out_dir):
+    layer = layer_for(dg_root, out_dir)
+    (dg_root / "dg" / "quad.md").write_text(
+        "```mermaid\n%s\n```\n" % QUADRANT_CODE,
+        encoding="utf-8", newline="\n")
+    payload = layer.call("render_diagram", {"path": "dg/quad.md"})
+    assert payload["ok"] is True
+    assert payload["points"] == 2 and payload["quadrants"] == 4
+    assert payload["exit_code"] == 0 and payload["errors"] == []
+    svg = (out_dir / payload["output_dir"] / "handoff"
+           / "diagram.svg").read_bytes()
+    # the y axis rides inverted onto the SVG plane: the point whose
+    # coordinate sits higher answers a smaller cy
+    import re
+    rows = re.findall(r'<circle[^>]*cy="([0-9.]+)"', svg.decode("utf-8"))
+    assert len(rows) >= 2 and float(rows[0]) < float(rows[-1])
+    blob = _blob(payload)
+    assert all(word not in blob for word in
+               ("配置", "案A", "案B", "左", "右", "上", "下",
+                "一", "二", "三", "四"))
+
+
+def test_dg170_the_class_reply_carries_the_marker_count(
+        dg_root, out_dir):
+    layer = layer_for(dg_root, out_dir)
+    (dg_root / "dg" / "class.md").write_text(
+        "```mermaid\n%s\n```\n" % CLASS_CODE,
+        encoding="utf-8", newline="\n")
+    payload = layer.call("render_diagram", {"path": "dg/class.md"})
+    assert payload["ok"] is True
+    assert payload["classes"] == 2 and payload["relations"] == 1
+    assert payload["markers"] == 1
+    svg = (out_dir / payload["output_dir"] / "handoff"
+           / "diagram.svg").read_bytes()
+    assert svg.count(b"<marker ") == payload["markers"]
+    blob = _blob(payload)
+    assert all(word not in blob for word in
+               ("Animal", "Dog", "speak", "+name"))
+
+
+def test_dg170_the_new_shapes_draw_the_same_bytes_twice(
+        dg_root, out_dir):
+    layer = layer_for(dg_root, out_dir)
+    (dg_root / "dg" / "shapes39.md").write_text(
+        "```mermaid\n%s\n```\n\n```mermaid\n%s\n```\n\n"
+        "```mermaid\n%s\n```\n"
+        % (JOURNEY_CODE, QUADRANT_CODE, CLASS_CODE),
+        encoding="utf-8", newline="\n")
+    first = layer.call("render_diagram", {"path": "dg/shapes39.md",
+                                          "block": 1})
+    second = layer.call("render_diagram", {"path": "dg/shapes39.md",
+                                           "block": 1})
+    svg1 = (out_dir / first["output_dir"] / "handoff"
+            / "diagram.svg").read_bytes()
+    svg2 = (out_dir / second["output_dir"] / "handoff"
+            / "diagram.svg").read_bytes()
+    assert svg1 == svg2
+    assert list(k for k in first if k not in _REPLY_FIXED_KEYS) == \
+        list(k for k in second if k not in _REPLY_FIXED_KEYS)
+    payload = layer.call("render_diagram", {"path": "dg/shapes39.md",
+                                            "block": 2})
+    assert payload["points"] == 2 and payload["quadrants"] == 4
+    payload = layer.call("render_diagram", {"path": "dg/shapes39.md",
+                                            "block": 3})
+    assert payload["classes"] == 2 and payload["relations"] == 1
+    assert payload["markers"] == 1
+
+
+def test_dg170_the_new_shapes_list_with_the_other_fences(
+        dg_root, out_dir):
+    layer = layer_for(dg_root, out_dir)
+    (dg_root / "dg" / "shapes39.md").write_text(
+        "```mermaid\n%s\n```\n\n```mermaid\n%s\n```\n\n"
+        "```mermaid\n%s\n```\n"
+        % (JOURNEY_CODE, QUADRANT_CODE, CLASS_CODE),
+        encoding="utf-8", newline="\n")
+    payload = layer.call("list_diagrams", {"path": "dg/shapes39.md"})
+    assert payload["totals"] == {"blocks": 3, "notes": 1}
+    blocks = payload["notes"][0]["blocks"]
+    assert [(b["index"], b["lang"], b["ok"]) for b in blocks] == \
+        [(1, "mermaid", True), (2, "mermaid", True),
+         (3, "mermaid", True)]
+
+
+def test_dg170_the_stopped_new_shape_writes_nothing(dg_root, out_dir):
+    layer = layer_for(dg_root, out_dir)
+    (dg_root / "dg" / "broken39.md").write_text(
+        "```mermaid\njourney\n働く: 9: 私\n```\n",
+        encoding="utf-8", newline="\n")
+    before = tree_files(out_dir)
+    payload = layer.call("render_diagram", {"path": "dg/broken39.md"})
+    assert payload["ok"] is False
+    assert payload["errors"] == [{"kind": "bad_score", "line": 2}]
+    assert "output_dir" not in payload and "files" not in payload
+    assert tree_files(out_dir) == before
+    (dg_root / "dg" / "broken40.md").write_text(
+        "```mermaid\nquadrantChart\n案: [1.5, 0.2]\n```\n",
+        encoding="utf-8", newline="\n")
+    payload = layer.call("render_diagram", {"path": "dg/broken40.md"})
+    assert payload["ok"] is False
+    assert payload["errors"] == [{"kind": "point_out_of_range",
+                                  "line": 2}]

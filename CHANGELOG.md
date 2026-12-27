@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.17.0] - 2026-12-27
+
+### Fixed
+- **`render_diagram`** no longer fails on the class diagrams and the
+  quadrant charts (the reply answered `run_failed`).
+
+### Changed
+- **`render_diagram`**'s reply carries the engine's own count items
+  for every shape, as they are: the journey replies carry the actors
+  count beside the sections and the tasks, the class diagrams the
+  classes, relations and markers counts, the quadrant charts the
+  points and quadrants counts, and a diagram kind the engine gains
+  rides whole instead of failing the render.
+- The dependency floor moves to `sieve-notes>=0.39.0,<1` (the engine
+  the drawn journeys, quadrant charts and class diagrams and the
+  site-graph switches call), and `--self-check` walks the three new
+  diagram shapes beside the site-graph export (311 checks).
+
+### Added
+- **`export_notes`** gains the site-graph switches of the folder html
+  form: `backlinks`, `local_graph` with `local_depth` (1 to 3),
+  `graph_page` and `graph_color` (`tag`, `folder` or `none`) draw the
+  engine's own readable-site figures into the export, and `graph.html`
+  answers in the manifest and the file list.
+
 ## [0.16.0] - 2026-12-27
 
 ### Added

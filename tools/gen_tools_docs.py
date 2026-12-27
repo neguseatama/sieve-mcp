@@ -138,11 +138,16 @@ WHAT = {
     "export_notes": {
         "en": "Exports a note folder or one note as `html`, `epub` or "
               "`slides` into a run folder's `handoff/`, as the engine "
-              "wrote it; the `diagrams` switch draws the mermaid and "
-              "the chart fences as the inline SVGs.",
+              "wrote it; the folder `html` form can add the tag and "
+              "the date pages, the backlinks section, the neighborhood "
+              "figure, the whole-site graph page and the figure "
+              "coloring, and the `diagrams` switch draws the mermaid "
+              "and the chart fences as the inline SVGs.",
         "ja": "ノートのフォルダまたは 1 ノートを `html`・`epub`・`slides` "
               "で、実行フォルダの `handoff/` へエンジンが書いたまま書き"
-              "出す。`diagrams` を付けると、mermaid と chart の囲みを "
+              "出す。フォルダの `html` には、タグと日付のページ、被リンク"
+              "の一節、近傍の図、サイト全体のグラフページ、図の着色を付け"
+              "られる。`diagrams` を付けると、mermaid と chart の囲みを "
               "SVG として描き込む。",
     },
     "list_vault_tags": {
