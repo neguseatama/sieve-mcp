@@ -140,15 +140,16 @@ WHAT = {
               "`slides` into a run folder's `handoff/`, as the engine "
               "wrote it; the folder `html` form can add the tag and "
               "the date pages, the backlinks section, the neighborhood "
-              "figure, the whole-site graph page and the figure "
-              "coloring, and the `diagrams` switch draws the mermaid "
-              "and the chart fences as the inline SVGs.",
+              "figure, the whole-site graph page, the figure coloring "
+              "and the month calendar with the due tasks overlaid, and "
+              "the `diagrams` switch draws the mermaid and the chart "
+              "fences as the inline SVGs.",
         "ja": "ノートのフォルダまたは 1 ノートを `html`・`epub`・`slides` "
               "で、実行フォルダの `handoff/` へエンジンが書いたまま書き"
               "出す。フォルダの `html` には、タグと日付のページ、被リンク"
-              "の一節、近傍の図、サイト全体のグラフページ、図の着色を付け"
-              "られる。`diagrams` を付けると、mermaid と chart の囲みを "
-              "SVG として描き込む。",
+              "の一節、近傍の図、サイト全体のグラフページ、図の着色、期限"
+              "のタスクを重ねた月間カレンダーを付けられる。`diagrams` を"
+              "付けると、mermaid と chart の囲みを SVG として描き込む。",
     },
     "list_vault_tags": {
         "en": "Maps the tags of a note folder without writing "
@@ -306,17 +307,31 @@ WHAT = {
         "en": "Draws the month calendar of one month's dated notes as a "
               "deterministic SVG into a fresh output folder's "
               "handoff/calendar.svg; the week start and the weekday "
-              "words shape the grid, and a month without dated notes "
-              "draws the empty grid - the reply carries the month, the "
-              "week start, the row count, the month total and the "
+              "words shape the grid, a month without dated notes "
+              "draws the empty grid, and the `tasks` switch overlays "
+              "the month's due tasks - the reply carries the month, "
+              "the week start, the row count, the month total and the "
               "per-day counts alone, no note name rides any output, "
               "and read_handoff reads the drawn file back.",
         "ja": "ある月の日付のあるノートの月間カレンダーを、決定的な SVG "
               "として新しい出力フォルダの `handoff/calendar.svg` に描く。"
               "週の始まりと曜日の語が格子を形づくり、日付のあるノートが "
-              "1 つもない月は空の格子を描く。応答は月・週の始まり・"
-              "行の数・月の合計・日ごとの件数だけ、ノートの名前はどの"
-              "出力にも乗らず、`read_handoff` で読み返せる。",
+              "1 つもない月は空の格子を描き、`tasks` を付けるとその月の "
+              "期限のタスクが重なる。応答は月・週の始まり・行の数・月の "
+              "合計・日ごとの件数だけ、ノートの名前はどの出力にも乗らず、"
+              "`read_handoff` で読み返せる。",
+    },
+    "count_tasks": {
+        "en": "Counts the task items of a note folder without writing "
+              "anything: the sums ride alone (the notes, the notes "
+              "with tasks, the open, the done and the other tasks), "
+              "and `due_month` adds the month's due counts and the bad "
+              "due forms - no note name and no task text.",
+        "ja": "ノートのフォルダのタスクを、何も書かずに数える。応答は "
+              "合計だけ（ノートの数・タスクのあるノートの数・未完了・完了・"
+              "その他）、`due_month` を渡すとその月の期限の数と期限の "
+              "形でない日付の数が隣に乗る。ノートの名前とタスクの文字は "
+              "乗らない。",
     },
     "list_searches": {
         "en": "Lists the saved searches of a note folder without "
@@ -415,6 +430,7 @@ CALLS = {
     "render_graph": {"path": "gv", "focus": "b.md", "depth": 1,
                      "color_by": "tag"},
     "render_calendar": {"path": "cal", "month": "2026-12"},
+    "count_tasks": {"path": "tk", "due_month": "2026-12"},
     "list_searches": {"path": "sv", "counts": True},
     "run_search": {"path": "sv", "name": "下書き"},
     "list_views": {"path": "sv", "counts": True},
@@ -468,6 +484,7 @@ REFUSALS = {
     "render_canvas": {"path": "cv/a.md"},
     "render_graph": {"path": "gv", "focus": "zz.md"},
     "render_calendar": {"path": "cal", "month": "2026-13"},
+    "count_tasks": {"path": "tk", "due_month": "2026-13"},
     "list_searches": {"path": "missing"},
     "run_search": {"path": "sv", "name": "ない"},
     "list_views": {"path": "missing"},
@@ -526,6 +543,7 @@ SUCCESS = {
     "render_graph": {"path": "gv", "focus": "b.md", "depth": 1,
                      "color_by": "tag"},
     "render_calendar": {"path": "cal", "month": "2026-12"},
+    "count_tasks": {"path": "tk"},
     "list_searches": {"path": "sv", "counts": True},
     "run_search": {"path": "sv", "name": "下書き"},
     "list_views": {"path": "sv", "counts": True},
@@ -816,6 +834,23 @@ def _sample_tree(root: Path) -> None:
         "---\ndate: 2026-11-30\n---\n\n# C\n", encoding="utf-8",
         newline="\n")
     (cal / "d.md").write_text("# D\n", encoding="utf-8", newline="\n")
+    # the task vault the counts tool and the task overlay ride: one
+    # note with the task lines (two due in december, one of them not a
+    # real calendar day) and one dated note without tasks
+    tk = root / "tk"
+    tk.mkdir()
+    (tk / "p.md").write_text(
+        "# p\n\n"
+        "- [ ] 設計 #todo 📅 2026-12-30\n"
+        "- [x] 実装 ✅ 2026-12-20\n"
+        "- [ ] 検収 due:: 2026-12-31\n"
+        "- [-] 中止\n"
+        "- [/] 進行中\n"
+        "- [x] 提出 📅 2026-12-30\n"
+        "- [ ] 無効 📅 2026-02-30\n", encoding="utf-8", newline="\n")
+    (tk / "q.md").write_text(
+        "---\ndate: 2026-12-30\n---\n\n# Q\n",
+        encoding="utf-8", newline="\n")
     # the published table and the external table the match rides, with
     # its config and one config that names an absent column
     link = root / "link"

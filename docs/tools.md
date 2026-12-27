@@ -160,9 +160,9 @@ Observes a note folder without writing anything: the index totals, the link stat
 
 ## export_notes
 
-Exports a note folder or one note as `html`, `epub` or `slides` into a run folder's `handoff/`, as the engine wrote it; the folder `html` form can add the tag and the date pages, the backlinks section, the neighborhood figure, the whole-site graph page and the figure coloring, and the `diagrams` switch draws the mermaid and the chart fences as the inline SVGs.
+Exports a note folder or one note as `html`, `epub` or `slides` into a run folder's `handoff/`, as the engine wrote it; the folder `html` form can add the tag and the date pages, the backlinks section, the neighborhood figure, the whole-site graph page, the figure coloring and the month calendar with the due tasks overlaid, and the `diagrams` switch draws the mermaid and the chart fences as the inline SVGs.
 
-- Arguments: `path` (required), `format` (required), `aliases` (optional), `theme` (optional), `math` (optional), `embeds` (optional), `toc` (optional), `tag_pages` (optional), `date_pages` (optional), `speaker_notes` (optional), `highlight` (optional), `paper` (optional), `orientation` (optional), `margin` (optional), `author` (optional), `description` (optional), `cover` (optional), `publisher` (optional), `rights` (optional), `diagrams` (optional), `backlinks` (optional), `local_graph` (optional), `local_depth` (optional), `graph_page` (optional), `graph_color` (optional), `calendar` (optional), `name` (optional), `footnotes` (optional)
+- Arguments: `path` (required), `format` (required), `aliases` (optional), `theme` (optional), `math` (optional), `embeds` (optional), `toc` (optional), `tag_pages` (optional), `date_pages` (optional), `speaker_notes` (optional), `highlight` (optional), `paper` (optional), `orientation` (optional), `margin` (optional), `author` (optional), `description` (optional), `cover` (optional), `publisher` (optional), `rights` (optional), `diagrams` (optional), `backlinks` (optional), `local_graph` (optional), `local_depth` (optional), `graph_page` (optional), `graph_color` (optional), `calendar` (optional), `calendar_tasks` (optional), `name` (optional), `footnotes` (optional)
 - Reply keys: `command`, `embeds`, `exit_code`, `files`, `footnotes`, `notes_version`, `ok`, `output_dir`, `path`, `tool`
 - Refusal: `invalid_arguments`
 - Example call:
@@ -424,11 +424,22 @@ Draws the link graph of a note folder as a deterministic SVG into a fresh output
 
 ## render_calendar
 
-Draws the month calendar of one month's dated notes as a deterministic SVG into a fresh output folder's handoff/calendar.svg; the week start and the weekday words shape the grid, and a month without dated notes draws the empty grid - the reply carries the month, the week start, the row count, the month total and the per-day counts alone, no note name rides any output, and read_handoff reads the drawn file back.
+Draws the month calendar of one month's dated notes as a deterministic SVG into a fresh output folder's handoff/calendar.svg; the week start and the weekday words shape the grid, a month without dated notes draws the empty grid, and the `tasks` switch overlays the month's due tasks - the reply carries the month, the week start, the row count, the month total and the per-day counts alone, no note name rides any output, and read_handoff reads the drawn file back.
 
-- Arguments: `path` (required), `month` (required), `week_start` (optional), `lang` (optional), `aliases` (optional), `name` (optional)
+- Arguments: `path` (required), `month` (required), `week_start` (optional), `lang` (optional), `tasks` (optional), `aliases` (optional), `name` (optional)
 - Reply keys: `days`, `files`, `month`, `ok`, `output_dir`, `tool`, `total`, `week_start`, `weeks`
 - Refusal: `invalid_arguments` (one engine line rides `detail`)
 - Example call:
 
     {"month": "2026-12", "path": "cal"}
+
+## count_tasks
+
+Counts the task items of a note folder without writing anything: the sums ride alone (the notes, the notes with tasks, the open, the done and the other tasks), and `due_month` adds the month's due counts and the bad due forms - no note name and no task text.
+
+- Arguments: `path` (required), `due_month` (optional), `aliases` (optional)
+- Reply keys: `done`, `notes`, `notes_with_tasks`, `open`, `other`
+- Refusal: `invalid_arguments` (one engine line rides `detail`)
+- Example call:
+
+    {"due_month": "2026-12", "path": "tk"}

@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve-MCP v0.18.0 (sieve-mcp-server)
+# Sieve-MCP v0.19.0 (sieve-mcp-server)
 
 **The MCP server that hands local files to AI tools in a form ready to share**
 
@@ -20,8 +20,11 @@ as deterministic SVGs (the journeys and the quadrant charts included),
 the exports can carry them inline, and the math
 that cannot render names the word that stopped it. The month calendar
 draws too: the dated notes of one month draw as a deterministic SVG
-(the week start and the weekday words shape the grid), and the folder
-html export can draw the grid on the date pages. The folder html
+(the week start and the weekday words shape the grid), the month's due
+tasks overlay the drawn grid on request, and the folder html export
+can draw the grid on the date pages. The vault's task items count
+without writing anything: the sums alone, the month's due counts
+beside them on request. The folder html
 export can turn a note folder into the readable site: the backlinks
 section, the neighborhood figure of every page, the whole-site graph
 page and the figure coloring ride the export. The saved searches and
@@ -37,7 +40,7 @@ installs as `sieve-mcp-server`; the product name is Sieve-MCP.
 pip install sieve-mcp-server
 ```
 
-The runtime dependencies are `sieve-notes>=0.40.0,<1`,
+The runtime dependencies are `sieve-notes>=0.41.0,<1`,
 `sieve-tray>=2.37.0,<3`, `sieve-referee>=1.8.0,<2` and
 `sieve-probe>=0.6.0,<1` (installed automatically, no extra
 needed). Requires Python >= 3.10.
@@ -77,7 +80,7 @@ exits 0 when everything matches.
 
 ### Claude Desktop (the .mcpb bundle)
 
-Download `sieve-mcp-0.18.0.mcpb` from the release page of the
+Download `sieve-mcp-0.19.0.mcpb` from the release page of the
 repository and drag it into the Claude Desktop window. The installer
 asks for the two folders (the allowed folder and the output folder;
 two different folders, neither containing the other) and writes the
@@ -130,7 +133,8 @@ and the call examples, generated from the running server) rides
 | `list_views` | Lists the saved views (tables) of a note folder without writing anything | The names with the column forms as they are written, the row counts on request (`counts`), the totals and the file's own defect records - a view whose conditions refuse answers its reason word |
 | `export_view` | Exports one saved view's table as csv, markdown or html into a fresh output folder's `handoff/` (`view.csv`, `view.md`, `view.html`); the same view always exports the same bytes | The row and column counts, the output folder, the file name and size - the cell values ride the file alone, which `read_handoff` reads back |
 | `render_graph` | Draws the link graph of a note folder as a deterministic SVG into a fresh output folder's `handoff/graph.svg`; one note's neighborhood (the focus with its depth), a saved search, the `where` predicates, the tag or folder coloring, the theme and the orphan marks shape the drawing, and the same input always draws the same bytes | The node, edge and component counts, the color groups (`key`, `color`, `count`), the focused word, the output folder and the drawn file's name with its size - the note names ride the SVG file alone, which `read_handoff` reads back |
-| `render_calendar` | Draws the month calendar of one month's dated notes as a deterministic SVG into a fresh output folder's `handoff/calendar.svg`; the week start (`mon` or `sun`), the weekday words (`lang`) and the alias resolution shape the grid, and the same month always draws the same bytes | The month, the week start, the row count, the month total and the per-day counts (`{day, count}`, the zero days stay out), the output folder and the drawn file's name with its size - no note name rides any output, and `read_handoff` reads the drawn file back |
+| `render_calendar` | Draws the month calendar of one month's dated notes as a deterministic SVG into a fresh output folder's `handoff/calendar.svg`; the week start (`mon` or `sun`), the weekday words (`lang`) and the alias resolution shape the grid, the `tasks` switch overlays the month's due tasks on the drawn grid, and the same month always draws the same bytes | The month, the week start, the row count, the month total and the per-day counts (`{day, count}`, the zero days stay out; with `tasks`, the due-task counts per day with the month total beside), the output folder and the drawn file's name with its size - no note name rides any output, and `read_handoff` reads the drawn file back |
+| `count_tasks` | Counts the task items of a note folder without writing anything; the `due_month` argument adds the month's due counts | The sums alone (the notes, the notes with tasks, the open, the done and the other tasks; with `due_month`, the due counts by the task kind and the bad due forms) - no per-note breakdown, no note name and no task text |
 
 ## How the answers stay safe
 
