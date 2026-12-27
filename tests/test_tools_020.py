@@ -490,6 +490,21 @@ def test_mct28_the_registry_carries_the_thirty_seven_tools():
                      "render_calendar", "count_tasks"]
 
 
+def test_mct28_the_checks_description_names_the_engine_words():
+    """The vault observation's checks sentence is built from the
+    engine's own check names, read when the server starts - every
+    word the engine publishes rides the description (canvas included)."""
+    import sieve_notes
+
+    from sieve_mcp_server import protocol
+    description = protocol._TOOL_SCHEMAS["observe_vault"]["properties"][
+        "checks"]["description"]
+    assert description.startswith("The engine's diagnose checks: ")
+    for word in sieve_notes.DIAGNOSE_CHECKS:
+        assert word in description, word
+    assert "canvas" in description
+
+
 def test_mct28_the_new_schemas_are_closed_and_the_old_ones_unmoved():
     from sieve_mcp_server.protocol import TOOL_DEFS
     by_name = {t["name"]: t for t in TOOL_DEFS}
