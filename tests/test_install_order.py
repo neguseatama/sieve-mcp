@@ -363,7 +363,12 @@ def _run_isolated(venv_path: Path, code: str) -> str:
     py = venv_path / "Scripts" / "python.exe" if sys.platform == "win32" \
         else venv_path / "bin" / "python"
     proc = subprocess.run([str(py), "-I", "-c", code],
-                          capture_output=True, check=True, timeout=600)
+                          capture_output=True, timeout=600)
+    if proc.returncode != 0:
+        raise AssertionError(
+            f"_run_isolated failed ({proc.returncode}): "
+            f"{proc.stderr.decode('utf-8', errors='replace')}"
+        )
     return proc.stdout.decode("utf-8").strip()
 
 
@@ -390,7 +395,8 @@ def _check_memory_flow(venv_path: Path) -> dict:
     assert answer["refused"]["detail"] == "invalid_entity", answer
     assert answer["unknown"]["code"] == "invalid_arguments", answer
     assert "detail" not in answer["unknown"], answer
-    assert answer["modes"] == [0o600, 0o700], answer
+    if os.name != "nt":
+        assert answer["modes"] == [0o600, 0o700], answer
     assert answer["masked_db"] is True, answer
     return answer
 
