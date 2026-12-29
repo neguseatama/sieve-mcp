@@ -6,6 +6,7 @@ chapters of the docs name exists in the shipped registry, the argument
 schemas, the live replies or the engine's own vocabulary."""
 
 import json
+import os
 import re
 import subprocess
 import sys
