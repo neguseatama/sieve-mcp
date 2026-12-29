@@ -10,6 +10,7 @@ too: the four memory tools answer the started wheel with the same
 words whatever the install order was."""
 
 import json
+import os
 import subprocess
 import sys
 import venv
@@ -268,7 +269,6 @@ def test_the_newest_tray_and_the_engine_floors_run_both_ways(tmp_path):
 
 MEMORY_CODE = """
 import json
-import os
 import stat
 import subprocess
 import sys
@@ -362,7 +362,7 @@ with tempfile.TemporaryDirectory() as td:
 def _run_isolated(venv_path: Path, code: str) -> str:
     py = venv_path / "Scripts" / "python.exe" if sys.platform == "win32" \
         else venv_path / "bin" / "python"
-    env = dict(os.environ, PYTHONUTF8="1")
+    env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
     proc = subprocess.run([str(py), "-I", "-c", code],
                           env=env, capture_output=True, timeout=600)
     if proc.returncode != 0:
