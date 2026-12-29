@@ -145,8 +145,9 @@ def test_the_masked_save_matches_the_engine_answer(env):
     assert b"example.com" not in env.db.read_bytes()
     # the engine's own placement rule: the parent folder 0700, the
     # file 0600
-    assert stat_module.S_IMODE(os.stat(env.db.parent).st_mode) == 0o700
-    assert stat_module.S_IMODE(os.stat(env.db).st_mode) == 0o600
+    if os.name != "nt":
+        assert stat_module.S_IMODE(os.stat(env.db.parent).st_mode) == 0o700
+        assert stat_module.S_IMODE(os.stat(env.db).st_mode) == 0o600
 
 
 def test_the_first_listing_answers_one_proposed_item(env):

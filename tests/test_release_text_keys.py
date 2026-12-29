@@ -196,10 +196,15 @@ def _registry_of(unpacked: Path) -> dict:
             "'names': [t['name'] for t in p.TOOL_DEFS + MEMORY_TOOL_DEFS],"
             "'schemas': dict(p._TOOL_SCHEMAS, **{d['name']: "
             "d['inputSchema'] for d in MEMORY_TOOL_DEFS})}))")
-    env = dict(PYTHONPATH=str(unpacked))
-    out = subprocess.run([sys.executable, "-c", code], env=env,
-                         capture_output=True, check=True,
-                         timeout=120).stdout.decode("utf-8")
+    env = dict(os.environ, PYTHONPATH=str(unpacked), PYTHONUTF8="1")
+    proc = subprocess.run([sys.executable, "-c", code], env=env,
+                          capture_output=True, timeout=120)
+    if proc.returncode != 0:
+        raise AssertionError(
+            f"_registry_of failed ({proc.returncode}): "
+            f"{proc.stderr.decode('utf-8', errors='replace')}"
+        )
+    out = proc.stdout.decode("utf-8")
     return json.loads(out)
 
 

@@ -335,8 +335,9 @@ with tempfile.TemporaryDirectory() as td:
                    {"entity": "A B", "category": "goal",
                     "summary": "目的", "reason": "理由"})
     unknown = call(10, "confirm_decision", {})
-    modes = (stat.S_IMODE(os.stat(db).st_mode),
-             stat.S_IMODE(os.stat(db.parent).st_mode))
+    modes = ((stat.S_IMODE(os.stat(db).st_mode),
+              stat.S_IMODE(os.stat(db.parent).st_mode))
+             if os.name != "nt" else (0, 0))
     db_bytes = db.read_bytes()
     proc.stdin.close()
     proc.wait(timeout=60)
