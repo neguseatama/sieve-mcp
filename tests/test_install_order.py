@@ -269,6 +269,7 @@ def test_the_newest_tray_and_the_engine_floors_run_both_ways(tmp_path):
 
 MEMORY_CODE = """
 import json
+import os
 import stat
 import subprocess
 import sys
@@ -362,8 +363,12 @@ with tempfile.TemporaryDirectory() as td:
 def _run_isolated(venv_path: Path, code: str) -> str:
     py = venv_path / "Scripts" / "python.exe" if sys.platform == "win32" \
         else venv_path / "bin" / "python"
+    # -I implies -E, so the PYTHONUTF8 / PYTHONIOENCODING variables below
+    # cannot reach this child: on Windows the summary print needs the
+    # -X utf8 switch, the one switch -E never drops, to leave the
+    # locale codec (cp1252) that cannot carry the Japanese summary.
     env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
-    proc = subprocess.run([str(py), "-I", "-c", code],
+    proc = subprocess.run([str(py), "-I", "-X", "utf8", "-c", code],
                           env=env, capture_output=True, timeout=600)
     if proc.returncode != 0:
         raise AssertionError(
