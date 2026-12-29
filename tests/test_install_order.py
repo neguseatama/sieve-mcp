@@ -362,8 +362,9 @@ with tempfile.TemporaryDirectory() as td:
 def _run_isolated(venv_path: Path, code: str) -> str:
     py = venv_path / "Scripts" / "python.exe" if sys.platform == "win32" \
         else venv_path / "bin" / "python"
+    env = dict(os.environ, PYTHONUTF8="1")
     proc = subprocess.run([str(py), "-I", "-c", code],
-                          capture_output=True, timeout=600)
+                          env=env, capture_output=True, timeout=600)
     if proc.returncode != 0:
         raise AssertionError(
             f"_run_isolated failed ({proc.returncode}): "
