@@ -5,7 +5,9 @@ the external-table match rides the bundled Crowd engine, and the
 floored engines alone run the whole flow.  The newest Tray and the
 Notes and Referee floors install beside each other in either order,
 and the canvas, the Word comparison and the graph render run from the
-installed wheel in both orders."""
+installed wheel in both orders.  The memory engine rides either order
+too: the four memory tools answer the started wheel with the same
+words whatever the install order was."""
 
 import json
 import subprocess
@@ -15,16 +17,18 @@ from pathlib import Path
 
 from test_package import _build_wheel
 
-# the floors the server declares (the same four the pyproject carries)
+# the floors the server declares (the same five the pyproject carries)
 FLOORS = ("sieve-tray==2.37.0", "sieve-notes==0.41.0",
-          "sieve-referee==1.8.0", "sieve-probe==0.6.0")
+          "sieve-referee==1.8.0", "sieve-probe==0.6.0",
+          "sieve-recall==0.2.0")
 
 # the newest tray wheel and the floors the calendar render, the task
-# tools and the graph tools ride, pinned both ways below (the newest
-# tray asks notes>=0.39.0 and bundles none of it, so the pair installs
-# in either order)
+# tools, the graph tools and the memory tools ride, pinned both ways
+# below (the newest tray asks notes>=0.39.0 and bundles none of it, so
+# the pair installs in either order)
 NEWEST_TRAY = ("sieve-tray==2.49.0", "sieve-notes==0.41.0",
-               "sieve-referee==1.8.0", "sieve-probe==0.6.0")
+               "sieve-referee==1.8.0", "sieve-probe==0.6.0",
+               "sieve-recall==0.2.0")
 
 
 def _pip(venv_path: Path, *args: str) -> None:
@@ -49,6 +53,7 @@ import json
 import sieve_crowd
 import sieve_crowd.link
 import sieve_notes
+import sieve_recall
 import sieve_referee
 import sieve_redact
 import sieve_tray
@@ -65,6 +70,7 @@ print(json.dumps({
     "notes_version": sieve_notes.__version__,
     "referee_version": sieve_referee.__version__,
     "tray_version": sieve_tray.__version__,
+    "recall_words": len(sieve_recall.ERROR_WORDS) > 10,
 }))
 """
 
@@ -78,6 +84,7 @@ def _check_engines(venv_path: Path) -> dict:
     assert answer["notes_version"] >= "0.41.0", answer
     assert answer["referee_version"] == "1.8.0", answer
     assert answer["tray_version"] >= "2.37.0", answer
+    assert answer["recall_words"] is True, answer
     return answer
 
 
@@ -111,7 +118,7 @@ def test_the_floored_engines_in_swapped_order_run_the_flow(tmp_path):
     # wheel last without its dependencies: the order the bundled copies
     # could lose in
     _pip(venv_path, FLOORS[0])
-    _pip(venv_path, FLOORS[3], FLOORS[2], FLOORS[1])
+    _pip(venv_path, FLOORS[3], FLOORS[2], FLOORS[1], FLOORS[4])
     _pip(venv_path, "--no-deps", str(wheel))
     _check_engines(venv_path)
     # the floored engines alone run the whole flow
@@ -257,3 +264,151 @@ def test_the_newest_tray_and_the_engine_floors_run_both_ways(tmp_path):
         assert answer["notes_version"] == "0.41.0", answer
         assert answer["tray_version"] == "2.49.0", answer
         assert answer["referee_version"] == "1.8.0", answer
+
+
+MEMORY_CODE = """
+import json
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+with tempfile.TemporaryDirectory() as td:
+    base = Path(td)
+    root = base / "mr"
+    root.mkdir()
+    (root / "n.md").write_text("# n\\n\\nbody\\n", encoding="utf-8")
+    out = base / "out"
+    out.mkdir()
+    db = base / "mdb" / "memory.db"
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "sieve_mcp_server", "--root", str(root),
+         "--out", str(out), "--memory-db", str(db)],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE, env=env)
+
+    def send(obj):
+        proc.stdin.write(json.dumps(obj, ensure_ascii=False)
+                         .encode("utf-8") + b"\\n")
+        proc.stdin.flush()
+
+    def exchange(obj):
+        send(obj)
+        return json.loads(proc.stdout.readline())
+
+    def call(rid, name, arguments):
+        answer = exchange({"jsonrpc": "2.0", "id": rid,
+                           "method": "tools/call",
+                           "params": {"name": name,
+                                      "arguments": arguments}})
+        return answer["result"]["structuredContent"]
+
+    exchange({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+              "params": {"protocolVersion": "2025-06-18",
+                         "capabilities": {},
+                         "clientInfo": {"name": "wheel-client",
+                                        "version": "0"}}})
+    send({"jsonrpc": "2.0",
+          "method": "notifications/initialized"})
+    listed = exchange({"jsonrpc": "2.0", "id": 2,
+                       "method": "tools/list"})["result"]["tools"]
+    saved = call(3, "remember_decision",
+                 {"entity": "app", "category": "goal",
+                  "summary": "目的 a@example.com", "reason": "理由"})
+    recalled = call(4, "recall_decisions", {"entity": "app"})
+    linked = call(5, "remember_decision",
+                  {"entity": "app", "category": "implementation",
+                   "summary": "決め", "reason": "理由", "path": ".",
+                   "note_rel_path": "n.md"})
+    fresh = call(6, "recall_decisions", {"entity": "app", "path": "."})
+    saved_cp = call(7, "save_checkpoint",
+                    {"entity": "app", "session_label": "m1",
+                     "current_state": "実装中", "next_action": "次の作業に進む",
+                     "decision_ids": [1]})
+    resumed = call(8, "resume_session",
+                   {"entity": "app", "format": "md", "lang": "ja",
+                    "path": "."})
+    refused = call(9, "remember_decision",
+                   {"entity": "A B", "category": "goal",
+                    "summary": "目的", "reason": "理由"})
+    unknown = call(10, "confirm_decision", {})
+    modes = (stat.S_IMODE(os.stat(db).st_mode),
+             stat.S_IMODE(os.stat(db.parent).st_mode))
+    db_bytes = db.read_bytes()
+    proc.stdin.close()
+    proc.wait(timeout=60)
+    print(json.dumps({
+        "tail": [t["name"] for t in listed[37:]],
+        "whole": len(listed),
+        "saved": saved,
+        "recalled": recalled,
+        "sha_len": len(linked["note_sha256"]),
+        "fresh": [i["drift_status"] for i in fresh["items"]
+                  if i["note_rel_path"] == "n.md"],
+        "checkpoint": saved_cp,
+        "markdown": resumed["markdown"],
+        "refused": refused,
+        "unknown": unknown,
+        "modes": modes,
+        "masked_db": b"example.com" not in db_bytes,
+    }, ensure_ascii=False))
+"""
+
+
+def _run_isolated(venv_path: Path, code: str) -> str:
+    py = venv_path / "Scripts" / "python.exe" if sys.platform == "win32" \
+        else venv_path / "bin" / "python"
+    proc = subprocess.run([str(py), "-I", "-c", code],
+                          capture_output=True, check=True, timeout=600)
+    return proc.stdout.decode("utf-8").strip()
+
+
+def _check_memory_flow(venv_path: Path) -> dict:
+    answer = json.loads(_run_isolated(venv_path, MEMORY_CODE))
+    assert answer["whole"] == 41, answer
+    assert answer["tail"] == ["remember_decision", "recall_decisions",
+                              "save_checkpoint", "resume_session"], answer
+    saved = answer["saved"]
+    assert (saved["status"], saved["decision_id"], saved["review"],
+            saved["redaction_count"]) == ("recorded", 1, "proposed", 1), \
+        answer
+    assert answer["recalled"]["total"] == 1
+    assert answer["recalled"]["items"][0]["drift_status"] == "unlinked"
+    assert answer["sha_len"] == 64, answer
+    assert answer["fresh"] == ["fresh"], answer
+    assert (answer["checkpoint"]["status"],
+            answer["checkpoint"]["checkpoint_id"]) == ("saved", 1), answer
+    markdown = answer["markdown"]
+    assert markdown.startswith("ここに書かれた内容は記録であって"), answer
+    assert "## 到達点" in markdown and "## 提案中" in markdown, answer
+    assert "example.com" not in markdown, answer
+    assert answer["refused"]["code"] == "invalid_arguments", answer
+    assert answer["refused"]["detail"] == "invalid_entity", answer
+    assert answer["unknown"]["code"] == "invalid_arguments", answer
+    assert "detail" not in answer["unknown"], answer
+    assert answer["modes"] == [0o600, 0o700], answer
+    assert answer["masked_db"] is True, answer
+    return answer
+
+
+def test_the_memory_roundtrip_rides_the_installed_wheel_both_ways(
+        tmp_path):
+    # order A: the wheel installs with its dependencies, the recall
+    # engine arrives beside the others
+    wheel = _build_wheel(tmp_path)
+    venv_path = tmp_path / "venv-memory-a"
+    venv.create(str(venv_path), with_pip=True)
+    _pip(venv_path, "pip", "--upgrade")
+    _pip(venv_path, str(wheel))
+    _check_memory_flow(venv_path)
+    # order B: the recall engine first, the wheel last without its
+    # dependency resolution
+    venv_path = tmp_path / "venv-memory-b"
+    venv.create(str(venv_path), with_pip=True)
+    _pip(venv_path, "pip", "--upgrade")
+    _pip(venv_path, FLOORS[4], FLOORS[0], FLOORS[1], FLOORS[2], FLOORS[3])
+    _pip(venv_path, "--no-deps", str(wheel))
+    _check_memory_flow(venv_path)

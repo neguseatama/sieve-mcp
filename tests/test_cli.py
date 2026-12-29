@@ -26,10 +26,10 @@ def test_mct10_self_check_exits_zero():
 def test_mct10_self_check_contract_forms():
     from sieve_mcp_server import selfcheck
     # the difference form answers 1, the broken form answers 2
-    def run_diff():
+    def run_diff(memory_db=None):
         raise selfcheck._Difference(["one difference"])
 
-    def run_broken():
+    def run_broken(memory_db=None):
         raise RuntimeError("broken")
 
     orig = selfcheck._run

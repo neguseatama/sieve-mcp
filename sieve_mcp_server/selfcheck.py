@@ -1,8 +1,8 @@
 """The ``--self-check`` auxiliary command: the whole flow in one
-process - the protocol handshake, the tool list, the thirty-six tools
-over bundled samples, and the standard error forms - with the exit
-contract 0 (all matched) / 1 (a difference) / 2 (the check could not
-run)."""
+process - the protocol handshake, the tool list, the established tools
+over bundled samples, the memory roundtrip over one temporary database,
+and the standard error forms - with the exit contract 0 (all matched)
+/ 1 (a difference) / 2 (the check could not run)."""
 
 import hashlib
 import json
@@ -13,6 +13,8 @@ import sys
 import tempfile
 import zlib
 from pathlib import Path
+
+import sieve_recall
 
 from . import __version__
 from .errors import StartupError
@@ -98,12 +100,17 @@ class _Difference(Exception):
 
 class _Runner:
     """The in-process protocol runner: requests go through the real
-    ``handle_line``, the answers land in one scratch file."""
+    ``handle_line``, the answers land in one scratch file.  The memory
+    layer rides only when a memory database rides the check."""
 
-    def __init__(self, spaces):
+    def __init__(self, spaces, memory_db=None):
         self.spaces = spaces
         from .tools import ToolLayer
         self.layer = ToolLayer(spaces)
+        self.memory_layer = None
+        if memory_db is not None:
+            from .memory import MemoryLayer
+            self.memory_layer = MemoryLayer(spaces, memory_db)
         self._fh = tempfile.TemporaryFile("w+b")
         self.channel = Channel(self._fh.fileno())
         self.checks = 0
@@ -111,11 +118,11 @@ class _Runner:
 
     def request(self, obj) -> dict:
         line = json.dumps(obj, ensure_ascii=False).encode("utf-8") + b"\n"
-        handle_line(line, self.channel, self.layer)
+        handle_line(line, self.channel, self.layer, self.memory_layer)
         return self._read_one()
 
     def raw_request(self, raw: bytes) -> dict:
-        handle_line(raw, self.channel, self.layer)
+        handle_line(raw, self.channel, self.layer, self.memory_layer)
         return self._read_one()
 
     def _read_one(self) -> dict:
@@ -3718,7 +3725,163 @@ def _run_search_view_checks(runner) -> None:
                   "the definition tools changed the originals")
 
 
-def _run() -> tuple:
+def _build_memory_fixture(base: Path) -> tuple:
+    """The sample the memory roundtrip rides: one note folder with one
+    note, and one output folder - the memory database file joins them
+    (the engine creates the file and its parent folder on the first
+    connect)."""
+    root = base / "memory-root"
+    root.mkdir()
+    (root / "note.md").write_text("# note\n\nbody\n", encoding="utf-8")
+    out = base / "memory-out"
+    out.mkdir()
+    return root, out
+
+
+def _run_memory_checks(runner) -> None:
+    """The memory roundtrip: the save, the recall, the arrival point
+    and the resume ride one memory database through the same requests
+    a client sends - the reply words, the masking count, the note
+    digest and the Markdown bytes are checked against the engine's own
+    answers.  The caller is the check's own client, so the records
+    stay proposed."""
+    # the initialize handshake names the client, the record rides it
+    runner.request({
+        "jsonrpc": "2.0", "id": 1, "method": "initialize",
+        "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                   "clientInfo": {"name": "self-check", "version": "0"}},
+    })
+    runner.request({"jsonrpc": "2.0", "id": 90,
+                    "method": "notifications/initialized"})
+    runner.expect(runner.memory_layer.source_client == "self-check",
+                  "initialize: the client name did not reach the "
+                  "memory layer")
+
+    def call(rid, name, arguments):
+        return runner.request({"jsonrpc": "2.0", "id": rid,
+                               "method": "tools/call",
+                               "params": {"name": name,
+                                          "arguments": arguments}})
+
+    def body(rid, name, arguments):
+        return (call(rid, name, arguments).get("result")
+                or {}).get("structuredContent") or {}
+
+    first = call(2, "remember_decision",
+                 {"entity": "app", "category": "goal",
+                  "summary": "目的 a@example.com", "reason": "理由"})
+    saved = (first.get("result") or {}).get("structuredContent") or {}
+    runner.expect(saved.get("status") == "recorded"
+                  and saved.get("decision_id") == 1
+                  and saved.get("review") == "proposed"
+                  and saved.get("redaction_count") == 1,
+                  "remember_decision: the masked save does not match "
+                  "the engine's answer")
+    runner.expect("example.com" not in json.dumps(first,
+                                                  ensure_ascii=False),
+                  "remember_decision: the masked value leaked into the "
+                  "reply")
+    db_bytes = Path(runner.memory_layer.db).read_bytes()
+    runner.expect(b"example.com" not in db_bytes,
+                  "remember_decision: the masked value leaked into the "
+                  "database")
+
+    listed = body(3, "recall_decisions", {"entity": "app"})
+    items = listed.get("items") or []
+    runner.expect(listed.get("total") == 1 and len(items) == 1
+                  and items[0].get("review") == "proposed"
+                  and items[0].get("drift_status") == "unlinked",
+                  "recall_decisions: the first listing does not match "
+                  "the sample")
+
+    linked = body(4, "remember_decision",
+                  {"entity": "app", "category": "implementation",
+                   "summary": "決め", "reason": "理由", "path": ".",
+                   "note_rel_path": "note.md"})
+    runner.expect(len(linked.get("note_sha256") or "") == 64,
+                  "remember_decision: the note digest does not ride")
+    fresh = body(5, "recall_decisions",
+                 {"entity": "app", "path": "."})
+    rows = [row for row in (fresh.get("items") or [])
+            if row.get("note_rel_path") == "note.md"]
+    runner.expect(rows and rows[0].get("drift_status") == "fresh",
+                  "recall_decisions: the linked note does not answer "
+                  "fresh")
+
+    check = body(6, "save_checkpoint",
+                 {"entity": "app", "session_label": "m1",
+                  "current_state": "実装中", "next_action": "次の作業に進む",
+                  "decision_ids": [1]})
+    runner.expect(check.get("status") == "saved"
+                  and check.get("checkpoint_id") == 1,
+                  "save_checkpoint: the arrival point does not match "
+                  "the sample")
+
+    resumed = body(7, "resume_session",
+                   {"entity": "app", "format": "md", "lang": "ja",
+                    "path": "."})
+    markdown = resumed.get("markdown") or ""
+    engine_md = sieve_recall.render_resume_md(
+        sieve_recall.resume_session(runner.memory_layer.db, "app",
+                                    root=runner.spaces.roots[0]), "ja")
+    runner.expect(markdown.startswith(sieve_recall.RESUME_NOTICE),
+                  "resume_session: the Markdown does not start with "
+                  "the fixed notice")
+    runner.expect("## 到達点" in markdown and "## 提案中" in markdown,
+                  "resume_session: the Markdown headings do not match "
+                  "the sample")
+    runner.expect(markdown == engine_md,
+                  "resume_session: the Markdown does not match the "
+                  "engine's own render")
+
+    hidden = body(8, "remember_decision",
+                  {"entity": "app", "category": "caveat",
+                   "summary": "a\n# 見出し\n- b", "reason": "理由"})
+    runner.expect(hidden.get("status") == "recorded",
+                  "remember_decision: the heading-shaped record does "
+                  "not save")
+    again = body(9, "resume_session",
+                 {"entity": "app", "format": "md", "lang": "ja",
+                  "path": "."})
+    bad = [ln for ln in (again.get("markdown") or "").splitlines()
+           if ln.startswith("# ")]
+    runner.expect(bad == [],
+                  "resume_session: a record body opened a Markdown "
+                  "heading line")
+
+    # the refusals ride the engine's own words in the detail field,
+    # and the human-only operations stay unknown tools
+    bad_entity = body(10, "remember_decision",
+                      {"entity": "A B", "category": "goal",
+                       "summary": "目的", "reason": "理由"})
+    runner.expect(bad_entity.get("ok") is False
+                  and bad_entity.get("code") == "invalid_arguments"
+                  and bad_entity.get("detail") == "invalid_entity",
+                  "remember_decision: the bad entity does not answer "
+                  "the engine's word")
+    long_call = body(11, "remember_decision",
+                     {"entity": "app", "category": "goal",
+                      "summary": "あ" * 401, "reason": "理由"})
+    runner.expect(long_call.get("code") == "invalid_arguments"
+                  and long_call.get("detail") == "too_long",
+                  "remember_decision: the long summary does not answer "
+                  "the engine's word")
+    bad_path = body(12, "remember_decision",
+                    {"entity": "app", "category": "goal",
+                     "summary": "目的", "reason": "理由", "path": "../x"})
+    runner.expect(bad_path.get("code") == "path_not_allowed",
+                  "remember_decision: the outside path does not answer "
+                  "the closed word")
+    for rid, name in ((13, "confirm_decision"), (14, "forget_decision"),
+                      (15, "set_checkpoint_status")):
+        refused = body(rid, name, {})
+        runner.expect(refused.get("code") == "invalid_arguments"
+                      and "detail" not in refused,
+                      "%s: the human-only operation is not an unknown "
+                      "tool" % name)
+
+
+def _run(memory_db=None) -> tuple:
     runner = None
     try:
         with tempfile.TemporaryDirectory(prefix="sieve-mcp-selfcheck-") as td:
@@ -4297,26 +4460,52 @@ def _run() -> tuple:
                 search_view_runner.close()
             if search_view_runner.problems:
                 raise _Difference(search_view_runner.problems)
+
+            # the memory roundtrip rides its own sample root and one
+            # memory database file (the given one, or a temporary one
+            # beside the samples), so the established checks above
+            # keep theirs
+            memory_root, memory_out = _build_memory_fixture(base)
+            memory_runner = _Runner(
+                Spaces([str(memory_root)], str(memory_out)),
+                memory_db=(memory_db if memory_db is not None
+                           else base / "memory" / "memory.db"))
+            try:
+                _run_memory_checks(memory_runner)
+            finally:
+                memory_runner.close()
+            if memory_runner.problems:
+                raise _Difference(memory_runner.problems)
             return (runner.checks + notes_runner.checks
                     + submissions_runner.checks + probe_runner.checks
                     + pdf_runner.checks + mask_runner.checks
                     + version_runner.checks + diagram_runner.checks
                     + canvas_runner.checks + graph_runner.checks
                     + calendar_runner.checks + tasks_runner.checks
-                    + search_view_runner.checks,
+                    + search_view_runner.checks
+                    + memory_runner.checks,
                     first_dir)
     finally:
         if runner is not None:
             runner.close()
 
 
-def run_self_check() -> int:
+def run_self_check(memory_db=None) -> int:
+    """The whole flow in one process.  The memory roundtrip rides a
+    temporary database file when no path was given, and the given file
+    when one was."""
+    if memory_db is None:
+        try:
+            td = tempfile.TemporaryDirectory(prefix="sieve-mcp-memory-")
+            memory_db = Path(td.name) / "memory.db"
+        except OSError:
+            memory_db = None
     try:
         try:
             sys.stdout.reconfigure(encoding="utf-8")
         except AttributeError:
             pass
-        checks, _first_dir = _run()
+        checks, _first_dir = _run(memory_db=memory_db)
         print(json.dumps({"self-check": "ok", "checks": checks},
                          ensure_ascii=False))
         return 0

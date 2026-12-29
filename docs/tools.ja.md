@@ -7,9 +7,11 @@
 ほうを直す。
 
 サーバーは `sieve-mcp-server --root DIR --out DIR` で起動する。道具は
-root の中だけを読み、出力フォルダの下だけに書く。応答は
-`structuredContent` に乗り、同じ中身の JSON が `content` にも 1 つの
-テキストとして乗る。
+root の中だけを読み、出力フォルダの下だけに書く。`--memory-db PATH` を
+足すと一覧は 37 から 41 に増える。4 つの記憶の道具が、AI の判断と作業の
+到達点を 1 つの SQLite ファイルに書く。サーバーが書く場所としては、
+出力フォルダの外でただ一つの場所。応答は `structuredContent` に乗り、
+同じ中身の JSON が `content` にも 1 つのテキストとして乗る。
 
 ## 断り
 
@@ -442,3 +444,47 @@ vault またはフォルダの `.canvas` ファイルを、何も書かずに一
 - 呼び出し例:
 
     {"due_month": "2026-12", "path": "tk"}
+
+## remember_decision
+
+判断を 1 件、記憶のデータベースに保存する。要約と理由は エンジンの覆いの管を通り、応答は状態の語と判断の番号と 確認の語と数だけ。呼ぶのは AI なので、記録は人が sieve-recall CLI で確認するまで提案中のまま。
+
+- 引数: `entity`（必須）・`category`（必須）・`summary`（必須）・`reason`（必須）・`path`（省略可）・`note_rel_path`（省略可）・`supersedes_id`（省略可）・`receipt_run_id`（省略可）・`receipt_digest`（省略可）
+- 応答の鍵: `decision_id`・`hidden_removed`・`note_sha256`・`redaction_count`・`review`・`status`
+- 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
+- 呼び出し例:
+
+    {"category": "goal", "entity": "app", "reason": "理由", "summary": "目的"}
+
+## recall_decisions
+
+ある実体の判断を、何も書かずに一覧する。項目ごとに エンジン自身の欄が乗る（種類・覆われた要約と理由・確認の語・ノートの相対パス・変更検知の語・置き換えの鎖）。新しい番号 から並ぶ。
+
+- 引数: `entity`（必須）・`query`（省略可）・`category`（省略可）・`include_superseded`（省略可）・`limit`（省略可）・`path`（省略可）
+- 応答の鍵: `items`・`total`
+- 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
+- 呼び出し例:
+
+    {"entity": "app"}
+
+## save_checkpoint
+
+作業の到達点を 1 件、記憶のデータベースに保存する。現状と 次の手はエンジンの覆いの管を通り、選んだ判断が到達点に 結ばれる。応答は状態の語と到達点の番号と数だけ。
+
+- 引数: `entity`（必須）・`session_label`（必須）・`current_state`（必須）・`next_action`（必須）・`path`（省略可）・`prompt_note_path`（省略可）・`pack_template_name`（省略可）・`decision_ids`（省略可）・`close_previous`（省略可）・`receipt_run_id`（省略可）・`receipt_digest`（省略可）
+- 応答の鍵: `checkpoint_id`・`hidden_removed`・`prompt_sha256`・`redaction_count`・`status`
+- 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
+- 呼び出し例:
+
+    {"current_state": "状態", "entity": "app", "next_action": "次", "session_label": "m1"}
+
+## resume_session
+
+ある実体の開いた到達点と、そこに結ばれた判断を答える。新しいセッションで作業の続きを受け取るための呼び出し。json の形はエンジンの答え（固定の注意文つき）をそのまま乗せ、md の形はエンジンの描画が書く、貼り付けられる Markdown を 乗せる。
+
+- 引数: `entity`（必須）・`session_label`（省略可）・`path`（省略可）・`lang`（省略可）・`format`（省略可）
+- 応答の鍵: `active_decisions`・`checkpoint`・`notice`・`status`
+- 断り: `invalid_arguments`
+- 呼び出し例:
+
+    {"entity": "app"}

@@ -36,7 +36,8 @@ NEW_TOOLS = ("observe_vault", "export_notes",
 PAGE_TOOLS = ("rearrange_pdf", "ocr_pages")
 CLI_FLAGS = {"--root", "--out", "--numbered-names", "--self-check",
              "--print-config", "--max-read-chars", "--max-file-bytes",
-             "--max-files"}
+             "--max-files", "--memory-db", "--memory-db PATH", ".mcpb",
+             "sieve-recall>=0.2.0,<1"}
 NAME_PATTERNS = (
     re.compile(r"^\d{4}(\.[A-Za-z0-9]+)*$"),     # the numbered forms
     re.compile(r"^[A-Za-z0-9]+\.(md|html|txt|csv|png|epub|canvas)$"),
@@ -187,10 +188,14 @@ def _probe_words() -> set:
 
 
 def _registry_of(unpacked: Path) -> dict:
+    # the shipped registry: the established tools plus the memory
+    # tools the wheel carries for the --memory-db starts
     code = ("import json, sieve_mcp_server.protocol as p;"
+            "from sieve_mcp_server.memory import MEMORY_TOOL_DEFS;"
             "print(json.dumps({"
-            "'names': [t['name'] for t in p.TOOL_DEFS],"
-            "'schemas': p._TOOL_SCHEMAS}))")
+            "'names': [t['name'] for t in p.TOOL_DEFS + MEMORY_TOOL_DEFS],"
+            "'schemas': dict(p._TOOL_SCHEMAS, **{d['name']: "
+            "d['inputSchema'] for d in MEMORY_TOOL_DEFS})}))")
     env = dict(PYTHONPATH=str(unpacked))
     out = subprocess.run([sys.executable, "-c", code], env=env,
                          capture_output=True, check=True,
@@ -627,25 +632,28 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     sdist_registry = _registry_of(_unpacked_sdist(tmp_path))
     assert sdist_registry["names"] == registry["names"]
     assert sdist_registry["schemas"] == registry["schemas"]
-    # the registry's tail carries the counts tool after the calendar
-    # render, the graph render and the four definition tools, the
-    # additions before them stay in their own order
-    assert registry["names"][-7:-3] == ["list_searches", "run_search",
-                                        "list_views", "export_view"]
-    assert registry["names"][-3] == "render_graph"
-    assert registry["names"][-2] == "render_calendar"
-    assert registry["names"][-1] == "count_tasks"
-    assert registry["names"][-9:-7] == ["list_canvases",
-                                        "render_canvas"]
-    assert registry["names"][-11:-9] == ["list_diagrams",
-                                         "render_diagram"]
-    assert registry["names"][-16:-11] == ["diff_versions",
+    # the registry's tail carries the four memory tools after the
+    # counts tool, the calendar render, the graph render and the four
+    # definition tools, the additions before them stay in their own
+    # order
+    assert registry["names"][-11:-7] == ["list_searches", "run_search",
+                                         "list_views", "export_view"]
+    assert registry["names"][-7] == "render_graph"
+    assert registry["names"][-6] == "render_calendar"
+    assert registry["names"][-5] == "count_tasks"
+    from sieve_mcp_server.memory import MEMORY_TOOL_NAMES
+    assert registry["names"][-4:] == list(MEMORY_TOOL_NAMES)
+    assert registry["names"][-13:-11] == ["list_canvases",
+                                          "render_canvas"]
+    assert registry["names"][-15:-13] == ["list_diagrams",
+                                          "render_diagram"]
+    assert registry["names"][-20:-15] == ["diff_versions",
                                           "link_tables",
                                           "list_properties",
                                           "observe_properties",
                                           "edit_properties"]
-    assert registry["names"][-20:-18] == list(PAGE_TOOLS)
-    assert registry["names"][:-20][-7:] == list(NEW_TOOLS[:7])
+    assert registry["names"][-24:-22] == list(PAGE_TOOLS)
+    assert registry["names"][:-24][-7:] == list(NEW_TOOLS[:7])
     schemas = registry["schemas"]
     live_keys = _live_reply_keys(tmp_path)
     engine_words = set(sieve_notes.DIAGNOSE_CHECKS) \
@@ -700,9 +708,10 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     text = _section_text(tmp_path)
     tokens = set(re.findall(r"`([^`]+)`", text))
     # the newest section names the newest additions
-    assert {"count_tasks", "tasks", "calendar_tasks", "calendar",
-            "handoff/calendar.svg", "due_month",
-            "sieve-notes>=0.41.0,<1"} <= tokens
+    assert {"--memory-db", "remember_decision", "recall_decisions",
+            "save_checkpoint", "resume_session", ".mcpb",
+            "--print-config", "sieve-recall>=0.2.0,<1",
+            "--self-check"} <= tokens
     # the previous release's section keeps naming its additions
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     changelog_tokens = set(re.findall(r"`([^`]+)`", changelog))

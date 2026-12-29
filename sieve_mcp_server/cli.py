@@ -1,11 +1,12 @@
-"""The command line: the roots and the output folder, the limits, and
-the two auxiliary commands (``--self-check`` and ``--print-config``)."""
+"""The command line: the roots, the output folder and the memory
+database, the limits, and the two auxiliary commands (``--self-check``
+and ``--print-config``)."""
 
 import argparse
 import sys
 
 from . import __version__
-from .paths import Spaces
+from .paths import Spaces, resolve_memory_db
 from .protocol import serve
 from .errors import StartupError
 
@@ -35,6 +36,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-files", type=int, default=MAX_FILES_DEFAULT,
                         metavar="N",
                         help="the per-run file count cap (default 512)")
+    parser.add_argument("--memory-db", metavar="PATH",
+                        help="the memory database file the four memory "
+                             "tools write (optional; the memory tools "
+                             "stay out without it)")
     parser.add_argument("--numbered-names", action="store_true",
                         help="replace the file names in the replies with "
                              "sequential numbers (the mapping rides each "
@@ -52,14 +57,15 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if args.self_check:
         from .selfcheck import run_self_check
-        return run_self_check()
+        return run_self_check(memory_db=args.memory_db or None)
     if args.print_config:
         from .printconfig import print_config
         if not args.root or not args.out:
             parser.print_usage(sys.stderr)
             return 2
         return print_config(args.root, args.out,
-                            numbered_names=args.numbered_names)
+                            numbered_names=args.numbered_names,
+                            memory_db=args.memory_db or None)
     if not args.root or not args.out:
         parser.print_usage(sys.stderr)
         return 2
@@ -82,7 +88,21 @@ def main(argv=None) -> int:
         print("  the output folder (--out): %s" % args.out,
               file=sys.stderr)
         return 2
-    return serve(spaces)
+    # the memory database: the third area, refused inside the two
+    # folders at startup, the received value riding the report
+    memory_db = None
+    if args.memory_db and args.memory_db.strip():
+        try:
+            memory_db = resolve_memory_db(args.memory_db, spaces)
+        except StartupError as e:
+            print("sieve-mcp-server: the startup options are invalid - "
+                  "the memory database must sit outside the roots and "
+                  "the output folder.", file=sys.stderr)
+            print("  reason: %s" % e, file=sys.stderr)
+            print("  the memory database (--memory-db): %s"
+                  % args.memory_db, file=sys.stderr)
+            return 2
+    return serve(spaces, memory_db=memory_db)
 
 
 __all__ = ["main", "build_parser", "MAX_READ_CHARS_CAP",

@@ -1,15 +1,16 @@
-"""The startup spaces (the roots and the output folder) and the tool
-argument path resolution.
+"""The startup spaces (the roots, the output folder and the memory
+database) and the tool argument path resolution.
 
-The server knows two areas only: the roots (the data the tools may
-read) and the output folder (the only place anything is written).  The
-two areas must not contain each other - the check runs at startup and
-exits with code 2, and the report names the reason and the received
-values.  A leading tilde in a received folder resolves against the
-home folder before the checks.  Tool path arguments resolve inside one
-area, never through ``..`` and never through a symbolic link (the link
-check walks every component below the area root).  Special files (fifo,
-socket, device) never pass.
+The server knows three areas: the roots (the data the tools may read),
+the output folder (the only place the run tools write) and the memory
+database file (the one file the memory tools write).  The areas must
+not contain each other - the check runs at startup and exits with code
+2, and the report names the reason and the received values.  A leading
+tilde in a received folder resolves against the home folder before the
+checks.  Tool path arguments resolve inside one area, never through
+``..`` and never through a symbolic link (the link check walks every
+component below the area root).  Special files (fifo, socket, device)
+never pass.
 """
 
 import os
@@ -234,6 +235,25 @@ def resolve_any(raw, spaces, need="dir") -> tuple:
             raise
         real, base, rel = _resolve_relative(raw, spaces.roots)
     return _finish(real, base, rel, need)
+
+
+def resolve_memory_db(raw_value, spaces) -> Path:
+    """The memory database file: the third area of the server.  The
+    file must not sit inside a root or inside the output folder - the
+    check runs at startup and exits with code 2, the same way the two
+    folders report their placement, and the report names the received
+    value.  The file itself may be missing: the engine creates it on
+    the first connect (the parent folder 0700, the file 0600)."""
+    p = Path(raw_value).expanduser()
+    real = p.resolve()
+    for r in spaces.roots:
+        if _is_within(real, r):
+            raise StartupError(
+                "the memory database sits inside an allowed folder")
+    if _is_within(real, spaces.out):
+        raise StartupError(
+            "the memory database sits inside the output folder")
+    return real
 
 
 def under_handoff(rel_posix: str) -> bool:

@@ -48,8 +48,11 @@ requires-python = ">=3.10"
 # kinds ride.  The 1.8.0 Referee floor is the release whose diff lane
 # the version comparison calls, whose document readers carry the Word
 # and the ODF documents beside the text kinds, and whose html report
-# the `html` switch writes
-dependencies = ["sieve-notes>=0.41.0,<1", "sieve-tray>=2.37.0,<3", "sieve-probe>=0.6.0,<1", "sieve-referee>=1.8.0,<2"]
+# the `html` switch writes.  The memory tools ride the 0.2.0 Recall
+# release: the one whose four operations the tools call, whose closed
+# error words the replies carry in the detail field, and whose
+# Markdown renderer the resume tool calls
+dependencies = ["sieve-notes>=0.41.0,<1", "sieve-tray>=2.37.0,<3", "sieve-probe>=0.6.0,<1", "sieve-referee>=1.8.0,<2", "sieve-recall>=0.2.0,<1"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
