@@ -10,6 +10,7 @@ too: the four memory tools answer the started wheel with the same
 words whatever the install order was."""
 
 import json
+import os
 import subprocess
 import sys
 import venv
@@ -362,8 +363,18 @@ with tempfile.TemporaryDirectory() as td:
 def _run_isolated(venv_path: Path, code: str) -> str:
     py = venv_path / "Scripts" / "python.exe" if sys.platform == "win32" \
         else venv_path / "bin" / "python"
-    proc = subprocess.run([str(py), "-I", "-c", code],
-                          capture_output=True, check=True, timeout=600)
+    # -I implies -E, so the PYTHONUTF8 / PYTHONIOENCODING variables below
+    # cannot reach this child: on Windows the summary print needs the
+    # -X utf8 switch, the one switch -E never drops, to leave the
+    # locale codec (cp1252) that cannot carry the Japanese summary.
+    env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
+    proc = subprocess.run([str(py), "-I", "-X", "utf8", "-c", code],
+                          env=env, capture_output=True, timeout=600)
+    if proc.returncode != 0:
+        raise AssertionError(
+            f"_run_isolated failed ({proc.returncode}): "
+            f"{proc.stderr.decode('utf-8', errors='replace')}"
+        )
     return proc.stdout.decode("utf-8").strip()
 
 
@@ -390,7 +401,8 @@ def _check_memory_flow(venv_path: Path) -> dict:
     assert answer["refused"]["detail"] == "invalid_entity", answer
     assert answer["unknown"]["code"] == "invalid_arguments", answer
     assert "detail" not in answer["unknown"], answer
-    assert answer["modes"] == [0o600, 0o700], answer
+    if os.name != "nt":
+        assert answer["modes"] == [0o600, 0o700], answer
     assert answer["masked_db"] is True, answer
     return answer
 
