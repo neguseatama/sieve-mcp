@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.20.0] - 2026-12-29
+
+### Added
+- **The memory tools**: `--memory-db PATH` starts four tools beside
+  the file tools (`remember_decision`, `recall_decisions`,
+  `save_checkpoint`, `resume_session`) that write the AI's decisions
+  and the session checkpoints into one SQLite file kept outside the
+  roots and the output folder, and the resume answers the engine's
+  JSON or the paste-ready Markdown the engine renders.
+- The `.mcpb` installer asks for the memory database file (optional,
+  empty keeps the memory tools out), and `--print-config` carries
+  `--memory-db` when it was given.
+
+### Changed
+- The dependency floor adds `sieve-recall>=0.2.0,<1` (the engine the
+  memory tools call).
+- `--self-check` walks the memory roundtrip (save, recall, checkpoint,
+  resume) over one temporary database beside the established checks.
+
 ## [0.19.0] - 2026-12-28
 
 ### Added

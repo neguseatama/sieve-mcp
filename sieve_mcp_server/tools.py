@@ -464,19 +464,24 @@ def _reject_unknown(args, allowed) -> None:
             raise ToolError("invalid_arguments")
 
 
-def _payload_leaks(value, spaces: Spaces) -> bool:
+def _payload_leaks(value, spaces: Spaces, extra_paths=()) -> bool:
     """True when any string in the payload carries one of the areas'
-    absolute paths (raw or POSIX form).  Fail closed."""
+    absolute paths (raw or POSIX form), or one of the extra paths'
+    forms (the memory tools add the database file).  Fail closed."""
     forms = []
     for p in list(spaces.roots) + [spaces.out]:
         forms.append(str(p))
         forms.append(p.as_posix())
+    for p in extra_paths:
+        forms.append(str(p))
+        forms.append(Path(p).as_posix())
     if isinstance(value, str):
         return any(form and form in value for form in forms)
     if isinstance(value, dict):
-        return any(_payload_leaks(v, spaces) for v in value.values())
+        return any(_payload_leaks(v, spaces, extra_paths)
+                   for v in value.values())
     if isinstance(value, (list, tuple)):
-        return any(_payload_leaks(v, spaces) for v in value)
+        return any(_payload_leaks(v, spaces, extra_paths) for v in value)
     return False
 
 

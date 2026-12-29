@@ -35,7 +35,8 @@ BUNDLE_NAME = "sieve-mcp"
 DESCRIPTION = ("Hands local files and note material to AI tools in a "
                "shareable form: checks, masking, clean, diagrams, "
                "canvas, graphs, calendars, task counts, readable "
-               "sites, searches, tables, version comparison.")
+               "sites, searches, tables, version comparison, memory "
+               "handoff.")
 LAUNCHER = """\
 import sys
 
@@ -64,7 +65,8 @@ def build_manifest(version: str) -> dict:
                 "command": "python3",
                 "args": ["${__dirname}/server/server.py",
                          "--root", "${user_config.root}",
-                         "--out", "${user_config.out}"],
+                         "--out", "${user_config.out}",
+                         "--memory-db", "${user_config.memory_db}"],
                 "env": {"PYTHONPATH": "${__dirname}/server/lib"},
                 "platform_overrides": {
                     "win32": {"command": "python"},
@@ -89,6 +91,18 @@ def build_manifest(version: str) -> dict:
                                "from the allowed folder, and neither "
                                "folder may contain the other.",
                 "required": True,
+            },
+            "memory_db": {
+                "type": "file",
+                "title": "Memory database (optional)",
+                "description": "The file the four memory tools write: "
+                               "the AI's decisions and the session "
+                               "checkpoints ride one SQLite file, kept "
+                               "outside the two folders above (the file "
+                               "and its parent folder are created on "
+                               "the first save). Leave it empty to keep "
+                               "the memory tools out.",
+                "required": False,
             },
         },
     }

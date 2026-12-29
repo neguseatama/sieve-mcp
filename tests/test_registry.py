@@ -1,6 +1,6 @@
 """MC-T15 (the ownership line of the README matches the registry
 name), MC-T16 (the server.json file rides the current registry schema
-with one version, not a range) and MC-T17 (the two runtime dependencies
+with one version, not a range) and MC-T17 (the runtime dependencies
 declare upper bounds)."""
 
 import json
@@ -77,5 +77,6 @@ def test_mct17_the_dependencies_declare_upper_bounds():
     assert '"sieve-notes>=0.41.0,<1"' in dep
     assert '"sieve-probe>=0.6.0,<1"' in dep
     assert '"sieve-referee>=1.8.0,<2"' in dep
+    assert '"sieve-recall>=0.2.0,<1"' in dep
     # the runtime side stays the Sieve dependencies without extras
-    assert dep.count('"') == 8, dep
+    assert dep.count('"') == 10, dep

@@ -1250,6 +1250,17 @@ class Channel:
             pass
 
 
+def _client_name(params) -> str:
+    """The client name the initialize handshake carried, cut to the
+    engine's own label cap - empty when no name rode.  The name rides
+    the memory records only, never a reply."""
+    info = params.get("clientInfo") if isinstance(params, dict) else None
+    name = info.get("name") if isinstance(info, dict) else None
+    if not isinstance(name, str) or not name:
+        return ""
+    return name[:100]
+
+
 def tool_call_payload(layer, name, arguments) -> dict:
     """One tools/call: every failure answers with the closed eight
     words and a fixed sentence - the engine's exception text never
@@ -1278,9 +1289,13 @@ def tool_call_result(payload: dict) -> dict:
     return result
 
 
-def handle_line(raw: bytes, channel: Channel, layer) -> None:
+def handle_line(raw: bytes, channel: Channel, layer,
+                memory_layer=None) -> None:
     """One input line: parse, dispatch, answer.  Every malformed form
-    answers with the standard error and the loop continues."""
+    answers with the standard error and the loop continues.  The
+    memory layer rides the calls only when the operator passed
+    ``--memory-db``: without it the four memory names stay unknown
+    tools, and ``tools/list`` keeps the established listing."""
     line = raw
     if line.endswith(b"\n"):
         line = line[:-1]
@@ -1330,6 +1345,8 @@ def handle_line(raw: bytes, channel: Channel, layer) -> None:
             return
         negotiated = (requested if requested in SUPPORTED_PROTOCOL_VERSIONS
                       else LATEST_PROTOCOL_VERSION)
+        if memory_layer is not None:
+            memory_layer.source_client = _client_name(params)
         channel.send_result(request_id, {
             "protocolVersion": negotiated,
             "capabilities": {"tools": {}},
@@ -1341,7 +1358,11 @@ def handle_line(raw: bytes, channel: Channel, layer) -> None:
         channel.send_result(request_id, {})
         return
     if method == "tools/list":
-        channel.send_result(request_id, {"tools": TOOL_DEFS})
+        tools = TOOL_DEFS
+        if memory_layer is not None:
+            from .memory import MEMORY_TOOL_DEFS
+            tools = TOOL_DEFS + MEMORY_TOOL_DEFS
+        channel.send_result(request_id, {"tools": tools})
         return
     if method == "tools/call":
         if not isinstance(params, dict):
@@ -1354,25 +1375,33 @@ def handle_line(raw: bytes, channel: Channel, layer) -> None:
         if (not isinstance(name, str) or not isinstance(arguments, dict)):
             channel.send_error(request_id, INVALID_PARAMS)
             return
-        payload = tool_call_payload(layer, name, arguments)
+        called_layer = layer
+        if memory_layer is not None and memory_layer.handles(name):
+            called_layer = memory_layer
+        payload = tool_call_payload(called_layer, name, arguments)
         channel.send_result(request_id, tool_call_result(payload))
         return
     channel.send_error(request_id, METHOD_NOT_FOUND)
 
 
-def serve(spaces) -> int:
+def serve(spaces, memory_db=None) -> int:
     """The byte loop: reserved output channel, byte reads, one request
-    at a time."""
+    at a time.  The memory layer rides only when the operator passed
+    ``--memory-db`` - without it the server behaves as it always did."""
     channel = Channel(os.dup(1))
     from .tools import ToolLayer
     layer = ToolLayer(spaces)
+    memory_layer = None
+    if memory_db is not None:
+        from .memory import MemoryLayer
+        memory_layer = MemoryLayer(spaces, memory_db)
     try:
         while True:
             line = sys.stdin.buffer.readline()
             if not line:
                 break
             try:
-                handle_line(line, channel, layer)
+                handle_line(line, channel, layer, memory_layer)
             except OSError:
                 raise
             except Exception:  # noqa: BLE001 - one request cannot end

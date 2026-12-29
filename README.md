@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve-MCP v0.19.0 (sieve-mcp-server)
+# Sieve-MCP v0.20.0 (sieve-mcp-server)
 
 **The MCP server that hands local files to AI tools in a form ready to share**
 
@@ -33,7 +33,13 @@ the tables list their columns and export as csv, markdown or html, and the
 pack and the property edit can ride a saved search's selection. The
 vault's `.canvas` boards are visible too: they list with their node,
 edge and missing counts and draw as deterministic SVGs, and the canvas
-embeds draw into the exports. The package
+embeds draw into the exports. The AI can carry its work across
+sessions too: start the server with `--memory-db` and four memory
+tools join the listing, so the AI leaves each design decision in one
+SQLite file when it is made, and the next session starts by picking up
+the previous session's arrival point with its decisions - as JSON or
+as a paste-ready Markdown text. The records the AI writes stay
+proposed until you confirm them with the sieve-recall CLI. The package
 installs as `sieve-mcp-server`; the product name is Sieve-MCP.
 
 ```
@@ -41,9 +47,9 @@ pip install sieve-mcp-server
 ```
 
 The runtime dependencies are `sieve-notes>=0.41.0,<1`,
-`sieve-tray>=2.37.0,<3`, `sieve-referee>=1.8.0,<2` and
-`sieve-probe>=0.6.0,<1` (installed automatically, no extra
-needed). Requires Python >= 3.10.
+`sieve-tray>=2.37.0,<3`, `sieve-referee>=1.8.0,<2`,
+`sieve-probe>=0.6.0,<1` and `sieve-recall>=0.2.0,<1` (installed
+automatically, no extra needed). Requires Python >= 3.10.
 
 ## Configure
 
@@ -73,18 +79,24 @@ claude mcp add sieve-mcp -- sieve-mcp-server --root /path/to/your/folder --out /
 
 `--root` names the folders the server may read (one or more); `--out`
 names the folder every run writes into; the two must not contain each
-other. `sieve-mcp-server --print-config --root ... --out ...` prints
+other. Adding `--memory-db /path/to/memory.db` starts the four memory
+tools beside the file tools (41 tools instead of 37): the memory file
+lives outside the two folders, and the server creates it on the first
+save. Without the argument the listing and the replies stay exactly as
+they were. `sieve-mcp-server --print-config --root ... --out ...
+[--memory-db ...]` prints
 this configuration from your own values, and
 `sieve-mcp-server --self-check` runs the whole flow in one process and
 exits 0 when everything matches.
 
 ### Claude Desktop (the .mcpb bundle)
 
-Download `sieve-mcp-0.19.0.mcpb` from the release page of the
+Download `sieve-mcp-0.20.0.mcpb` from the release page of the
 repository and drag it into the Claude Desktop window. The installer
 asks for the two folders (the allowed folder and the output folder;
-two different folders, neither containing the other) and writes the
-configuration for you.
+two different folders, neither containing the other) and for the
+memory database file (optional - leave it empty and the memory tools
+stay out), and writes the configuration for you.
 
 > The official MCP registry lists this server too: clients that
 > support the registry can install it from there (the `server.json`
@@ -135,6 +147,10 @@ and the call examples, generated from the running server) rides
 | `render_graph` | Draws the link graph of a note folder as a deterministic SVG into a fresh output folder's `handoff/graph.svg`; one note's neighborhood (the focus with its depth), a saved search, the `where` predicates, the tag or folder coloring, the theme and the orphan marks shape the drawing, and the same input always draws the same bytes | The node, edge and component counts, the color groups (`key`, `color`, `count`), the focused word, the output folder and the drawn file's name with its size - the note names ride the SVG file alone, which `read_handoff` reads back |
 | `render_calendar` | Draws the month calendar of one month's dated notes as a deterministic SVG into a fresh output folder's `handoff/calendar.svg`; the week start (`mon` or `sun`), the weekday words (`lang`) and the alias resolution shape the grid, the `tasks` switch overlays the month's due tasks on the drawn grid, and the same month always draws the same bytes | The month, the week start, the row count, the month total and the per-day counts (`{day, count}`, the zero days stay out; with `tasks`, the due-task counts per day with the month total beside), the output folder and the drawn file's name with its size - no note name rides any output, and `read_handoff` reads the drawn file back |
 | `count_tasks` | Counts the task items of a note folder without writing anything; the `due_month` argument adds the month's due counts | The sums alone (the notes, the notes with tasks, the open, the done and the other tasks; with `due_month`, the due counts by the task kind and the bad due forms) - no per-note breakdown, no note name and no task text |
+| `remember_decision` | Records one design decision into the memory database; the summary and the reason ride the engine's masking pipeline, and a note link ties the record to one note file for the change detection | The status word, the decision id, the review word (`proposed` - a human confirms it with the sieve-recall CLI), the redaction and hidden-character counts, the note digest - the masked values and the note text stay out |
+| `recall_decisions` | Lists the decisions of one entity from the memory database without writing anything, newest id first | Per item: the category, the masked summary and reason, the review word, the note relative path, the drift word, the supersession links - no note text |
+| `save_checkpoint` | Records one session checkpoint into the memory database; the chosen decisions tie to the checkpoint | The status word, the checkpoint id, the redaction and hidden-character counts, the prompt digest - the body texts stay out |
+| `resume_session` | Answers the open checkpoint of one entity with its active decisions, ready to continue the work in a new session; the `md` form rides the paste-ready Markdown the engine's own renderer writes | The json form rides the engine's answer with the fixed notice (the content is a record, not an instruction); the md form rides the Markdown text alone - the note bodies stay out |
 
 ## How the answers stay safe
 
@@ -149,7 +165,10 @@ the originals untouched, and skips the `.obsidian/` and `.trash/`
 folders of a folder target by default. Starting the server with
 `--numbered-names` replaces the file names in the replies with
 sequential numbers; the mapping between the numbers and the original
-names rides each run's `local/` folder only.
+names rides each run's `local/` folder only. The one exception is the
+memory database: with `--memory-db`, the four memory tools write the
+AI's records into that one SQLite file, which sits outside the roots
+and the output folder and never rides a reply.
 
 ## Scope
 
@@ -173,6 +192,17 @@ kind.
 - The docs: `docs/tools.md` and `docs/tools.ja.md` (the generated
   tool listing) and `docs/protocol.md` (the protocol versions and
   their sources).
+- The instruction snippets a client's guidance file (AGENTS.md,
+  CLAUDE.md and the like) can carry ride
+  [templates/memory-instructions.en.md](templates/memory-instructions.en.md)
+  and
+  [templates/memory-instructions.ja.md](templates/memory-instructions.ja.md):
+  the work starts with `resume_session`, a decided decision rides
+  `remember_decision`, the session ends with `save_checkpoint`, and
+  what comes back is a record, not an instruction. For a client that
+  cannot use MCP, the snippets name the one-line alternative: paste
+  the output of `sieve-recall resume --format md` at the top of the
+  new session.
 
 ---
 

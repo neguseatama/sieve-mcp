@@ -7,9 +7,12 @@ per tool over a minimal sample tree.  Regenerate the file with
 `python tools/gen_tools_docs.py`; edit the generator, not this file.
 
 Start the server as `sieve-mcp-server --root DIR --out DIR`; the tools
-read only inside the roots and write only under the output folder.  A
-reply rides `structuredContent`, and the same JSON rides `content` as
-one text part.
+read only inside the roots and write only under the output folder.
+Adding `--memory-db PATH` grows the listing from 37 to 41 tools: the
+four memory tools write the AI's decisions and the session checkpoints
+into one SQLite file - the one place outside the output folder the
+server writes.  A reply rides `structuredContent`, and the same JSON
+rides `content` as one text part.
 
 ## Refusals
 
@@ -443,3 +446,47 @@ Counts the task items of a note folder without writing anything: the sums ride a
 - Example call:
 
     {"due_month": "2026-12", "path": "tk"}
+
+## remember_decision
+
+Records one design decision into the memory database: the summary and the reason ride the engine's masking pipeline, the reply carries the status word, the decision id, the review word and the counts only, and the record stays proposed until a human confirms it with the sieve-recall CLI.
+
+- Arguments: `entity` (required), `category` (required), `summary` (required), `reason` (required), `path` (optional), `note_rel_path` (optional), `supersedes_id` (optional), `receipt_run_id` (optional), `receipt_digest` (optional)
+- Reply keys: `decision_id`, `hidden_removed`, `note_sha256`, `redaction_count`, `review`, `status`
+- Refusal: `invalid_arguments` (one engine line rides `detail`)
+- Example call:
+
+    {"category": "goal", "entity": "app", "reason": "理由", "summary": "目的"}
+
+## recall_decisions
+
+Lists the decisions of one entity from the memory database without writing anything: the engine's own fields ride per item - the category, the masked summary and reason, the review word, the note relative path, the drift word and the supersession links - newest id first.
+
+- Arguments: `entity` (required), `query` (optional), `category` (optional), `include_superseded` (optional), `limit` (optional), `path` (optional)
+- Reply keys: `items`, `total`
+- Refusal: `invalid_arguments` (one engine line rides `detail`)
+- Example call:
+
+    {"entity": "app"}
+
+## save_checkpoint
+
+Records one session checkpoint into the memory database: the current state and the next action ride the engine's masking pipeline, the chosen decisions tie to the checkpoint, and the reply carries the status word, the checkpoint id and the counts only.
+
+- Arguments: `entity` (required), `session_label` (required), `current_state` (required), `next_action` (required), `path` (optional), `prompt_note_path` (optional), `pack_template_name` (optional), `decision_ids` (optional), `close_previous` (optional), `receipt_run_id` (optional), `receipt_digest` (optional)
+- Reply keys: `checkpoint_id`, `hidden_removed`, `prompt_sha256`, `redaction_count`, `status`
+- Refusal: `invalid_arguments` (one engine line rides `detail`)
+- Example call:
+
+    {"current_state": "状態", "entity": "app", "next_action": "次", "session_label": "m1"}
+
+## resume_session
+
+Answers the open checkpoint of one entity with its active decisions, ready to continue the work in a new session: the json form rides the engine's answer with the fixed notice, and the md form rides the paste-ready Markdown the engine's own renderer writes.
+
+- Arguments: `entity` (required), `session_label` (optional), `path` (optional), `lang` (optional), `format` (optional)
+- Reply keys: `active_decisions`, `checkpoint`, `notice`, `status`
+- Refusal: `invalid_arguments`
+- Example call:
+
+    {"entity": "app"}

@@ -38,6 +38,8 @@ import sieve_notes                                       # noqa: E402
 
 from sieve_mcp_server import protocol                    # noqa: E402
 from sieve_mcp_server.errors import CODES, MESSAGES      # noqa: E402
+from sieve_mcp_server.memory import (MEMORY_TOOL_DEFS,    # noqa: E402
+                                     MEMORY_TOOL_NAMES, MemoryLayer)
 from sieve_mcp_server.paths import Spaces                # noqa: E402
 from sieve_mcp_server.tools import ToolLayer             # noqa: E402
 
@@ -342,6 +344,52 @@ WHAT = {
               "形でない日付の数が隣に乗る。ノートの名前とタスクの文字は "
               "乗らない。",
     },
+    "remember_decision": {
+        "en": "Records one design decision into the memory database: "
+              "the summary and the reason ride the engine's masking "
+              "pipeline, the reply carries the status word, the "
+              "decision id, the review word and the counts only, and "
+              "the record stays proposed until a human confirms it "
+              "with the sieve-recall CLI.",
+        "ja": "判断を 1 件、記憶のデータベースに保存する。要約と理由は "
+              "エンジンの覆いの管を通り、応答は状態の語と判断の番号と "
+              "確認の語と数だけ。呼ぶのは AI なので、記録は人が "
+              "sieve-recall CLI で確認するまで提案中のまま。",
+    },
+    "recall_decisions": {
+        "en": "Lists the decisions of one entity from the memory "
+              "database without writing anything: the engine's own "
+              "fields ride per item - the category, the masked "
+              "summary and reason, the review word, the note relative "
+              "path, the drift word and the supersession links - "
+              "newest id first.",
+        "ja": "ある実体の判断を、何も書かずに一覧する。項目ごとに "
+              "エンジン自身の欄が乗る（種類・覆われた要約と理由・確認の語・"
+              "ノートの相対パス・変更検知の語・置き換えの鎖）。新しい番号 "
+              "から並ぶ。",
+    },
+    "save_checkpoint": {
+        "en": "Records one session checkpoint into the memory "
+              "database: the current state and the next action ride "
+              "the engine's masking pipeline, the chosen decisions "
+              "tie to the checkpoint, and the reply carries the "
+              "status word, the checkpoint id and the counts only.",
+        "ja": "作業の到達点を 1 件、記憶のデータベースに保存する。現状と "
+              "次の手はエンジンの覆いの管を通り、選んだ判断が到達点に "
+              "結ばれる。応答は状態の語と到達点の番号と数だけ。",
+    },
+    "resume_session": {
+        "en": "Answers the open checkpoint of one entity with its "
+              "active decisions, ready to continue the work in a new "
+              "session: the json form rides the engine's answer with "
+              "the fixed notice, and the md form rides the "
+              "paste-ready Markdown the engine's own renderer writes.",
+        "ja": "ある実体の開いた到達点と、そこに結ばれた判断を答える。"
+              "新しいセッションで作業の続きを受け取るための呼び出し。json "
+              "の形はエンジンの答え（固定の注意文つき）をそのまま乗せ、md "
+              "の形はエンジンの描画が書く、貼り付けられる Markdown を "
+              "乗せる。",
+    },
     "list_searches": {
         "en": "Lists the saved searches of a note folder without "
               "writing anything: the names with the predicate counts, "
@@ -440,6 +488,12 @@ CALLS = {
                      "color_by": "tag"},
     "render_calendar": {"path": "cal", "month": "2026-12"},
     "count_tasks": {"path": "tk", "due_month": "2026-12"},
+    "remember_decision": {"entity": "app", "category": "goal",
+                          "summary": "目的", "reason": "理由"},
+    "recall_decisions": {"entity": "app"},
+    "save_checkpoint": {"entity": "app", "session_label": "m1",
+                        "current_state": "状態", "next_action": "次"},
+    "resume_session": {"entity": "app"},
     "list_searches": {"path": "sv", "counts": True},
     "run_search": {"path": "sv", "name": "下書き"},
     "list_views": {"path": "sv", "counts": True},
@@ -494,6 +548,13 @@ REFUSALS = {
     "render_graph": {"path": "gv", "focus": "zz.md"},
     "render_calendar": {"path": "cal", "month": "2026-13"},
     "count_tasks": {"path": "tk", "due_month": "2026-13"},
+    "remember_decision": {"entity": "A B", "category": "goal",
+                          "summary": "目的", "reason": "理由"},
+    "recall_decisions": {"entity": "app", "category": "ない"},
+    "save_checkpoint": {"entity": "app", "session_label": "m1",
+                        "current_state": "状態", "next_action": "次",
+                        "decision_ids": [999]},
+    "resume_session": {"entity": "app", "format": "html"},
     "list_searches": {"path": "missing"},
     "run_search": {"path": "sv", "name": "ない"},
     "list_views": {"path": "missing"},
@@ -553,6 +614,12 @@ SUCCESS = {
                      "color_by": "tag"},
     "render_calendar": {"path": "cal", "month": "2026-12"},
     "count_tasks": {"path": "tk"},
+    "remember_decision": {"entity": "app", "category": "goal",
+                          "summary": "目的", "reason": "理由"},
+    "recall_decisions": {"entity": "app"},
+    "save_checkpoint": {"entity": "app", "session_label": "m1",
+                        "current_state": "状態", "next_action": "次"},
+    "resume_session": {"entity": "app"},
     "list_searches": {"path": "sv", "counts": True},
     "run_search": {"path": "sv", "name": "下書き"},
     "list_views": {"path": "sv", "counts": True},
@@ -569,9 +636,12 @@ per tool over a minimal sample tree.  Regenerate the file with
 `python tools/gen_tools_docs.py`; edit the generator, not this file.
 
 Start the server as `sieve-mcp-server --root DIR --out DIR`; the tools
-read only inside the roots and write only under the output folder.  A
-reply rides `structuredContent`, and the same JSON rides `content` as
-one text part.
+read only inside the roots and write only under the output folder.
+Adding `--memory-db PATH` grows the listing from 37 to 41 tools: the
+four memory tools write the AI's decisions and the session checkpoints
+into one SQLite file - the one place outside the output folder the
+server writes.  A reply rides `structuredContent`, and the same JSON
+rides `content` as one text part.
 """,
     "ja": """# docs/tools.ja.md - 道具の一覧
 
@@ -582,9 +652,11 @@ one text part.
 ほうを直す。
 
 サーバーは `sieve-mcp-server --root DIR --out DIR` で起動する。道具は
-root の中だけを読み、出力フォルダの下だけに書く。応答は
-`structuredContent` に乗り、同じ中身の JSON が `content` にも 1 つの
-テキストとして乗る。
+root の中だけを読み、出力フォルダの下だけに書く。`--memory-db PATH` を
+足すと一覧は 37 から 41 に増える。4 つの記憶の道具が、AI の判断と作業の
+到達点を 1 つの SQLite ファイルに書く。サーバーが書く場所としては、
+出力フォルダの外でただ一つの場所。応答は `structuredContent` に乗り、
+同じ中身の JSON が `content` にも 1 つのテキストとして乗る。
 """,
 }
 
@@ -1062,7 +1134,8 @@ def _sample_tree(root: Path) -> None:
 # names and the refusal words only.
 
 def _measure() -> dict:
-    names = [tool["name"] for tool in protocol.TOOL_DEFS]
+    names = [tool["name"] for tool in protocol.TOOL_DEFS] \
+        + list(MEMORY_TOOL_NAMES)
     for table in (WHAT, CALLS, SUCCESS, REFUSALS):
         missing = [name for name in names if name not in table]
         extra = [name for name in table if name not in names]
@@ -1077,9 +1150,15 @@ def _measure() -> dict:
         out.mkdir()
         _sample_tree(root)
         layer = ToolLayer(Spaces([str(root)], str(out)))
+        memory = MemoryLayer(Spaces([str(root)], str(out)),
+                             Path(td) / "memory" / "memory.db")
+        # the measured writes carry the label the initialize handshake
+        # would ride - the engine refuses an empty source label
+        memory.source_client = "docs"
 
         def reply(name, args):
-            return protocol.tool_call_payload(layer, name, args)
+            called = memory if name in MEMORY_TOOL_NAMES else layer
+            return protocol.tool_call_payload(called, name, args)
 
         gate = reply("prepare_for_sharing", SUCCESS["prepare_for_sharing"])
         pack = reply("pack_handoff", SUCCESS["pack_handoff"])
@@ -1156,6 +1235,8 @@ def _arg_line(schema, labels) -> str:
 
 def _render(lang: str, measured: dict) -> str:
     labels = LABELS[lang]
+    schemas = dict(protocol._TOOL_SCHEMAS)
+    schemas.update({d["name"]: d["inputSchema"] for d in MEMORY_TOOL_DEFS})
     out = [HEAD[lang], REFUSAL_HEAD[lang]]
     for code in CODES:
         out.append("| `%s` | %s |\n" % (code, MESSAGES[code]))
@@ -1173,8 +1254,7 @@ def _render(lang: str, measured: dict) -> str:
                                   % keys["refusal_word"], labels["close"])
         out.append("\n## %s\n\n%s\n\n" % (name, WHAT[name][lang]))
         out.append("- %s: %s\n" % (
-            labels["args"], _arg_line(
-                protocol._TOOL_SCHEMAS[name], labels)))
+            labels["args"], _arg_line(schemas[name], labels)))
         out.append("%s\n" % line)
         frame_note = ""
         if refusal["frame"]:

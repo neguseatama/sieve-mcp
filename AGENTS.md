@@ -5,8 +5,9 @@
 ## Build and test
 
 - Python >= 3.10（Tray 2.6.0 と同じ下限）。
-- 実行時の依存は `sieve-notes>=0.27.0,<1` と `sieve-tray>=2.37.0,<3` と
-  `sieve-referee>=1.7.0,<2` と `sieve-probe>=0.6.0,<1` の 4 つ（extras なし）。
+- 実行時の依存は `sieve-notes>=0.41.0,<1` と `sieve-tray>=2.37.0,<3` と
+  `sieve-referee>=1.8.0,<2` と `sieve-probe>=0.6.0,<1` と
+  `sieve-recall>=0.2.0,<1` の 5 つ（extras なし）。
   テストだけが公式 SDK（`pip install ".[test]"` で `mcp` が入る）。
 - Test suite: `python -m pytest -v`。
 - Package build: `python -m build`。
