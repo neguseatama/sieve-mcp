@@ -284,20 +284,22 @@ _TOOL_DESCRIPTIONS = {
         "and a filter that keeps no note answer the engine's own "
         "closed words, and nothing is written.",
     "render_calendar":
-        "Draw the month calendar of one month's dated notes as a "
-        "deterministic SVG into a fresh output folder's "
-        "handoff/calendar.svg - the originals never change.  The "
-        "frontmatter `date` (or a `YYYY-MM-DD` file stem) dates a "
-        "note, the week start and the weekday words shape the drawn "
-        "grid, and a month without dated notes draws the empty grid; "
-        "the `tasks` switch overlays the month's due tasks on the "
-        "drawn grid and adds the due-task counts to the reply.  The "
-        "reply carries the month, the week start, the row count, the "
-        "month total and the per-day counts only - no note name, no "
-        "heading and no task text rides any output, and the drawn "
-        "file reads back through read_handoff.  A month outside the "
-        "closed form answers the engine's own word, and nothing is "
-        "written.",
+        "Draw the month calendar of one month's dated notes, or the "
+        "year calendar of one year's dated notes, as a deterministic "
+        "SVG into a fresh output folder's handoff/calendar.svg - the "
+        "originals never change.  Exactly one of the month and the "
+        "year rides.  The frontmatter `date` (or a `YYYY-MM-DD` file "
+        "stem) dates a note, the week start and the weekday words "
+        "shape the drawn grid, and a month without dated notes draws "
+        "the empty grid; the `tasks` switch overlays the month's due "
+        "tasks on the drawn grid and adds the due-task counts to the "
+        "reply (the year carries no tasks overlay).  The reply "
+        "carries the month (or the year), the week start, the row "
+        "count, the total and the per-day counts only - no note name, "
+        "no heading and no task text rides any output, and the drawn "
+        "file reads back through read_handoff.  A month or a year "
+        "outside the closed form answers the engine's own word, and "
+        "nothing is written.",
     "count_tasks":
         "Count the task items of a note folder without writing "
         "anything: the reply carries the sums alone - the notes, the "
@@ -1067,7 +1069,14 @@ _TOOL_SCHEMAS = {
             "path": {"type": "string",
                      "description": "The note folder inside a root."},
             "month": {"type": "string",
-                      "description": "The month to draw, `YYYY-MM`."},
+                      "description": "The month to draw, `YYYY-MM` "
+                                     "(exactly one of the month and "
+                                     "the year)."},
+            "year": {"type": "integer",
+                     "description": "The year to draw, 1900-2999 "
+                                    "(exactly one of the month and the "
+                                    "year; the tasks overlay stays "
+                                    "out)."},
             "week_start": {"type": "string",
                            "description": "mon or sun - the day the "
                                           "grid starts at, the default "
@@ -1087,7 +1096,7 @@ _TOOL_SCHEMAS = {
             "name": {"type": "string",
                      "description": "The output folder name (optional)."},
         },
-        "required": ["path", "month"],
+        "required": ["path"],
         "additionalProperties": False,
     },
     "list_searches": {

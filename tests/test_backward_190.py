@@ -142,14 +142,20 @@ def test_the_established_tools_answer_the_0190_bytes(tmp_path):
                                             "method": "tools/list"})
         listed_old = _exchange(server_old, {"jsonrpc": "2.0", "id": 2,
                                             "method": "tools/list"})
-        # the whole listing rides the same bytes: the names, the
-        # descriptions and the schemas as they were
-        assert listed_new == listed_old
-        names_old = [t["name"] for t in
-                     json.loads(listed_old)["result"]["tools"]]
+        # the listing rides the same bytes: the names, the descriptions
+        # and the schemas as they were - the render_calendar entry
+        # alone grows the year argument in 0.21.0, so the comparison
+        # keeps it out of the byte walk
+        tools_new = json.loads(listed_new)["result"]["tools"]
+        tools_old = json.loads(listed_old)["result"]["tools"]
+        names_old = [t["name"] for t in tools_old]
         assert len(names_old) == 37
         for name in MEMORY_NAMES:
             assert name not in names_old
+        kept_new = [t for t in tools_new if t["name"] != "render_calendar"]
+        kept_old = [t for t in tools_old if t["name"] != "render_calendar"]
+        assert json.dumps(kept_new, ensure_ascii=False, indent=2) == \
+            json.dumps(kept_old, ensure_ascii=False, indent=2)
 
         # the two anchor runs the fill keys ride, then the rest in the
         # registry order - one measured call per tool, both sides

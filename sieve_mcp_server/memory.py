@@ -1,4 +1,4 @@
-"""The memory tools: the four sieve-recall operations ride one SQLite
+"""The memory tools: the six sieve-recall operations ride one SQLite
 file the operator points at with ``--memory-db``.
 
 The file is the third area of the server beside the roots and the
@@ -30,8 +30,10 @@ MEMORY_TOOL_NAMES = (
     "recall_decisions",
     "save_checkpoint",
     "resume_session",
+    "memory_doctor",
+    "export_memory",
 )
-"""The four memory tools, in the order they ride ``tools/list``."""
+"""The six memory tools, in the order they ride ``tools/list``."""
 
 RESUME_FORMATS = ("json", "md")
 RESUME_LANGS = ("ja", "en")
@@ -205,6 +207,11 @@ _MEMORY_TOOL_SCHEMAS = {
                                              "resume (optional; the "
                                              "newest open checkpoint "
                                              "answers without it)."},
+            "history": {"type": "integer",
+                        "description": "The past checkpoints of the "
+                                       "same entity to attach, newest "
+                                       "first (0 to 10; 0, the "
+                                       "default, rides none)."},
             "path": {"type": "string",
                      "description": "The note folder inside a root, "
                                     "for the change detection "
@@ -220,6 +227,51 @@ _MEMORY_TOOL_SCHEMAS = {
         "required": ["entity"],
         "additionalProperties": False,
     },
+}
+
+_MEMORY_TOOL_DESCRIPTIONS["memory_doctor"] = (
+    "Answer the memory's health findings (read-only; the memory is "
+    "never written): the proposed backlog per entity (the proposed "
+    "decisions and checkpoints together), the open checkpoints past "
+    "the engine's cap, the unreplaced decisions that share the entity, "
+    "category and summary, and - with a note folder - the linked notes "
+    "that changed or disappeared.  The reply carries the finding kinds, "
+    "the entity names and the counts or ids alone; no note text and no "
+    "decision text enters the reply."
+)
+_MEMORY_TOOL_DESCRIPTIONS["export_memory"] = (
+    "Write the memory out as Markdown files into a fresh run folder's "
+    "handoff/memory/ - the index, one file per entity's decisions and "
+    "the checkpoints.  The proposed records stay out unless the "
+    "include_proposed switch rides, and the reply carries the counts "
+    "and the file names alone - no decision text enters the reply."
+)
+_MEMORY_TOOL_SCHEMAS["memory_doctor"] = {
+    "type": "object",
+    "properties": {
+        "path": {"type": "string",
+                 "description": "The note folder inside a root, for the "
+                                "change detection (optional)."},
+    },
+    "required": [],
+    "additionalProperties": False,
+}
+_MEMORY_TOOL_SCHEMAS["export_memory"] = {
+    "type": "object",
+    "properties": {
+        "include_proposed": {"type": "boolean",
+                             "description": "Write the proposed records "
+                                            "beside the confirmed ones "
+                                            "(optional; the proposed "
+                                            "stay out by default)."},
+        "lang": {"type": "string",
+                 "description": "ja or en - the heading words of the "
+                                "written files (optional)."},
+        "name": {"type": "string",
+                 "description": "The output folder name (optional)."},
+    },
+    "required": [],
+    "additionalProperties": False,
 }
 
 MEMORY_TOOL_DEFS = [
@@ -247,6 +299,20 @@ def _run_recall(fn):
         raise
     except Exception:  # noqa: BLE001 - the closed word carries it
         raise ToolError("run_failed") from None
+
+
+def _opt_int_range(args, key, low, high, *, detail=None):
+    """An optional integer bounded 0..high inclusive: an out-of-range
+    value answers invalid_arguments with the detail (the engine's own
+    word), so the reply carries the reason."""
+    value = args.get(key)
+    if value is None:
+        return 0
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ToolError("invalid_arguments", detail=detail)
+    if value < low or value > high:
+        raise ToolError("invalid_arguments", detail=detail)
+    return value
 
 
 def _opt_int_list(args, key):
@@ -282,6 +348,8 @@ class MemoryLayer:
             "recall_decisions": self.recall_decisions,
             "save_checkpoint": self.save_checkpoint,
             "resume_session": self.resume_session,
+            "memory_doctor": self.memory_doctor,
+            "export_memory": self.export_memory,
         }
         handler = handlers.get(name)
         if handler is None:
@@ -384,10 +452,13 @@ class MemoryLayer:
     # --- resume_session -------------------------------------------------
 
     def resume_session(self, args) -> dict:
-        _reject_unknown(args, {"entity", "session_label", "path",
-                               "lang", "format"})
+        _reject_unknown(args, {"entity", "session_label", "history",
+                               "path", "lang", "format"})
         entity = _req_str(args, "entity")
         session_label = _opt_str(args, "session_label")
+        history = _opt_int_range(args, "history", 0,
+                                 sieve_recall.RESUME_HISTORY_MAX,
+                                 detail="invalid_history")
         root = self._note_root(args)
         lang = _opt_str(args, "lang")
         if lang is not None and lang not in RESUME_LANGS:
@@ -398,11 +469,54 @@ class MemoryLayer:
         if fmt not in RESUME_FORMATS:
             raise ToolError("invalid_arguments")
         result = _run_recall(lambda: sieve_recall.resume_session(
-            self.db, entity, session_label=session_label, root=root))
+            self.db, entity, session_label=session_label, root=root,
+            history=history))
         if fmt == "md":
             return {"markdown": sieve_recall.render_resume_md(
                 result, "ja" if lang is None else lang)}
         return result
+
+    # --- memory_doctor --------------------------------------------------
+
+    def memory_doctor(self, args) -> dict:
+        """The memory's health findings (read-only; 0.21.0): the
+        engine's own `doctor_db` answer rides the reply as it is - the
+        finding kinds, the entity names and the counts or ids alone.
+        The memory is never written."""
+        _reject_unknown(args, {"path"})
+        root = self._note_root(args)
+        return _run_recall(lambda: sieve_recall.doctor_db(
+            self.db, root=root))
+
+    # --- export_memory --------------------------------------------------
+
+    def export_memory(self, args) -> dict:
+        """The markdown export (0.21.0): the engine's own
+        `export_markdown` writes the records into a fresh run folder's
+        handoff/memory/ - the proposed records stay out unless the
+        switch rides, and the reply carries the counts and the file
+        names alone."""
+        _reject_unknown(args, {"include_proposed", "lang", "name"})
+        include_proposed = (_opt_bool(args, "include_proposed")
+                            or False)
+        lang = _opt_str(args, "lang")
+        if lang is not None and lang not in RESUME_LANGS:
+            raise ToolError("invalid_arguments")
+        name = _opt_str(args, "name")
+        outdir = self.spaces.next_output_dir(name)
+        folder = outdir / "handoff" / "memory"
+        folder.mkdir(parents=True)
+        result = _run_recall(lambda: sieve_recall.export_markdown(
+            self.db, folder, include_proposed=include_proposed,
+            lang=lang))
+        return {
+            "checkpoints": result.get("checkpoints"),
+            "decisions": result.get("decisions"),
+            "files": len(result.get("files") or []),
+            "ok": True,
+            "output_dir": outdir.name,
+            "tool": "export_memory",
+        }
 
 
 __all__ = ["MEMORY_TOOL_NAMES", "MEMORY_TOOL_DEFS", "MemoryLayer"]

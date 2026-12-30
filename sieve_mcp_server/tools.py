@@ -3888,10 +3888,11 @@ class ToolLayer:
         reply, and the drawn file reads back through read_handoff.  A
         month outside the closed form answers the engine's own word,
         and nothing is written."""
-        _reject_unknown(args, {"path", "month", "week_start", "lang",
-                               "aliases", "name", "tasks"})
+        _reject_unknown(args, {"path", "month", "year", "week_start",
+                               "lang", "aliases", "name", "tasks"})
         path_arg = _req_str(args, "path")
-        month = _req_str(args, "month")
+        month = _opt_str(args, "month")
+        year = _opt_int(args, "year")
         week_start = _opt_str(args, "week_start")
         if week_start is not None \
                 and week_start not in sieve_notes.CALENDAR_WEEK_STARTS:
@@ -3902,10 +3903,33 @@ class ToolLayer:
         aliases = _opt_bool(args, "aliases") or False
         tasks = _opt_bool(args, "tasks") or False
         name = _opt_str(args, "name")
+        # 0.21.0: exactly one of the month and the year rides - both or
+        # neither answer invalid_arguments, and the year carries no
+        # tasks overlay (the engine's year call takes none)
+        if year is not None:
+            if month is not None:
+                raise ToolError("invalid_arguments")
+            if tasks:
+                raise ToolError("invalid_arguments")
+            if year < 1900 or year > 2999:
+                raise ToolError("invalid_arguments", detail="bad_year")
+        elif month is None:
+            raise ToolError("invalid_arguments")
         target, rel = resolve_data(path_arg, self.spaces, need="dir")
         if _count_folder_files(target,
                                exclude_vault=True) > self.spaces.max_files:
             raise ToolError("too_large")
+        if year is not None:
+            result = _run_engine(lambda: sieve_notes.calendar_year(
+                target, year, week_start=week_start or "mon", fmt="svg",
+                lang=lang or "auto", aliases=aliases))
+            if not isinstance(result, dict) or "error" in result:
+                word = result.get("error") if isinstance(result, dict) \
+                    else None
+                if word in sieve_notes.CALENDAR_ERROR_WORDS:
+                    raise ToolError("invalid_arguments", detail=word)
+                raise ToolError("run_failed")
+            return self._calendar_year_reply(result, name)
         result = _run_engine(lambda: sieve_notes.calendar_month(
             target, month, week_start=week_start or "mon", fmt="svg",
             lang=lang or "auto", aliases=aliases, tasks=tasks))
@@ -3960,6 +3984,47 @@ class ToolLayer:
         payload["week_start"] = result.get("week_start")
         payload["weeks"] = result.get("weeks")
         return payload
+
+    def _calendar_year_reply(self, result, name):
+        """The year render's reply (0.21.0): the month reply's own
+        shapes with the `year` in the month's place - the asked year,
+        the week start, the row count, the year total, the count of
+        the months that carry a dated note and the dated days (the
+        zero days stay out).  No note name, no heading and no month
+        table enters the reply."""
+        svg_text = result.get("output_text")
+        if not isinstance(svg_text, str) or not svg_text:
+            raise ToolError("run_failed")
+        outdir = self.spaces.next_output_dir(name)
+        handoff = outdir / "handoff"
+        handoff.mkdir()
+        svg_bytes = svg_text.encode("utf-8")
+        final_name = CALENDAR_OUTPUT_NAME
+        if self.numbered:
+            final_name = "0001.svg"
+        (handoff / final_name).write_bytes(svg_bytes)
+        if self.numbered:
+            _numbered_mapping(outdir, "render_calendar",
+                              {final_name: CALENDAR_OUTPUT_NAME})
+        days = []
+        for row in (result.get("days") or []):
+            if not isinstance(row, dict):
+                continue
+            entry = {"date": row.get("date"), "count": row.get("count")}
+            days.append(entry)
+        return {
+            "days": days,
+            "files": [{"bytes": len(svg_bytes), "name": final_name}],
+            "year": result.get("year"),
+            "ok": True,
+            "output_dir": outdir.name,
+            "tool": "render_calendar",
+            "total": result.get("total"),
+            "week_start": result.get("week_start"),
+            "weeks": result.get("weeks"),
+            "months": sum(1 for month in result.get("months") or []
+                          if month.get("total")),
+        }
 
     # --- count_tasks --------------------------------------------------------
 

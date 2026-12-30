@@ -74,9 +74,9 @@ def test_mct17_the_dependencies_declare_upper_bounds():
     # document readers the comparison calls, and the probe floor rides
     # the 0.6.0 release whose CLI the observation calls
     assert '"sieve-tray>=2.37.0,<3"' in dep
-    assert '"sieve-notes>=0.41.0,<1"' in dep
+    assert '"sieve-notes>=0.45.0,<1"' in dep
     assert '"sieve-probe>=0.6.0,<1"' in dep
     assert '"sieve-referee>=1.8.0,<2"' in dep
-    assert '"sieve-recall>=0.2.0,<1"' in dep
+    assert '"sieve-recall>=0.5.0,<1"' in dep
     # the runtime side stays the Sieve dependencies without extras
     assert dep.count('"') == 10, dep

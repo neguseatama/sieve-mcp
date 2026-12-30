@@ -8,7 +8,7 @@
 
 サーバーは `sieve-mcp-server --root DIR --out DIR` で起動する。道具は
 root の中だけを読み、出力フォルダの下だけに書く。`--memory-db PATH` を
-足すと一覧は 37 から 41 に増える。4 つの記憶の道具が、AI の判断と作業の
+足すと一覧は 37 から 43 に増える。6 つの記憶の道具が、AI の判断と作業の
 到達点を 1 つの SQLite ファイルに書く。サーバーが書く場所としては、
 出力フォルダの外でただ一つの場所。応答は `structuredContent` に乗り、
 同じ中身の JSON が `content` にも 1 つのテキストとして乗る。
@@ -425,9 +425,9 @@ vault またはフォルダの `.canvas` ファイルを、何も書かずに一
 
 ## render_calendar
 
-ある月の日付のあるノートの月間カレンダーを、決定的な SVG として新しい出力フォルダの `handoff/calendar.svg` に描く。週の始まりと曜日の語が格子を形づくり、日付のあるノートが 1 つもない月は空の格子を描き、`tasks` を付けるとその月の 期限のタスクが重なる。応答は月・週の始まり・行の数・月の 合計・日ごとの件数だけ、ノートの名前はどの出力にも乗らず、`read_handoff` で読み返せる。
+ある月またはある年の日付のあるノートのカレンダーを、決定的な SVG として新しい出力フォルダの `handoff/calendar.svg` に描く。月と年のどちらか一方だけを 渡し、週の始まりと曜日の語が格子を形づくり、日付のある ノートが 1 つもない月は空の格子を描き、`tasks` を付けると その月の期限のタスクが重なる（年には付けられない）。応答は 月または年・週の始まり・行の数・合計・日ごとの件数だけ、ノートの名前はどの出力にも乗らず、`read_handoff` で 読み返せる。
 
-- 引数: `path`（必須）・`month`（必須）・`week_start`（省略可）・`lang`（省略可）・`tasks`（省略可）・`aliases`（省略可）・`name`（省略可）
+- 引数: `path`（必須）・`month`（省略可）・`year`（省略可）・`week_start`（省略可）・`lang`（省略可）・`tasks`（省略可）・`aliases`（省略可）・`name`（省略可）
 - 応答の鍵: `days`・`files`・`month`・`ok`・`output_dir`・`tool`・`total`・`week_start`・`weeks`
 - 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
 - 呼び出し例:
@@ -480,11 +480,33 @@ vault またはフォルダの `.canvas` ファイルを、何も書かずに一
 
 ## resume_session
 
-ある実体の開いた到達点と、そこに結ばれた判断を答える。新しいセッションで作業の続きを受け取るための呼び出し。json の形はエンジンの答え（固定の注意文つき）をそのまま乗せ、md の形はエンジンの描画が書く、貼り付けられる Markdown を 乗せる。
+ある実体の開いた到達点と、そこに結ばれた判断を答える。新しいセッションで作業の続きを受け取るための呼び出し。json の形はエンジンの答え（固定の注意文つき）をそのまま乗せ、md の形はエンジンの描画が書く、貼り付けられる Markdown を 乗せる。`history` の深さを渡すと、その実体の過去の チェックポイントが答えに付くので、直近の経緯も乗ります。
 
-- 引数: `entity`（必須）・`session_label`（省略可）・`path`（省略可）・`lang`（省略可）・`format`（省略可）
+- 引数: `entity`（必須）・`session_label`（省略可）・`history`（省略可）・`path`（省略可）・`lang`（省略可）・`format`（省略可）
 - 応答の鍵: `active_decisions`・`checkpoint`・`notice`・`status`
+- 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
+- 呼び出し例:
+
+    {"entity": "app", "history": 1}
+
+## memory_doctor
+
+記憶の健康診断の所見を、何も書かずに答える。実体ごとの 承認待ち（proposed の判断とチェックポイントの合計）、エンジンの上限を超えて開いているチェックポイント、実体・区分・要約が同じで置き換えられていない判断、そしてノートのフォルダを指定したときは、リンクしたノートが 書き換わったり見つからなかったりした記録。応答には所見の 種類・実体の名前・件数や id だけが乗り、本文は出ません。
+
+- 引数: `path`（省略可）
+- 応答の鍵: `findings`・`total`
+- 断り: `path_not_allowed`
+- 呼び出し例:
+
+    {"path": "."}
+
+## export_memory
+
+記憶を Markdown のファイルとして、新しい実行フォルダの `handoff/memory/` に書き出す。索引・実体ごとの判断の ファイル・チェックポイントのファイル。`include_proposed` を付けない限り proposed の記録は出ず、応答には件数と ファイルの数だけが乗ります。
+
+- 引数: `include_proposed`（省略可）・`lang`（省略可）・`name`（省略可）
+- 応答の鍵: `checkpoints`・`decisions`・`files`・`ok`・`output_dir`・`tool`
 - 断り: `invalid_arguments`
 - 呼び出し例:
 
-    {"entity": "app"}
+    {"include_proposed": true, "lang": "ja"}

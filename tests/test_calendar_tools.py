@@ -235,9 +235,9 @@ def test_cl110_the_declared_arguments_are_the_accepted_ones(
     from sieve_mcp_server import protocol
     schema = protocol._TOOL_SCHEMAS["render_calendar"]
     assert set(schema["properties"]) == {
-        "path", "month", "week_start", "lang", "tasks", "aliases",
-        "name"}
-    assert schema["required"] == ["path", "month"]
+        "path", "month", "year", "week_start", "lang", "tasks",
+        "aliases", "name"}
+    assert schema["required"] == ["path"]
     assert schema["additionalProperties"] is False
 
 

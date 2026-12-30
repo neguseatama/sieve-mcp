@@ -38,7 +38,7 @@ PAGE_TOOLS = ("rearrange_pdf", "ocr_pages")
 CLI_FLAGS = {"--root", "--out", "--numbered-names", "--self-check",
              "--print-config", "--max-read-chars", "--max-file-bytes",
              "--max-files", "--memory-db", "--memory-db PATH", ".mcpb",
-             "sieve-recall>=0.2.0,<1"}
+             "sieve-recall>=0.5.0,<1"}
 NAME_PATTERNS = (
     re.compile(r"^\d{4}(\.[A-Za-z0-9]+)*$"),     # the numbered forms
     re.compile(r"^[A-Za-z0-9]+\.(md|html|txt|csv|png|epub|canvas)$"),
@@ -638,28 +638,28 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     sdist_registry = _registry_of(_unpacked_sdist(tmp_path))
     assert sdist_registry["names"] == registry["names"]
     assert sdist_registry["schemas"] == registry["schemas"]
-    # the registry's tail carries the four memory tools after the
+    # the registry's tail carries the six memory tools after the
     # counts tool, the calendar render, the graph render and the four
     # definition tools, the additions before them stay in their own
     # order
-    assert registry["names"][-11:-7] == ["list_searches", "run_search",
+    assert registry["names"][-13:-9] == ["list_searches", "run_search",
                                          "list_views", "export_view"]
-    assert registry["names"][-7] == "render_graph"
-    assert registry["names"][-6] == "render_calendar"
-    assert registry["names"][-5] == "count_tasks"
+    assert registry["names"][-9] == "render_graph"
+    assert registry["names"][-8] == "render_calendar"
+    assert registry["names"][-7] == "count_tasks"
     from sieve_mcp_server.memory import MEMORY_TOOL_NAMES
-    assert registry["names"][-4:] == list(MEMORY_TOOL_NAMES)
-    assert registry["names"][-13:-11] == ["list_canvases",
+    assert registry["names"][-6:] == list(MEMORY_TOOL_NAMES)
+    assert registry["names"][-15:-13] == ["list_canvases",
                                           "render_canvas"]
-    assert registry["names"][-15:-13] == ["list_diagrams",
+    assert registry["names"][-17:-15] == ["list_diagrams",
                                           "render_diagram"]
-    assert registry["names"][-20:-15] == ["diff_versions",
+    assert registry["names"][-22:-17] == ["diff_versions",
                                           "link_tables",
                                           "list_properties",
                                           "observe_properties",
                                           "edit_properties"]
-    assert registry["names"][-24:-22] == list(PAGE_TOOLS)
-    assert registry["names"][:-24][-7:] == list(NEW_TOOLS[:7])
+    assert registry["names"][-26:-24] == list(PAGE_TOOLS)
+    assert registry["names"][:-26][-7:] == list(NEW_TOOLS[:7])
     schemas = registry["schemas"]
     live_keys = _live_reply_keys(tmp_path)
     engine_words = set(sieve_notes.DIAGNOSE_CHECKS) \
@@ -713,14 +713,26 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
         or getattr(sieve_tray, name, None) is not None}
     text = _section_text(tmp_path)
     tokens = set(re.findall(r"`([^`]+)`", text))
+    # 0.21.0: the newest section names the year calendar and the
+    # memory additions - the tokens ride the docs' own spellings
+    KNOWN_NEW_TOKENS = {"History", "履歴", "handoff/memory",
+                        "sieve-notes>=0.45.0,<1",
+                        "sieve-recall>=0.5.0,<1", "tools/list"}
     # the newest section names the newest additions
-    assert {"--memory-db", "remember_decision", "recall_decisions",
-            "save_checkpoint", "resume_session", ".mcpb",
-            "--print-config", "sieve-recall>=0.2.0,<1",
-            "--self-check"} <= tokens
+    assert {"render_calendar", "year", "resume_session", "history",
+            "memory_doctor", "export_memory", "handoff/memory",
+            "include_proposed", "sieve-notes>=0.45.0,<1",
+            "sieve-recall>=0.5.0,<1"} <= tokens
     # the previous release's section keeps naming its additions
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     changelog_tokens = set(re.findall(r"`([^`]+)`", changelog))
+    # the calendar's drawn file name rode an earlier section
+    assert "handoff/calendar.svg" in changelog_tokens
+    # the 0.20.0 section keeps naming its additions
+    assert {"--memory-db", "remember_decision", "recall_decisions",
+            "save_checkpoint", "resume_session", ".mcpb",
+            "--print-config", "sieve-recall>=0.2.0,<1",
+            "--self-check"} <= changelog_tokens
     assert {"list_canvases", "render_canvas", "handoff/canvas.svg",
             ".canvas", "sieve-notes>=0.35.0,<1",
             "render_graph", "handoff/graph.svg", ".docx", ".odt",
@@ -741,7 +753,8 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     for token in sorted(tokens):
         # the docs may spell a key with its value (`truncated: true`)
         token = token.replace(": true", "")
-        if (token in registry["names"]
+        if (token in KNOWN_NEW_TOKENS
+                or token in registry["names"]
                 or token in CLI_FLAGS or token in FIXED_WORDS
                 or token in engine_words or token in engine_named
                 or token in MESSAGES

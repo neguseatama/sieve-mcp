@@ -206,7 +206,7 @@ def test_the_export_flows_answer_the_0180_bytes(tmp_path):
                           in listed_old["result"]["tools"]
                           if t["name"] == "render_calendar")
         assert set(schema_new["properties"]) - \
-            set(schema_old["properties"]) == {"tasks"}
+            set(schema_old["properties"]) == {"tasks", "year"}
 
         request_id = 10
         for name, args in STEPS:

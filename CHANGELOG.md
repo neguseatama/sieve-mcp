@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.21.0] - 2026-12-30
+
+### Added
+
+- `render_calendar` draws the year calendar of one year's dated notes (`year`, 1900-2999, exactly one of the month and the year; the tasks overlay stays out) into the same handoff/calendar.svg, and the reply carries the year, the week start, the row count, the year total, the count of the months with notes and the dated days — the drawn svg answers byte for byte the engine's own year render.
+- `resume_session` gains `history` (0 to 10, default 0): the past checkpoints of the same entity before the chosen one ride the json answer and the `履歴` / `History` section of the Markdown one, byte for byte the engine's own render; the plain call keeps the 0.20.0 bytes.
+- `memory_doctor` answers the memory's health findings (read-only, the memory is never written): the proposed backlog per entity, the open checkpoints past the engine's cap, the duplicate summaries and — with a note folder — the drifted notes; the reply carries the finding kinds, the entity names and the counts or ids alone.
+- `export_memory` writes the memory out as Markdown files into a fresh run folder's `handoff/memory` folder (the index, the decisions per entity and the checkpoints; the proposed records stay out unless `include_proposed` rides), and the reply carries the counts and the file names alone.
+
+### Changed
+
+- The dependency floors ride `sieve-notes>=0.45.0,<1` (the yearly calendar the calendar tool calls) and `sieve-recall>=0.5.0,<1` (the history, the doctor and the markdown export the new tools call), and the memory tools ride `tools/list` as six.
+
+
 ## [0.20.0] - 2026-12-29
 
 ### Added

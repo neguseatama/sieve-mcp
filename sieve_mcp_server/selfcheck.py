@@ -15,6 +15,7 @@ import zlib
 from pathlib import Path
 
 import sieve_recall
+import sieve_notes
 
 from . import __version__
 from .errors import StartupError
@@ -3733,6 +3734,18 @@ def _build_memory_fixture(base: Path) -> tuple:
     root = base / "memory-root"
     root.mkdir()
     (root / "note.md").write_text("# note\n\nbody\n", encoding="utf-8")
+    # 0.21.0: the year calendar draws the dated notes of a notes
+    # folder, so the sample carries the dp shape (a and b ride
+    # 2026-12-03, c rides 2026-11-30, d carries no date)
+    notes = root / "notes"
+    notes.mkdir()
+    (notes / "a.md").write_text(
+        "---\ndate: 2026-12-03\n---\n\n# A\n", encoding="utf-8")
+    (notes / "b.md").write_text(
+        "---\ndate: 2026-12-03\n---\n\n# B\n", encoding="utf-8")
+    (notes / "c.md").write_text(
+        "---\ndate: 2026-11-30\n---\n\n# C\n", encoding="utf-8")
+    (notes / "d.md").write_text("# D\n", encoding="utf-8")
     out = base / "memory-out"
     out.mkdir()
     return root, out
@@ -3873,12 +3886,115 @@ def _run_memory_checks(runner) -> None:
                   "remember_decision: the outside path does not answer "
                   "the closed word")
     for rid, name in ((13, "confirm_decision"), (14, "forget_decision"),
-                      (15, "set_checkpoint_status")):
+                      (15, "set_checkpoint_status"),
+                      (16, "prune"), (17, "import"),
+                      (18, "rename-entity"), (19, "forget-entity")):
         refused = body(rid, name, {})
         runner.expect(refused.get("code") == "invalid_arguments"
                       and "detail" not in refused,
                       "%s: the human-only operation is not an unknown "
                       "tool" % name)
+
+    # 0.21.0: the year calendar, the history resume, the doctor and the
+    # export ride the same memory database (the vault root of the
+    # memory sample carries the dated notes the year draws)
+    year_call = body(20, "render_calendar",
+                     {"path": "notes", "year": 2026})
+    runner.expect(year_call.get("ok") is True
+                  and year_call.get("year") == 2026
+                  and year_call.get("weeks") >= 52
+                  and isinstance(year_call.get("days"), list),
+                  "render_calendar: the year draw does not match the "
+                  "sample")
+    year_svg = (Path(runner.spaces.out) / year_call["output_dir"]
+                / "handoff" / "calendar.svg")
+    engine_year = sieve_notes.calendar_year(
+        str(Path(runner.spaces.roots[0]) / "notes"), 2026)["output_text"]
+    runner.expect(year_svg.read_text(encoding="utf-8") == engine_year,
+                  "render_calendar: the year svg does not match the "
+                  "engine's own render")
+    both = body(21, "render_calendar",
+                {"path": "notes", "year": 2026, "month": "2026-12"})
+    runner.expect(both.get("code") == "invalid_arguments",
+                  "render_calendar: the month and the year together do "
+                  "not refuse")
+    tasks_year = body(22, "render_calendar",
+                      {"path": "notes", "year": 2026, "tasks": True})
+    runner.expect(tasks_year.get("code") == "invalid_arguments",
+                  "render_calendar: the year with tasks does not refuse")
+    deep_year = body(23, "render_calendar",
+                     {"path": "notes", "year": 3000})
+    runner.expect(deep_year.get("code") == "invalid_arguments"
+                  and deep_year.get("detail") == "bad_year",
+                  "render_calendar: the year outside the range does not "
+                  "answer the engine's word")
+
+    # the history rides the checkpoints before the chosen one: a
+    # second checkpoint (m2, open) makes the resume answer carry m1
+    second = call(24, "save_checkpoint",
+                  {"entity": "app", "session_label": "m2",
+                   "current_state": "設計の見直し", "next_action": "配布",
+                   "decision_ids": [1, 2]})
+    saved_second = (second.get("result") or {}).get("structuredContent") or {}
+    runner.expect(saved_second.get("status") == "saved"
+                  and saved_second.get("checkpoint_id") == 2,
+                  "save_checkpoint: the second arrival point does not "
+                  "match the sample")
+    history_md = body(25, "resume_session",
+                      {"entity": "app", "history": 1, "format": "md",
+                       "lang": "ja", "path": "."})
+    markdown = history_md.get("markdown") or ""
+    runner.expect("## 履歴" in markdown and "- m1:" in markdown,
+                  "resume_session: the history section does not match "
+                  "the sample")
+    engine_history_md = sieve_recall.render_resume_md(
+        sieve_recall.resume_session(runner.memory_layer.db, "app",
+                                    history=1,
+                                    root=runner.spaces.roots[0]), "ja")
+    runner.expect(markdown == engine_history_md,
+                  "resume_session: the history Markdown does not match "
+                  "the engine's own render")
+    deep = body(26, "resume_session", {"entity": "app", "history": 11})
+    runner.expect(deep.get("code") == "invalid_arguments"
+                  and deep.get("detail") == "invalid_history",
+                  "resume_session: the depth outside the cap does not "
+                  "answer the engine's word")
+
+    doctor = body(27, "memory_doctor", {"path": "."})
+    findings = doctor.get("findings") or []
+    kinds = [f.get("kind") for f in findings]
+    runner.expect(doctor.get("total") == len(findings)
+                  and "proposed_backlog" in kinds,
+                  "memory_doctor: the findings do not match the sample")
+    untouched = Path(runner.memory_layer.db).read_bytes()
+    doctor_again = body(28, "memory_doctor", {"path": "."})
+    runner.expect(doctor_again == doctor,
+                  "memory_doctor: the second call answers a different "
+                  "reply")
+    runner.expect(Path(runner.memory_layer.db).read_bytes()
+                  == untouched,
+                  "memory_doctor: the memory was written")
+
+    export = body(29, "export_memory",
+                  {"include_proposed": True, "lang": "ja"})
+    runner.expect(export.get("ok") is True
+                  and export.get("files") == 3,
+                  "export_memory: the written files do not match the "
+                  "sample")
+    out_dir = (Path(runner.spaces.out) / export["output_dir"]
+               / "handoff" / "memory")
+    names = sorted(p.relative_to(out_dir).as_posix()
+                   for p in out_dir.rglob("*") if p.is_file())
+    runner.expect(names == ["checkpoints.md", "decisions/app.md",
+                            "index.md"],
+                  "export_memory: the written files do not match the "
+                  "sample")
+    again_export = body(30, "export_memory",
+                        {"include_proposed": True, "lang": "ja",
+                         "name": export["output_dir"]})
+    runner.expect(again_export.get("ok") is not True,
+                  "export_memory: the same output folder accepted a "
+                  "second run")
 
 
 def _run(memory_db=None) -> tuple:

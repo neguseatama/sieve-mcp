@@ -8,8 +8,8 @@ per tool over a minimal sample tree.  Regenerate the file with
 
 Start the server as `sieve-mcp-server --root DIR --out DIR`; the tools
 read only inside the roots and write only under the output folder.
-Adding `--memory-db PATH` grows the listing from 37 to 41 tools: the
-four memory tools write the AI's decisions and the session checkpoints
+Adding `--memory-db PATH` grows the listing from 37 to 43 tools: the
+six memory tools write the AI's decisions and the session checkpoints
 into one SQLite file - the one place outside the output folder the
 server writes.  A reply rides `structuredContent`, and the same JSON
 rides `content` as one text part.
@@ -427,9 +427,9 @@ Draws the link graph of a note folder as a deterministic SVG into a fresh output
 
 ## render_calendar
 
-Draws the month calendar of one month's dated notes as a deterministic SVG into a fresh output folder's handoff/calendar.svg; the week start and the weekday words shape the grid, a month without dated notes draws the empty grid, and the `tasks` switch overlays the month's due tasks - the reply carries the month, the week start, the row count, the month total and the per-day counts alone, no note name rides any output, and read_handoff reads the drawn file back.
+Draws the month calendar of one month's dated notes, or the year calendar of one year's dated notes, as a deterministic SVG into a fresh output folder's handoff/calendar.svg; exactly one of the month and the year rides, the week start and the weekday words shape the grid, a month without dated notes draws the empty grid, and the `tasks` switch overlays the month's due tasks (the year carries none) - the reply carries the month or the year, the week start, the row count, the total and the per-day counts alone, no note name rides any output, and read_handoff reads the drawn file back.
 
-- Arguments: `path` (required), `month` (required), `week_start` (optional), `lang` (optional), `tasks` (optional), `aliases` (optional), `name` (optional)
+- Arguments: `path` (required), `month` (optional), `year` (optional), `week_start` (optional), `lang` (optional), `tasks` (optional), `aliases` (optional), `name` (optional)
 - Reply keys: `days`, `files`, `month`, `ok`, `output_dir`, `tool`, `total`, `week_start`, `weeks`
 - Refusal: `invalid_arguments` (one engine line rides `detail`)
 - Example call:
@@ -482,11 +482,33 @@ Records one session checkpoint into the memory database: the current state and t
 
 ## resume_session
 
-Answers the open checkpoint of one entity with its active decisions, ready to continue the work in a new session: the json form rides the engine's answer with the fixed notice, and the md form rides the paste-ready Markdown the engine's own renderer writes.
+Answers the open checkpoint of one entity with its active decisions, ready to continue the work in a new session: the json form rides the engine's answer with the fixed notice, and the md form rides the paste-ready Markdown the engine's own renderer writes. The `history` depth attaches the past checkpoints of the same entity, so the recent course rides the answer.
 
-- Arguments: `entity` (required), `session_label` (optional), `path` (optional), `lang` (optional), `format` (optional)
+- Arguments: `entity` (required), `session_label` (optional), `history` (optional), `path` (optional), `lang` (optional), `format` (optional)
 - Reply keys: `active_decisions`, `checkpoint`, `notice`, `status`
+- Refusal: `invalid_arguments` (one engine line rides `detail`)
+- Example call:
+
+    {"entity": "app", "history": 1}
+
+## memory_doctor
+
+Answers the memory's health findings without writing anything: the proposed backlog per entity (the proposed decisions and checkpoints together), the open checkpoints past the engine's cap, the unreplaced decisions that share the entity, category and summary, and - with a note folder - the linked notes that changed or disappeared.  The reply carries the finding kinds, the entity names and the counts or ids alone.
+
+- Arguments: `path` (optional)
+- Reply keys: `findings`, `total`
+- Refusal: `path_not_allowed`
+- Example call:
+
+    {"path": "."}
+
+## export_memory
+
+Writes the memory out as Markdown files into a fresh run folder's handoff/memory/ - the index, one file per entity's decisions and the checkpoints.  The proposed records stay out unless the `include_proposed` switch rides, and the reply carries the counts and the file names alone.
+
+- Arguments: `include_proposed` (optional), `lang` (optional), `name` (optional)
+- Reply keys: `checkpoints`, `decisions`, `files`, `ok`, `output_dir`, `tool`
 - Refusal: `invalid_arguments`
 - Example call:
 
-    {"entity": "app"}
+    {"include_proposed": true, "lang": "ja"}

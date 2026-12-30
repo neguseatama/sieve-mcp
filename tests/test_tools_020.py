@@ -558,11 +558,12 @@ def test_mct28_the_new_schemas_are_closed_and_the_old_ones_unmoved():
     assert set(render["properties"]) == {"path", "block", "lang",
                                          "name"}
     calendar = by_name["render_calendar"]["inputSchema"]
-    assert calendar["required"] == ["path", "month"]
+    # 0.21.0: exactly one of the month and the year rides
+    assert calendar["required"] == ["path"]
     assert calendar["additionalProperties"] is False
-    assert set(calendar["properties"]) == {"path", "month", "week_start",
-                                           "lang", "tasks", "aliases",
-                                           "name"}
+    assert set(calendar["properties"]) == {"path", "month", "year",
+                                           "week_start", "lang", "tasks",
+                                           "aliases", "name"}
     tasks = by_name["count_tasks"]["inputSchema"]
     assert tasks["required"] == ["path"]
     assert tasks["additionalProperties"] is False

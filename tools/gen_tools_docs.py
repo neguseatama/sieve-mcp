@@ -315,22 +315,26 @@ WHAT = {
               "ファイルの中だけに乗り、`read_handoff` で読み返せる。",
     },
     "render_calendar": {
-        "en": "Draws the month calendar of one month's dated notes as a "
+        "en": "Draws the month calendar of one month's dated notes, or"
+              " the year calendar of one year's dated notes, as a "
               "deterministic SVG into a fresh output folder's "
-              "handoff/calendar.svg; the week start and the weekday "
-              "words shape the grid, a month without dated notes "
-              "draws the empty grid, and the `tasks` switch overlays "
-              "the month's due tasks - the reply carries the month, "
-              "the week start, the row count, the month total and the "
-              "per-day counts alone, no note name rides any output, "
-              "and read_handoff reads the drawn file back.",
-        "ja": "ある月の日付のあるノートの月間カレンダーを、決定的な SVG "
-              "として新しい出力フォルダの `handoff/calendar.svg` に描く。"
-              "週の始まりと曜日の語が格子を形づくり、日付のあるノートが "
-              "1 つもない月は空の格子を描き、`tasks` を付けるとその月の "
-              "期限のタスクが重なる。応答は月・週の始まり・行の数・月の "
-              "合計・日ごとの件数だけ、ノートの名前はどの出力にも乗らず、"
-              "`read_handoff` で読み返せる。",
+              "handoff/calendar.svg; exactly one of the month and the "
+              "year rides, the week start and the weekday words shape "
+              "the grid, a month without dated notes draws the empty "
+              "grid, and the `tasks` switch overlays the month's due "
+              "tasks (the year carries none) - the reply carries the "
+              "month or the year, the week start, the row count, the "
+              "total and the per-day counts alone, no note name rides "
+              "any output, and read_handoff reads the drawn file back.",
+        "ja": "ある月またはある年の日付のあるノートのカレンダーを、"
+              "決定的な SVG として新しい出力フォルダの "
+              "`handoff/calendar.svg` に描く。月と年のどちらか一方だけを "
+              "渡し、週の始まりと曜日の語が格子を形づくり、日付のある "
+              "ノートが 1 つもない月は空の格子を描き、`tasks` を付けると "
+              "その月の期限のタスクが重なる（年には付けられない）。応答は "
+              "月または年・週の始まり・行の数・合計・日ごとの件数だけ、"
+              "ノートの名前はどの出力にも乗らず、`read_handoff` で "
+              "読み返せる。",
     },
     "count_tasks": {
         "en": "Counts the task items of a note folder without writing "
@@ -383,12 +387,45 @@ WHAT = {
               "active decisions, ready to continue the work in a new "
               "session: the json form rides the engine's answer with "
               "the fixed notice, and the md form rides the "
-              "paste-ready Markdown the engine's own renderer writes.",
+              "paste-ready Markdown the engine's own renderer writes. "
+              "The `history` depth attaches the past checkpoints of "
+              "the same entity, so the recent course rides the answer.",
         "ja": "ある実体の開いた到達点と、そこに結ばれた判断を答える。"
               "新しいセッションで作業の続きを受け取るための呼び出し。json "
               "の形はエンジンの答え（固定の注意文つき）をそのまま乗せ、md "
               "の形はエンジンの描画が書く、貼り付けられる Markdown を "
-              "乗せる。",
+              "乗せる。`history` の深さを渡すと、その実体の過去の "
+              "チェックポイントが答えに付くので、直近の経緯も乗ります。",
+    },
+    "memory_doctor": {
+        "en": "Answers the memory's health findings without writing "
+              "anything: the proposed backlog per entity (the proposed "
+              "decisions and checkpoints together), the open "
+              "checkpoints past the engine's cap, the unreplaced "
+              "decisions that share the entity, category and summary, "
+              "and - with a note folder - the linked notes that "
+              "changed or disappeared.  The reply carries the finding "
+              "kinds, the entity names and the counts or ids alone.",
+        "ja": "記憶の健康診断の所見を、何も書かずに答える。実体ごとの "
+              "承認待ち（proposed の判断とチェックポイントの合計）、"
+              "エンジンの上限を超えて開いているチェックポイント、"
+              "実体・区分・要約が同じで置き換えられていない判断、"
+              "そしてノートのフォルダを指定したときは、リンクしたノートが "
+              "書き換わったり見つからなかったりした記録。応答には所見の "
+              "種類・実体の名前・件数や id だけが乗り、本文は出ません。",
+    },
+    "export_memory": {
+        "en": "Writes the memory out as Markdown files into a fresh "
+              "run folder's handoff/memory/ - the index, one file per "
+              "entity's decisions and the checkpoints.  The proposed "
+              "records stay out unless the `include_proposed` switch "
+              "rides, and the reply carries the counts and the file "
+              "names alone.",
+        "ja": "記憶を Markdown のファイルとして、新しい実行フォルダの "
+              "`handoff/memory/` に書き出す。索引・実体ごとの判断の "
+              "ファイル・チェックポイントのファイル。`include_proposed` "
+              "を付けない限り proposed の記録は出ず、応答には件数と "
+              "ファイルの数だけが乗ります。",
     },
     "list_searches": {
         "en": "Lists the saved searches of a note folder without "
@@ -493,7 +530,9 @@ CALLS = {
     "recall_decisions": {"entity": "app"},
     "save_checkpoint": {"entity": "app", "session_label": "m1",
                         "current_state": "状態", "next_action": "次"},
-    "resume_session": {"entity": "app"},
+    "resume_session": {"entity": "app", "history": 1},
+    "memory_doctor": {"path": "."},
+    "export_memory": {"include_proposed": True, "lang": "ja"},
     "list_searches": {"path": "sv", "counts": True},
     "run_search": {"path": "sv", "name": "下書き"},
     "list_views": {"path": "sv", "counts": True},
@@ -554,7 +593,10 @@ REFUSALS = {
     "save_checkpoint": {"entity": "app", "session_label": "m1",
                         "current_state": "状態", "next_action": "次",
                         "decision_ids": [999]},
-    "resume_session": {"entity": "app", "format": "html"},
+    "resume_session": {"entity": "app", "history": 11},
+    "memory_doctor": {"path": "../outside"},
+    "memory_doctor": {"path": "../outside"},
+    "export_memory": {"path": "../outside"},
     "list_searches": {"path": "missing"},
     "run_search": {"path": "sv", "name": "ない"},
     "list_views": {"path": "missing"},
@@ -620,6 +662,8 @@ SUCCESS = {
     "save_checkpoint": {"entity": "app", "session_label": "m1",
                         "current_state": "状態", "next_action": "次"},
     "resume_session": {"entity": "app"},
+    "memory_doctor": {"path": "."},
+    "export_memory": {"include_proposed": True, "lang": "ja"},
     "list_searches": {"path": "sv", "counts": True},
     "run_search": {"path": "sv", "name": "下書き"},
     "list_views": {"path": "sv", "counts": True},
@@ -637,8 +681,8 @@ per tool over a minimal sample tree.  Regenerate the file with
 
 Start the server as `sieve-mcp-server --root DIR --out DIR`; the tools
 read only inside the roots and write only under the output folder.
-Adding `--memory-db PATH` grows the listing from 37 to 41 tools: the
-four memory tools write the AI's decisions and the session checkpoints
+Adding `--memory-db PATH` grows the listing from 37 to 43 tools: the
+six memory tools write the AI's decisions and the session checkpoints
 into one SQLite file - the one place outside the output folder the
 server writes.  A reply rides `structuredContent`, and the same JSON
 rides `content` as one text part.
@@ -653,7 +697,7 @@ rides `content` as one text part.
 
 サーバーは `sieve-mcp-server --root DIR --out DIR` で起動する。道具は
 root の中だけを読み、出力フォルダの下だけに書く。`--memory-db PATH` を
-足すと一覧は 37 から 41 に増える。4 つの記憶の道具が、AI の判断と作業の
+足すと一覧は 37 から 43 に増える。6 つの記憶の道具が、AI の判断と作業の
 到達点を 1 つの SQLite ファイルに書く。サーバーが書く場所としては、
 出力フォルダの外でただ一つの場所。応答は `structuredContent` に乗り、
 同じ中身の JSON が `content` にも 1 つのテキストとして乗る。

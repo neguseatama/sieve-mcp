@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve-MCP v0.20.0 (sieve-mcp-server)
+# Sieve-MCP v0.21.0 (sieve-mcp-server)
 
 **The MCP server that hands local files to AI tools in a form ready to share**
 
@@ -80,7 +80,7 @@ claude mcp add sieve-mcp -- sieve-mcp-server --root /path/to/your/folder --out /
 `--root` names the folders the server may read (one or more); `--out`
 names the folder every run writes into; the two must not contain each
 other. Adding `--memory-db /path/to/memory.db` starts the four memory
-tools beside the file tools (41 tools instead of 37): the memory file
+tools beside the file tools (43 tools instead of 37): the memory file
 lives outside the two folders, and the server creates it on the first
 save. Without the argument the listing and the replies stay exactly as
 they were. `sieve-mcp-server --print-config --root ... --out ...

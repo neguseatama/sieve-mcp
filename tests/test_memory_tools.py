@@ -63,9 +63,10 @@ def env(tmp_path):
 # --- the registry -------------------------------------------------------
 
 
-def test_the_four_names_ride_in_the_fixed_order():
+def test_the_six_names_ride_in_the_fixed_order():
     assert MEMORY_TOOL_NAMES == ("remember_decision", "recall_decisions",
-                                 "save_checkpoint", "resume_session")
+                                 "save_checkpoint", "resume_session",
+                                 "memory_doctor", "export_memory")
 
 
 def test_the_memory_defs_match_the_names_and_the_required_sets():
@@ -111,7 +112,7 @@ def test_the_listing_grows_only_with_the_database(env):
     from sieve_mcp_server.memory import MEMORY_TOOL_DEFS as defs
     grown = protocol.TOOL_DEFS + defs
     grown_names = [t["name"] for t in grown]
-    assert len(grown_names) == 41
+    assert len(grown_names) == 43
     assert grown_names[:37] == [t["name"] for t in protocol.TOOL_DEFS]
     assert grown_names[37:] == list(MEMORY_TOOL_NAMES)
 
@@ -312,6 +313,8 @@ def test_the_engine_words_ride_the_detail_field(env):
         ("remember_decision",
          {"entity": "app", "category": "goal", "summary": "   ",
           "reason": "理由"}, "empty_text"),
+        ("resume_session",
+         {"entity": "app", "history": 11}, "invalid_history"),
         ("remember_decision",
          {"entity": "app", "category": "ない", "summary": "目的",
           "reason": "理由"}, "invalid_category"),
@@ -567,7 +570,7 @@ def test_the_listing_rides_the_memory_names_only_with_the_database(env):
     lines = channel.value().splitlines()
     listed = json.loads(lines[1])
     names = [t["name"] for t in listed["result"]["tools"]]
-    assert len(names) == 41
+    assert len(names) == 43
     assert names[37:] == list(MEMORY_TOOL_NAMES)
     # the handshake name reached the layer, cut to the label cap
     assert env.memory.source_client == "c"
@@ -629,7 +632,7 @@ def test_the_established_calls_stay_on_the_established_layer(env):
 # --- the started server -------------------------------------------------
 
 
-def test_the_started_server_answers_forty_one_names(tmp_path):
+def test_the_started_server_answers_forty_three_names(tmp_path):
     root = tmp_path / "mr"
     root.mkdir()
     out = tmp_path / "out"
@@ -918,13 +921,13 @@ def test_the_documented_tool_counts_stay_in_step():
     # the two numbers ride the two READMEs and the two generated
     # listings: 37 without the memory database, 41 with it
     text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    assert "41 tools instead of 37" in text
+    assert "43 tools instead of 37" in text
     text = (REPO_ROOT / "README.ja.md").read_text(encoding="utf-8")
-    assert "37 ではなく 41" in text
+    assert "37 ではなく 43" in text
     for doc_name, sentence in (("docs/tools.md",
-                                "grows the listing from 37 to 41"),
+                                "grows the listing from 37 to 43"),
                                ("docs/tools.ja.md",
-                                "一覧は 37 から 41 に増える")):
+                                "一覧は 37 から 43 に増える")):
         text = (REPO_ROOT / doc_name).read_text(encoding="utf-8")
         assert sentence in text, doc_name
         for tool in MEMORY_TOOL_NAMES:

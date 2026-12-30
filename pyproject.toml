@@ -52,7 +52,21 @@ requires-python = ">=3.10"
 # release: the one whose four operations the tools call, whose closed
 # error words the replies carry in the detail field, and whose
 # Markdown renderer the resume tool calls
-dependencies = ["sieve-notes>=0.41.0,<1", "sieve-tray>=2.37.0,<3", "sieve-probe>=0.6.0,<1", "sieve-referee>=1.8.0,<2", "sieve-recall>=0.2.0,<1"]
+# v0.21.0: sieve-notes>=0.45.0 carries the yearly calendar
+# (`calendar_year`) the calendar tool calls, and
+# sieve-recall>=0.5.0 carries the resume history, the
+# doctor and the markdown export the new tools call.
+# Measured in a fresh venv against the PyPI wheels:
+# the year call answers the design values (weeks 53,
+# total 3, two months with notes), the resume answers
+# the history row for m1, the doctor answers the
+# proposed backlog and the drifted note, and the
+# export writes index.md, decisions/app.md and
+# checkpoints.md.  Keeping the older floors would
+# pin two engine behaviors at once, so the floors
+# follow the suite.
+
+dependencies = ["sieve-notes>=0.45.0,<1", "sieve-tray>=2.37.0,<3", "sieve-probe>=0.6.0,<1", "sieve-referee>=1.8.0,<2", "sieve-recall>=0.5.0,<1"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

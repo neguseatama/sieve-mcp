@@ -19,17 +19,17 @@ from pathlib import Path
 from test_package import _build_wheel
 
 # the floors the server declares (the same five the pyproject carries)
-FLOORS = ("sieve-tray==2.37.0", "sieve-notes==0.41.0",
+FLOORS = ("sieve-tray==2.37.0", "sieve-notes==0.45.0",
           "sieve-referee==1.8.0", "sieve-probe==0.6.0",
-          "sieve-recall==0.2.0")
+          "sieve-recall==0.5.0")
 
 # the newest tray wheel and the floors the calendar render, the task
 # tools, the graph tools and the memory tools ride, pinned both ways
 # below (the newest tray asks notes>=0.39.0 and bundles none of it, so
 # the pair installs in either order)
-NEWEST_TRAY = ("sieve-tray==2.49.0", "sieve-notes==0.41.0",
+NEWEST_TRAY = ("sieve-tray==2.49.0", "sieve-notes==0.45.0",
                "sieve-referee==1.8.0", "sieve-probe==0.6.0",
-               "sieve-recall==0.2.0")
+               "sieve-recall==0.5.0")
 
 
 def _pip(venv_path: Path, *args: str) -> None:
@@ -82,7 +82,7 @@ def _check_engines(venv_path: Path) -> dict:
     assert answer["crowd_link"] is True, answer
     assert answer["redact_version"] == "0.14.0", answer
     assert answer["crowd_version"] == "0.11.0", answer
-    assert answer["notes_version"] >= "0.41.0", answer
+    assert answer["notes_version"] >= "0.45.0", answer
     assert answer["referee_version"] == "1.8.0", answer
     assert answer["tray_version"] >= "2.37.0", answer
     assert answer["recall_words"] is True, answer
@@ -105,7 +105,7 @@ def test_the_wheel_install_carries_the_new_engines(tmp_path):
                        "  'sieve-probe')}))")
     versions = json.loads(answer)
     assert versions["sieve-tray"] >= "2.37.0"
-    assert versions["sieve-notes"] >= "0.41.0"
+    assert versions["sieve-notes"] >= "0.45.0"
     assert versions["sieve-referee"] >= "1.8.0"
     assert versions["sieve-probe"] >= "0.6.0"
 
@@ -262,7 +262,7 @@ def test_the_newest_tray_and_the_engine_floors_run_both_ways(tmp_path):
         _pip(venv_path, *pinned)
         _pip(venv_path, "--no-deps", str(wheel))
         answer = _check_engines_flow(venv_path)
-        assert answer["notes_version"] == "0.41.0", answer
+        assert answer["notes_version"] == "0.45.0", answer
         assert answer["tray_version"] == "2.49.0", answer
         assert answer["referee_version"] == "1.8.0", answer
 
@@ -325,6 +325,7 @@ with tempfile.TemporaryDirectory() as td:
                    "summary": "決め", "reason": "理由", "path": ".",
                    "note_rel_path": "n.md"})
     fresh = call(6, "recall_decisions", {"entity": "app", "path": "."})
+    doctor = call(20, "memory_doctor", {"path": "."})
     saved_cp = call(7, "save_checkpoint",
                     {"entity": "app", "session_label": "m1",
                      "current_state": "実装中", "next_action": "次の作業に進む",
@@ -335,7 +336,7 @@ with tempfile.TemporaryDirectory() as td:
     refused = call(9, "remember_decision",
                    {"entity": "A B", "category": "goal",
                     "summary": "目的", "reason": "理由"})
-    unknown = call(10, "confirm_decision", {})
+    unknown = call(11, "confirm_decision", {})
     modes = ((stat.S_IMODE(os.stat(db).st_mode),
               stat.S_IMODE(os.stat(db.parent).st_mode))
              if os.name != "nt" else (0, 0))
@@ -343,6 +344,9 @@ with tempfile.TemporaryDirectory() as td:
     proc.stdin.close()
     proc.wait(timeout=60)
     print(json.dumps({
+        "doctor": doctor,
+        "whole": len(listed),
+        "tail": [t["name"] for t in listed][-6:],
         "tail": [t["name"] for t in listed[37:]],
         "whole": len(listed),
         "saved": saved,
@@ -380,9 +384,14 @@ def _run_isolated(venv_path: Path, code: str) -> str:
 
 def _check_memory_flow(venv_path: Path) -> dict:
     answer = json.loads(_run_isolated(venv_path, MEMORY_CODE))
-    assert answer["whole"] == 41, answer
+    assert answer["whole"] == 43, answer
     assert answer["tail"] == ["remember_decision", "recall_decisions",
-                              "save_checkpoint", "resume_session"], answer
+                              "save_checkpoint", "resume_session",
+                              "memory_doctor", "export_memory"], answer
+    assert answer["doctor"]["total"] == 1
+    assert answer["doctor"]["findings"][0]["kind"] == "proposed_backlog"
+    assert answer["doctor"]["findings"][0]["entity"] == "app"
+    assert answer["doctor"]["findings"][0]["count"] == 2
     saved = answer["saved"]
     assert (saved["status"], saved["decision_id"], saved["review"],
             saved["redaction_count"]) == ("recorded", 1, "proposed", 1), \
