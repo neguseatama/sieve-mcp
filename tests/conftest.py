@@ -1,5 +1,8 @@
 """The suite-wide fixtures: fresh root and output folders per test."""
 
+import re
+from pathlib import Path
+
 import pytest
 
 from helpers import build_fixture
@@ -38,6 +41,37 @@ def pytest_configure(config):
             "the installed engines predate the floors the server "
             "declares:\n- %s\n  upgrade the engines and run the suite "
             "again" % "\n- ".join(gaps))
+    _require_the_tree_copy()
+
+
+def _tree_version(init: Path) -> str:
+    text = init.read_text(encoding="utf-8")
+    found = re.search(r'^__version__ = "([^"]+)"', text, re.M)
+    return found.group(1) if found else "?"
+
+
+def _require_the_tree_copy():
+    """The suite tests the repository tree: when a copy installed in
+    the environment answers the imports with another version than the
+    tree carries, the replies and the expectations split and the
+    failures stop pointing at anything.  One clear word asks for the
+    reinstall instead."""
+    init = (Path(__file__).resolve().parent.parent
+            / "sieve_mcp_server" / "__init__.py")
+    if not init.exists():
+        return
+    import sieve_mcp_server
+    if Path(sieve_mcp_server.__file__).resolve() == init.resolve():
+        return
+    installed = sieve_mcp_server.__version__
+    tree = _tree_version(init)
+    if installed == tree:
+        return
+    raise pytest.UsageError(
+        "the suite imported sieve-mcp-server %s from %s, not the "
+        "repository tree's %s:\n  reinstall the tree into the "
+        "environment (python -m pip install .) and run the suite "
+        "again" % (installed, sieve_mcp_server.__file__, tree))
 
 
 @pytest.fixture

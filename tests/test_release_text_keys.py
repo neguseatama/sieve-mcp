@@ -718,9 +718,6 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     KNOWN_NEW_TOKENS = {"History", "履歴", "handoff/memory",
                         "sieve-notes>=0.45.0,<1",
                         "sieve-recall>=0.5.0,<1", "tools/list"}
-    # 0.21.1: the newest section names the floors the fix rides
-    assert {"sieve-notes>=0.45.0,<1",
-            "sieve-recall>=0.5.0,<1"} <= tokens
     # the previous release's section keeps naming its additions
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     changelog_tokens = set(re.findall(r"`([^`]+)`", changelog))

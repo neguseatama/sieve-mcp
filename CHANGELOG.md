@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.2] - 2026-12-30
+
+### Fixed
+
+- The test suite imports the repository tree ahead of any installed copy of the server, whatever form the pytest command took, and one clear message names the reinstall when an older installed copy answers the imports instead.
+
+
 ## [0.21.1] - 2026-12-30
 
 ### Fixed

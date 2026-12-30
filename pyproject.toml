@@ -101,3 +101,9 @@ packages = ["sieve_mcp_server"]
 
 [tool.setuptools.dynamic]
 version = { attr = "sieve_mcp_server.__version__" }
+
+[tool.pytest.ini_options]
+# the suite tests the repository tree: the tree rides sys.path ahead
+# of any installed copy, whatever form the pytest command took, so a
+# stale installed version cannot answer the imports quietly
+pythonpath = ["."]

@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve-MCP v0.21.1 (sieve-mcp-server)
+# Sieve-MCP v0.21.2 (sieve-mcp-server)
 
 **The MCP server that hands local files to AI tools in a form ready to share**
 
