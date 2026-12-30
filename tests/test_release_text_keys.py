@@ -713,19 +713,22 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
         or getattr(sieve_tray, name, None) is not None}
     text = _section_text(tmp_path)
     tokens = set(re.findall(r"`([^`]+)`", text))
-    # 0.21.0: the newest section names the year calendar and the
-    # memory additions - the tokens ride the docs' own spellings
+    # 0.21.0: the year calendar and the memory additions name their
+    # own tokens - the tokens ride the docs' own spellings
     KNOWN_NEW_TOKENS = {"History", "履歴", "handoff/memory",
                         "sieve-notes>=0.45.0,<1",
                         "sieve-recall>=0.5.0,<1", "tools/list"}
-    # the newest section names the newest additions
-    assert {"render_calendar", "year", "resume_session", "history",
-            "memory_doctor", "export_memory", "handoff/memory",
-            "include_proposed", "sieve-notes>=0.45.0,<1",
+    # 0.21.1: the newest section names the floors the fix rides
+    assert {"sieve-notes>=0.45.0,<1",
             "sieve-recall>=0.5.0,<1"} <= tokens
     # the previous release's section keeps naming its additions
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     changelog_tokens = set(re.findall(r"`([^`]+)`", changelog))
+    # the 0.21.0 section keeps naming its additions
+    assert {"render_calendar", "year", "resume_session", "history",
+            "memory_doctor", "export_memory", "handoff/memory",
+            "include_proposed", "sieve-notes>=0.45.0,<1",
+            "sieve-recall>=0.5.0,<1"} <= changelog_tokens
     # the calendar's drawn file name rode an earlier section
     assert "handoff/calendar.svg" in changelog_tokens
     # the 0.20.0 section keeps naming its additions

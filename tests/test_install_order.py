@@ -345,8 +345,6 @@ with tempfile.TemporaryDirectory() as td:
     proc.wait(timeout=60)
     print(json.dumps({
         "doctor": doctor,
-        "whole": len(listed),
-        "tail": [t["name"] for t in listed][-6:],
         "tail": [t["name"] for t in listed[37:]],
         "whole": len(listed),
         "saved": saved,

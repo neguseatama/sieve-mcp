@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.21.1] - 2026-12-30
+
+### Fixed
+
+- The test suite answers one clear message when the installed engines predate the declared floors (`sieve-notes>=0.45.0,<1`, `sieve-recall>=0.5.0,<1`) instead of scattered failures in the memory and the calendar tests.
+- The install-order probe's memory summary stops printing duplicated keys.
+
+
 ## [0.21.0] - 2026-12-30
 
 ### Added
