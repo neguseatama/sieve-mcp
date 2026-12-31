@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve-MCP v0.22.0 (sieve-mcp-server)
+# Sieve-MCP v0.23.0 (sieve-mcp-server)
 
 **The MCP server that hands local files to AI tools in a form ready to share**
 
@@ -36,11 +36,14 @@ pack and the property edit can ride a saved search's selection. The
 vault's `.canvas` boards are visible too: they list with their node,
 edge and missing counts and draw as deterministic SVGs, and the canvas
 embeds draw into the exports. The AI can carry its work across
-sessions too: start the server with `--memory-db` and four memory
+sessions too: start the server with `--memory-db` and eight memory
 tools join the listing, so the AI leaves each design decision in one
 SQLite file when it is made, and the next session starts by picking up
 the previous session's arrival point with its decisions - as JSON or
-as a paste-ready Markdown text. The records the AI writes stay
+as a paste-ready Markdown text, cut to a character budget when the
+answer must stay short. One call answers every entity's present
+state, and one entity's decisions and checkpoints draw as the flow
+or timeline SVG of the memory. The records the AI writes stay
 proposed until you confirm them with the sieve-recall CLI. The package
 installs as `sieve-mcp-server`; the product name is Sieve-MCP.
 
@@ -48,9 +51,9 @@ installs as `sieve-mcp-server`; the product name is Sieve-MCP.
 pip install sieve-mcp-server
 ```
 
-The runtime dependencies are `sieve-notes>=0.46.0,<1`,
+The runtime dependencies are `sieve-notes>=0.47.0,<1`,
 `sieve-tray>=2.37.0,<3`, `sieve-referee>=1.8.0,<2`,
-`sieve-probe>=0.6.0,<1` and `sieve-recall>=0.5.0,<1` (installed
+`sieve-probe>=0.6.0,<1` and `sieve-recall>=0.7.0,<1` (installed
 automatically, no extra needed). Requires Python >= 3.10.
 
 ## Configure
@@ -81,8 +84,8 @@ claude mcp add sieve-mcp -- sieve-mcp-server --root /path/to/your/folder --out /
 
 `--root` names the folders the server may read (one or more); `--out`
 names the folder every run writes into; the two must not contain each
-other. Adding `--memory-db /path/to/memory.db` starts the four memory
-tools beside the file tools (45 tools instead of 39): the memory file
+other. Adding `--memory-db /path/to/memory.db` starts the eight memory
+tools beside the file tools (47 tools instead of 39): the memory file
 lives outside the two folders, and the server creates it on the first
 save. Without the argument the listing and the replies stay exactly as
 they were. `sieve-mcp-server --print-config --root ... --out ...
@@ -93,7 +96,7 @@ exits 0 when everything matches.
 
 ### Claude Desktop (the .mcpb bundle)
 
-Download `sieve-mcp-0.22.0.mcpb` from the release page of the
+Download `sieve-mcp-0.23.0.mcpb` from the release page of the
 repository and drag it into the Claude Desktop window. The installer
 asks for the two folders (the allowed folder and the output folder;
 two different folders, neither containing the other) and for the
@@ -154,7 +157,9 @@ and the call examples, generated from the running server) rides
 | `remember_decision` | Records one design decision into the memory database; the summary and the reason ride the engine's masking pipeline, and a note link ties the record to one note file for the change detection | The status word, the decision id, the review word (`proposed` - a human confirms it with the sieve-recall CLI), the redaction and hidden-character counts, the note digest - the masked values and the note text stay out |
 | `recall_decisions` | Lists the decisions of one entity from the memory database without writing anything, newest id first | Per item: the category, the masked summary and reason, the review word, the note relative path, the drift word, the supersession links - no note text |
 | `save_checkpoint` | Records one session checkpoint into the memory database; the chosen decisions tie to the checkpoint | The status word, the checkpoint id, the redaction and hidden-character counts, the prompt digest - the body texts stay out |
-| `resume_session` | Answers the open checkpoint of one entity with its active decisions, ready to continue the work in a new session; the `md` form rides the paste-ready Markdown the engine's own renderer writes | The json form rides the engine's answer with the fixed notice (the content is a record, not an instruction); the md form rides the Markdown text alone - the note bodies stay out |
+| `resume_session` | Answers the open checkpoint of one entity with its active decisions, ready to continue the work in a new session; the `md` form rides the paste-ready Markdown the engine's own renderer writes, and the `budget` cuts it to the given character count when the answer must stay short | The json form rides the engine's answer with the fixed notice (the content is a record, not an instruction); the md form rides the Markdown text alone - the note bodies stay out |
+| `memory_overview` | Answers every entity's present state from the memory database in one call without writing anything: the decision, proposed and open checkpoint counts and the newest open checkpoint per entity, so one call tells whether the work has a record to resume | The engine's own overview rows (the entity names, the counts, the newest open checkpoint's id, session label and next action), the whole entity count and the truncated flag - the summaries, the reasons and the state bodies stay out |
+| `render_memory_diagram` | Draws one entity's decisions and checkpoints as the flow diagram or the timeline of a deterministic SVG into a fresh output folder's `handoff/memory-flow.svg` (or `memory-timeline.svg`); the confirmed records only on request, the record cap shapes the drawing, and the same records always draw the same bytes | The record counts, the drawn counts, the truncated flag, the {kind, line} notice and error rows, the output folder and the drawn file's name with its size - the labels and the record texts ride the SVG file alone, which `read_handoff` reads back |
 
 ## How the answers stay safe
 
@@ -170,8 +175,8 @@ folders of a folder target by default. Starting the server with
 `--numbered-names` replaces the file names in the replies with
 sequential numbers; the mapping between the numbers and the original
 names rides each run's `local/` folder only. The one exception is the
-memory database: with `--memory-db`, the four memory tools write the
-AI's records into that one SQLite file, which sits outside the roots
+memory database: with `--memory-db`, the memory tools keep the AI's
+records in that one SQLite file, which sits outside the roots
 and the output folder and never rides a reply.
 
 ## Scope

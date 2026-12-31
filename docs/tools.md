@@ -8,8 +8,8 @@ per tool over a minimal sample tree.  Regenerate the file with
 
 Start the server as `sieve-mcp-server --root DIR --out DIR`; the tools
 read only inside the roots and write only under the output folder.
-Adding `--memory-db PATH` grows the listing from 39 to 45 tools: the
-six memory tools write the AI's decisions and the session checkpoints
+Adding `--memory-db PATH` grows the listing from 39 to 47 tools: the
+eight memory tools write the AI's decisions and the session checkpoints
 into one SQLite file - the one place outside the output folder the
 server writes.  A reply rides `structuredContent`, and the same JSON
 rides `content` as one text part.
@@ -504,9 +504,9 @@ Records one session checkpoint into the memory database: the current state and t
 
 ## resume_session
 
-Answers the open checkpoint of one entity with its active decisions, ready to continue the work in a new session: the json form rides the engine's answer with the fixed notice, and the md form rides the paste-ready Markdown the engine's own renderer writes. The `history` depth attaches the past checkpoints of the same entity, so the recent course rides the answer.
+Answers the open checkpoint of one entity with its active decisions, ready to continue the work in a new session: the json form rides the engine's answer with the fixed notice, and the md form rides the paste-ready Markdown the engine's own renderer writes. The `history` depth attaches the past checkpoints of the same entity, so the recent course rides the answer, and the `budget` cuts the md form to the given character count.
 
-- Arguments: `entity` (required), `session_label` (optional), `history` (optional), `path` (optional), `lang` (optional), `format` (optional)
+- Arguments: `entity` (required), `session_label` (optional), `history` (optional), `path` (optional), `lang` (optional), `format` (optional), `budget` (optional)
 - Reply keys: `active_decisions`, `checkpoint`, `notice`, `status`
 - Refusal: `invalid_arguments` (one engine line rides `detail`)
 - Example call:
@@ -534,3 +534,25 @@ Writes the memory out as Markdown files into a fresh run folder's handoff/memory
 - Example call:
 
     {"include_proposed": true, "lang": "ja"}
+
+## memory_overview
+
+Answers every entity's present state from the memory database in one call without writing anything: the decision, proposed and open checkpoint counts and the newest open checkpoint per entity, with the whole entity count and the truncated flag beside - one call tells whether the work has a record to resume.
+
+- Arguments: 
+- Reply keys: `entities`, `ok`, `tool`, `total`, `truncated`
+- Refusal: `invalid_arguments`
+- Example call:
+
+    {}
+
+## render_memory_diagram
+
+Draws one entity's decisions and checkpoints as the flow diagram or the timeline of a deterministic SVG into a fresh output folder's handoff/memory-flow.svg (or memory-timeline.svg); the confirmed records only on request, the record cap shapes the drawing, and the same records always draw the same bytes - the reply carries the counts alone, and read_handoff reads the drawn file back.
+
+- Arguments: `entity` (required), `kind` (required), `confirmed_only` (optional), `limit` (optional), `lang` (optional), `name` (optional)
+- Reply keys: `checkpoints`, `decisions`, `edges`, `errors`, `files`, `nodes`, `notices`, `ok`, `output_dir`, `tool`, `truncated`
+- Refusal: `invalid_arguments` (one engine line rides `detail`)
+- Example call:
+
+    {"entity": "app", "kind": "flow"}

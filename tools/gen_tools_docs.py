@@ -422,13 +422,16 @@ WHAT = {
               "the fixed notice, and the md form rides the "
               "paste-ready Markdown the engine's own renderer writes. "
               "The `history` depth attaches the past checkpoints of "
-              "the same entity, so the recent course rides the answer.",
+              "the same entity, so the recent course rides the "
+              "answer, and the `budget` cuts the md form to the given "
+              "character count.",
         "ja": "ある実体の開いた到達点と、そこに結ばれた判断を答える。"
               "新しいセッションで作業の続きを受け取るための呼び出し。json "
               "の形はエンジンの答え（固定の注意文つき）をそのまま乗せ、md "
               "の形はエンジンの描画が書く、貼り付けられる Markdown を "
               "乗せる。`history` の深さを渡すと、その実体の過去の "
-              "チェックポイントが答えに付くので、直近の経緯も乗ります。",
+              "チェックポイントが答えに付くので、直近の経緯も乗ります。"
+              "`budget` を渡すと、md の形が指定の文字数に収まります。",
     },
     "memory_doctor": {
         "en": "Answers the memory's health findings without writing "
@@ -459,6 +462,36 @@ WHAT = {
               "ファイル・チェックポイントのファイル。`include_proposed` "
               "を付けない限り proposed の記録は出ず、応答には件数と "
               "ファイルの数だけが乗ります。",
+    },
+    "memory_overview": {
+        "en": "Answers every entity's present state from the memory "
+              "database in one call without writing anything: the "
+              "decision, proposed and open checkpoint counts and the "
+              "newest open checkpoint per entity, with the whole "
+              "entity count and the truncated flag beside - one call "
+              "tells whether the work has a record to resume.",
+        "ja": "記憶のデータベースにある全実体の現在の状態を、何も書かずに "
+              "1 回で答える。実体ごとの判断の数・提案中の数・開いている "
+              "チェックポイントの数と、一番新しい開いたチェックポイント、"
+              "全体の実体の数と切り詰めの有無。次のセッションに持ち越した "
+              "記録があるかを、呼び出し 1 回で分かります。",
+    },
+    "render_memory_diagram": {
+        "en": "Draws one entity's decisions and checkpoints as the "
+              "flow diagram or the timeline of a deterministic SVG "
+              "into a fresh output folder's handoff/memory-flow.svg "
+              "(or memory-timeline.svg); the confirmed records only "
+              "on request, the record cap shapes the drawing, and the "
+              "same records always draw the same bytes - the reply "
+              "carries the counts alone, and read_handoff reads the "
+              "drawn file back.",
+        "ja": "ある実体の判断とチェックポイントを、流れ図または時系列の "
+              "決定的な SVG として新しい出力フォルダの "
+              "`handoff/memory-flow.svg`（または `memory-timeline.svg`）"
+              "に描く。`confirmed_only` を付けると確認済みの記録だけを "
+              "描き、`limit` が描く記録の数を決め、同じ記録はいつも同じ "
+              "バイトを描く。応答は件数だけ、描いたファイルは "
+              "`read_handoff` で読み返せます。",
     },
     "list_searches": {
         "en": "Lists the saved searches of a note folder without "
@@ -568,6 +601,8 @@ CALLS = {
     "resume_session": {"entity": "app", "history": 1},
     "memory_doctor": {"path": "."},
     "export_memory": {"include_proposed": True, "lang": "ja"},
+    "memory_overview": {},
+    "render_memory_diagram": {"entity": "app", "kind": "flow"},
     "list_searches": {"path": "sv", "counts": True},
     "run_search": {"path": "sv", "name": "下書き"},
     "list_views": {"path": "sv", "counts": True},
@@ -634,6 +669,8 @@ REFUSALS = {
     "memory_doctor": {"path": "../outside"},
     "memory_doctor": {"path": "../outside"},
     "export_memory": {"path": "../outside"},
+    "memory_overview": {"unexpected": 1},
+    "render_memory_diagram": {"entity": "missing", "kind": "flow"},
     "list_searches": {"path": "missing"},
     "run_search": {"path": "sv", "name": "ない"},
     "list_views": {"path": "missing"},
@@ -703,6 +740,8 @@ SUCCESS = {
     "resume_session": {"entity": "app"},
     "memory_doctor": {"path": "."},
     "export_memory": {"include_proposed": True, "lang": "ja"},
+    "memory_overview": {},
+    "render_memory_diagram": {"entity": "app", "kind": "flow"},
     "list_searches": {"path": "sv", "counts": True},
     "run_search": {"path": "sv", "name": "下書き"},
     "list_views": {"path": "sv", "counts": True},
@@ -720,8 +759,8 @@ per tool over a minimal sample tree.  Regenerate the file with
 
 Start the server as `sieve-mcp-server --root DIR --out DIR`; the tools
 read only inside the roots and write only under the output folder.
-Adding `--memory-db PATH` grows the listing from 39 to 45 tools: the
-six memory tools write the AI's decisions and the session checkpoints
+Adding `--memory-db PATH` grows the listing from 39 to 47 tools: the
+eight memory tools write the AI's decisions and the session checkpoints
 into one SQLite file - the one place outside the output folder the
 server writes.  A reply rides `structuredContent`, and the same JSON
 rides `content` as one text part.
@@ -736,7 +775,7 @@ rides `content` as one text part.
 
 サーバーは `sieve-mcp-server --root DIR --out DIR` で起動する。道具は
 root の中だけを読み、出力フォルダの下だけに書く。`--memory-db PATH` を
-足すと一覧は 39 から 45 に増える。6 つの記憶の道具が、AI の判断と作業の
+足すと一覧は 39 から 47 に増える。8 つの記憶の道具が、AI の判断と作業の
 到達点を 1 つの SQLite ファイルに書く。サーバーが書く場所としては、
 出力フォルダの外でただ一つの場所。応答は `structuredContent` に乗り、
 同じ中身の JSON が `content` にも 1 つのテキストとして乗る。

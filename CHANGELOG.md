@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.23.0] - 2026-12-31
+
+### Added
+
+- **`memory_overview`**: answers every entity's present state from the memory database in one call — the decision, proposed and open checkpoint counts and the newest open checkpoint per entity, with the whole entity count and the truncated flag; the memory is never written.
+- **`render_memory_diagram`**: draws one entity's decisions and checkpoints as the flow diagram or the timeline of a deterministic SVG into a fresh run folder's `handoff/memory-flow.svg` (or `memory-timeline.svg`); the reply carries the counts and the truncated flag alone, the labels ride the SVG file, and `read_handoff` reads it back.
+
+### Changed
+
+- `resume_session` gains `budget` (100 to 20000, the md form only): the Markdown answer is cut to the given character count, byte for byte the engine's own render, and the plain call keeps the 0.22.0 bytes.
+- The dependency floors ride `sieve-notes>=0.47.0,<1` (the packet and the block diagrams the drawn figure rides) and `sieve-recall>=0.7.0,<1` (the budget, the overview and the memory diagram text the tools call).
+
+
 ## [0.22.0] - 2026-12-31
 
 ### Added

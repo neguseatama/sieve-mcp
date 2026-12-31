@@ -8,7 +8,7 @@
 
 サーバーは `sieve-mcp-server --root DIR --out DIR` で起動する。道具は
 root の中だけを読み、出力フォルダの下だけに書く。`--memory-db PATH` を
-足すと一覧は 39 から 45 に増える。6 つの記憶の道具が、AI の判断と作業の
+足すと一覧は 39 から 47 に増える。8 つの記憶の道具が、AI の判断と作業の
 到達点を 1 つの SQLite ファイルに書く。サーバーが書く場所としては、
 出力フォルダの外でただ一つの場所。応答は `structuredContent` に乗り、
 同じ中身の JSON が `content` にも 1 つのテキストとして乗る。
@@ -502,9 +502,9 @@ vault またはフォルダの `.canvas` ファイルを、何も書かずに一
 
 ## resume_session
 
-ある実体の開いた到達点と、そこに結ばれた判断を答える。新しいセッションで作業の続きを受け取るための呼び出し。json の形はエンジンの答え（固定の注意文つき）をそのまま乗せ、md の形はエンジンの描画が書く、貼り付けられる Markdown を 乗せる。`history` の深さを渡すと、その実体の過去の チェックポイントが答えに付くので、直近の経緯も乗ります。
+ある実体の開いた到達点と、そこに結ばれた判断を答える。新しいセッションで作業の続きを受け取るための呼び出し。json の形はエンジンの答え（固定の注意文つき）をそのまま乗せ、md の形はエンジンの描画が書く、貼り付けられる Markdown を 乗せる。`history` の深さを渡すと、その実体の過去の チェックポイントが答えに付くので、直近の経緯も乗ります。`budget` を渡すと、md の形が指定の文字数に収まります。
 
-- 引数: `entity`（必須）・`session_label`（省略可）・`history`（省略可）・`path`（省略可）・`lang`（省略可）・`format`（省略可）
+- 引数: `entity`（必須）・`session_label`（省略可）・`history`（省略可）・`path`（省略可）・`lang`（省略可）・`format`（省略可）・`budget`（省略可）
 - 応答の鍵: `active_decisions`・`checkpoint`・`notice`・`status`
 - 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
 - 呼び出し例:
@@ -532,3 +532,25 @@ vault またはフォルダの `.canvas` ファイルを、何も書かずに一
 - 呼び出し例:
 
     {"include_proposed": true, "lang": "ja"}
+
+## memory_overview
+
+記憶のデータベースにある全実体の現在の状態を、何も書かずに 1 回で答える。実体ごとの判断の数・提案中の数・開いている チェックポイントの数と、一番新しい開いたチェックポイント、全体の実体の数と切り詰めの有無。次のセッションに持ち越した 記録があるかを、呼び出し 1 回で分かります。
+
+- 引数: 
+- 応答の鍵: `entities`・`ok`・`tool`・`total`・`truncated`
+- 断り: `invalid_arguments`
+- 呼び出し例:
+
+    {}
+
+## render_memory_diagram
+
+ある実体の判断とチェックポイントを、流れ図または時系列の 決定的な SVG として新しい出力フォルダの `handoff/memory-flow.svg`（または `memory-timeline.svg`）に描く。`confirmed_only` を付けると確認済みの記録だけを 描き、`limit` が描く記録の数を決め、同じ記録はいつも同じ バイトを描く。応答は件数だけ、描いたファイルは `read_handoff` で読み返せます。
+
+- 引数: `entity`（必須）・`kind`（必須）・`confirmed_only`（省略可）・`limit`（省略可）・`lang`（省略可）・`name`（省略可）
+- 応答の鍵: `checkpoints`・`decisions`・`edges`・`errors`・`files`・`nodes`・`notices`・`ok`・`output_dir`・`tool`・`truncated`
+- 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
+- 呼び出し例:
+
+    {"entity": "app", "kind": "flow"}
