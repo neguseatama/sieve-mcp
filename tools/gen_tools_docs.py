@@ -348,6 +348,39 @@ WHAT = {
               "形でない日付の数が隣に乗る。ノートの名前とタスクの文字は "
               "乗らない。",
     },
+    "render_task_board": {
+        "en": "Draws the task items of a note folder as the kanban "
+              "board's deterministic SVG into a fresh output folder's "
+              "handoff/board.svg; the `lang` word picks the column "
+              "names, the same tasks always draw the same bytes, and "
+              "the reply carries the column and card counts and the "
+              "truncated flag alone - the card texts and the note "
+              "names ride the file alone, and a folder without tasks "
+              "answers the engine's own word and writes nothing.",
+        "ja": "ノートのフォルダのタスクを、かんばんの決定的な SVG として"
+              "新しい出力フォルダの `handoff/board.svg` に描く。`lang` の "
+              "語が列の名前を選び、同じタスクはいつも同じバイトを描く。"
+              "応答は列の数とカードの数と `truncated` だけ。カードの文字と"
+              "ノートの名前はファイルの中だけに乗り、タスクが 1 件もない "
+              "フォルダはエンジンの語で答えて何も書かない。",
+    },
+    "render_task_flow": {
+        "en": "Draws the task items of a note folder as the flow "
+              "diagram's deterministic SVG into a fresh output "
+              "folder's handoff/flow.svg; the `lang` word picks the "
+              "state names, the same tasks always draw the same "
+              "bytes, and the reply carries the node and link counts "
+              "and the truncated flag alone - the note names and the "
+              "state names ride the file alone, and a folder without "
+              "tasks answers the engine's own word and writes "
+              "nothing.",
+        "ja": "ノートのフォルダのタスクを、流れ図の決定的な SVG として"
+              "新しい出力フォルダの `handoff/flow.svg` に描く。`lang` の "
+              "語が状態の名前を選び、同じタスクはいつも同じバイトを描く。"
+              "応答はノードの数とリンクの数と `truncated` だけ。ノートの"
+              "名前と状態の名前はファイルの中だけに乗り、タスクが 1 件も"
+              "ないフォルダはエンジンの語で答えて何も書かない。",
+    },
     "remember_decision": {
         "en": "Records one design decision into the memory database: "
               "the summary and the reason ride the engine's masking "
@@ -525,6 +558,8 @@ CALLS = {
                      "color_by": "tag"},
     "render_calendar": {"path": "cal", "month": "2026-12"},
     "count_tasks": {"path": "tk", "due_month": "2026-12"},
+    "render_task_board": {"path": "tk"},
+    "render_task_flow": {"path": "tk"},
     "remember_decision": {"entity": "app", "category": "goal",
                           "summary": "目的", "reason": "理由"},
     "recall_decisions": {"entity": "app"},
@@ -587,6 +622,8 @@ REFUSALS = {
     "render_graph": {"path": "gv", "focus": "zz.md"},
     "render_calendar": {"path": "cal", "month": "2026-13"},
     "count_tasks": {"path": "tk", "due_month": "2026-13"},
+    "render_task_board": {"path": "cal"},
+    "render_task_flow": {"path": "cal"},
     "remember_decision": {"entity": "A B", "category": "goal",
                           "summary": "目的", "reason": "理由"},
     "recall_decisions": {"entity": "app", "category": "ない"},
@@ -656,6 +693,8 @@ SUCCESS = {
                      "color_by": "tag"},
     "render_calendar": {"path": "cal", "month": "2026-12"},
     "count_tasks": {"path": "tk"},
+    "render_task_board": {"path": "tk"},
+    "render_task_flow": {"path": "tk"},
     "remember_decision": {"entity": "app", "category": "goal",
                           "summary": "目的", "reason": "理由"},
     "recall_decisions": {"entity": "app"},
@@ -681,7 +720,7 @@ per tool over a minimal sample tree.  Regenerate the file with
 
 Start the server as `sieve-mcp-server --root DIR --out DIR`; the tools
 read only inside the roots and write only under the output folder.
-Adding `--memory-db PATH` grows the listing from 37 to 43 tools: the
+Adding `--memory-db PATH` grows the listing from 39 to 45 tools: the
 six memory tools write the AI's decisions and the session checkpoints
 into one SQLite file - the one place outside the output folder the
 server writes.  A reply rides `structuredContent`, and the same JSON
@@ -697,7 +736,7 @@ rides `content` as one text part.
 
 サーバーは `sieve-mcp-server --root DIR --out DIR` で起動する。道具は
 root の中だけを読み、出力フォルダの下だけに書く。`--memory-db PATH` を
-足すと一覧は 37 から 43 に増える。6 つの記憶の道具が、AI の判断と作業の
+足すと一覧は 39 から 45 に増える。6 つの記憶の道具が、AI の判断と作業の
 到達点を 1 つの SQLite ファイルに書く。サーバーが書く場所としては、
 出力フォルダの外でただ一つの場所。応答は `structuredContent` に乗り、
 同じ中身の JSON が `content` にも 1 つのテキストとして乗る。

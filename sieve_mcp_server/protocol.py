@@ -309,6 +309,28 @@ _TOOL_DESCRIPTIONS = {
         "breakdown stays out: no note name, no task text and no date "
         "text ever enters the reply.  A month outside the closed form "
         "answers the engine's own word.",
+    "render_task_board":
+        "Draw the task items of a note folder as the kanban board's "
+        "deterministic SVG into a fresh output folder's handoff/"
+        "board.svg; the `lang` word picks the column names, and the "
+        "same tasks always draw the same bytes.  The reply carries "
+        "the column and card counts, the truncated flag, the notice "
+        "and error rows, the output folder and the drawn file's name "
+        "with its size alone - the card texts and the note names ride "
+        "the SVG file alone, which read_handoff reads back.  A folder "
+        "without tasks answers the engine's own word and writes "
+        "nothing.",
+    "render_task_flow":
+        "Draw the task items of a note folder as the flow diagram's "
+        "deterministic SVG into a fresh output folder's handoff/"
+        "flow.svg; the `lang` word picks the state names, and the "
+        "same tasks always draw the same bytes.  The reply carries "
+        "the node and link counts, the truncated flag, the notice "
+        "and error rows, the output folder and the drawn file's name "
+        "with its size alone - the note names and the state names "
+        "ride the SVG file alone, which read_handoff reads back.  A "
+        "folder without tasks answers the engine's own word and "
+        "writes nothing.",
     "list_searches":
         "List the saved searches of a note folder without writing "
         "anything: the names with the predicate counts, the "
@@ -1172,6 +1194,36 @@ _TOOL_SCHEMAS = {
         "required": ["path"],
         "additionalProperties": False,
     },
+    "render_task_board": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The note folder inside a root."},
+            "lang": {"type": "string",
+                     "description": "auto, ja or en - the column names "
+                                    "of the board (optional)."},
+            "name": {"type": "string",
+                     "description": "The output folder name "
+                                    "(optional)."},
+        },
+        "required": ["path"],
+        "additionalProperties": False,
+    },
+    "render_task_flow": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The note folder inside a root."},
+            "lang": {"type": "string",
+                     "description": "auto, ja or en - the state names "
+                                    "of the flow (optional)."},
+            "name": {"type": "string",
+                     "description": "The output folder name "
+                                    "(optional)."},
+        },
+        "required": ["path"],
+        "additionalProperties": False,
+    },
 }
 
 TOOL_DEFS = [
@@ -1218,6 +1270,8 @@ TOOL_DEFS = [
         "render_graph",
         "render_calendar",
         "count_tasks",
+        "render_task_board",
+        "render_task_flow",
     )
 ]
 

@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve-MCP v0.21.2 (sieve-mcp-server)
+# Sieve-MCP v0.22.0 (sieve-mcp-server)
 
 **The MCP server that hands local files to AI tools in a form ready to share**
 
@@ -16,7 +16,7 @@ without showing a single line of it. The notes themselves can ride as
 material: pack a selection into a shareable handoff, hand it to the AI,
 and check the reply's quotes and math against it. The notes' diagrams
 and math are visible too: the mermaid and chart fences list and draw
-as deterministic SVGs (the journeys and the quadrant charts included),
+as deterministic SVGs (the journeys, the quadrant charts and the XY charts included),
 the exports can carry them inline, and the math
 that cannot render names the word that stopped it. The month calendar
 draws too: the dated notes of one month draw as a deterministic SVG
@@ -24,7 +24,9 @@ draws too: the dated notes of one month draw as a deterministic SVG
 tasks overlay the drawn grid on request, and the folder html export
 can draw the grid on the date pages. The vault's task items count
 without writing anything: the sums alone, the month's due counts
-beside them on request. The folder html
+beside them on request, and the same items draw as the kanban
+board and the flow diagram SVGs (the language word picks the
+column and state names, the reply carries the counts alone). The folder html
 export can turn a note folder into the readable site: the backlinks
 section, the neighborhood figure of every page, the whole-site graph
 page and the figure coloring ride the export. The saved searches and
@@ -46,9 +48,9 @@ installs as `sieve-mcp-server`; the product name is Sieve-MCP.
 pip install sieve-mcp-server
 ```
 
-The runtime dependencies are `sieve-notes>=0.41.0,<1`,
+The runtime dependencies are `sieve-notes>=0.46.0,<1`,
 `sieve-tray>=2.37.0,<3`, `sieve-referee>=1.8.0,<2`,
-`sieve-probe>=0.6.0,<1` and `sieve-recall>=0.2.0,<1` (installed
+`sieve-probe>=0.6.0,<1` and `sieve-recall>=0.5.0,<1` (installed
 automatically, no extra needed). Requires Python >= 3.10.
 
 ## Configure
@@ -80,7 +82,7 @@ claude mcp add sieve-mcp -- sieve-mcp-server --root /path/to/your/folder --out /
 `--root` names the folders the server may read (one or more); `--out`
 names the folder every run writes into; the two must not contain each
 other. Adding `--memory-db /path/to/memory.db` starts the four memory
-tools beside the file tools (43 tools instead of 37): the memory file
+tools beside the file tools (45 tools instead of 39): the memory file
 lives outside the two folders, and the server creates it on the first
 save. Without the argument the listing and the replies stay exactly as
 they were. `sieve-mcp-server --print-config --root ... --out ...
@@ -91,7 +93,7 @@ exits 0 when everything matches.
 
 ### Claude Desktop (the .mcpb bundle)
 
-Download `sieve-mcp-0.20.0.mcpb` from the release page of the
+Download `sieve-mcp-0.22.0.mcpb` from the release page of the
 repository and drag it into the Claude Desktop window. The installer
 asks for the two folders (the allowed folder and the output folder;
 two different folders, neither containing the other) and for the
@@ -147,6 +149,8 @@ and the call examples, generated from the running server) rides
 | `render_graph` | Draws the link graph of a note folder as a deterministic SVG into a fresh output folder's `handoff/graph.svg`; one note's neighborhood (the focus with its depth), a saved search, the `where` predicates, the tag or folder coloring, the theme and the orphan marks shape the drawing, and the same input always draws the same bytes | The node, edge and component counts, the color groups (`key`, `color`, `count`), the focused word, the output folder and the drawn file's name with its size - the note names ride the SVG file alone, which `read_handoff` reads back |
 | `render_calendar` | Draws the month calendar of one month's dated notes as a deterministic SVG into a fresh output folder's `handoff/calendar.svg`; the week start (`mon` or `sun`), the weekday words (`lang`) and the alias resolution shape the grid, the `tasks` switch overlays the month's due tasks on the drawn grid, and the same month always draws the same bytes | The month, the week start, the row count, the month total and the per-day counts (`{day, count}`, the zero days stay out; with `tasks`, the due-task counts per day with the month total beside), the output folder and the drawn file's name with its size - no note name rides any output, and `read_handoff` reads the drawn file back |
 | `count_tasks` | Counts the task items of a note folder without writing anything; the `due_month` argument adds the month's due counts | The sums alone (the notes, the notes with tasks, the open, the done and the other tasks; with `due_month`, the due counts by the task kind and the bad due forms) - no per-note breakdown, no note name and no task text |
+| `render_task_board` | Draws the task items of a note folder as the kanban board's deterministic SVG into a fresh output folder's `handoff/board.svg`; the `lang` word picks the column names, and the same tasks always draw the same bytes | The column and card counts, the truncated flag, the output folder and the drawn file's name with its size - the card texts and the note names ride the SVG file alone, which `read_handoff` reads back; a folder without tasks answers the engine's own word and writes nothing |
+| `render_task_flow` | Draws the task items of a note folder as the flow diagram's deterministic SVG into a fresh output folder's `handoff/flow.svg`; the `lang` word picks the state names, and the same tasks always draw the same bytes | The node and link counts, the truncated flag, the output folder and the drawn file's name with its size - the note names and the state names ride the SVG file alone, which `read_handoff` reads back; a folder without tasks answers the engine's own word and writes nothing |
 | `remember_decision` | Records one design decision into the memory database; the summary and the reason ride the engine's masking pipeline, and a note link ties the record to one note file for the change detection | The status word, the decision id, the review word (`proposed` - a human confirms it with the sieve-recall CLI), the redaction and hidden-character counts, the note digest - the masked values and the note text stay out |
 | `recall_decisions` | Lists the decisions of one entity from the memory database without writing anything, newest id first | Per item: the category, the masked summary and reason, the review word, the note relative path, the drift word, the supersession links - no note text |
 | `save_checkpoint` | Records one session checkpoint into the memory database; the chosen decisions tie to the checkpoint | The status word, the checkpoint id, the redaction and hidden-character counts, the prompt digest - the body texts stay out |

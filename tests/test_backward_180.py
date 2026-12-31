@@ -8,8 +8,9 @@ request line rides both servers: the answer lines must be
 byte-identical.  The flows ride the options the 0.18.0 wheel already
 carried - the calendar render without the task overlay, the export
 without the calendar-tasks switch - and the counts tool, the task
-overlay and the calendar-tasks switch answer this tree alone, so the
-tool listing grows by the one name at the tail."""
+overlay, the calendar-tasks switch and the two task view tools answer
+this tree alone, so the tool listing grows by the three names at the
+tail."""
 
 import json
 import os
@@ -190,11 +191,13 @@ def test_the_export_flows_answer_the_0180_bytes(tmp_path):
         names_new = [t["name"] for t in listed_new["result"]["tools"]]
         names_old = [t["name"] for t in listed_old["result"]["tools"]]
         # the same thirty-six names ride in the same order, the counts
-        # tool answers this tree alone at the tail - the schemas of the
-        # calendar render and the folder export grow, the first names
-        # do not move
+        # tool and the two task view names answer this tree alone at
+        # the tail - the schemas of the calendar render and the folder
+        # export grow, the first names do not move
         assert names_new[:len(names_old)] == names_old
-        assert names_new[len(names_old):] == ["count_tasks"]
+        assert names_new[len(names_old):] == ["count_tasks",
+                                              "render_task_board",
+                                              "render_task_flow"]
         assert len(names_old) == 36
 
         # the calendar render's declared arguments: the tasks switch

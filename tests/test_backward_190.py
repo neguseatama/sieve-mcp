@@ -5,9 +5,10 @@ Two servers run side by side over one shared sample tree (the wheel
 built from this tree, and the published ``sieve-mcp-server`` 0.19.0
 wheel), with the same pinned engine versions, and every compared
 request line rides both servers: the answer lines must be
-byte-identical.  The listing stays the established thirty-seven names
-on both sides, and the four memory names stay unknown tools on both
-sides - the memory tools ride the new tree only behind
+byte-identical.  The listing carries the established thirty-seven
+names on both sides, and the two task view names ride the new tree
+alone after the counts tool, and the four memory names stay unknown
+tools on both sides - the memory tools ride the new tree only behind
 ``--memory-db``, which the 0.19.0 wheel does not carry."""
 
 import importlib.util
@@ -144,15 +145,18 @@ def test_the_established_tools_answer_the_0190_bytes(tmp_path):
                                             "method": "tools/list"})
         # the listing rides the same bytes: the names, the descriptions
         # and the schemas as they were - the render_calendar entry
-        # alone grows the year argument in 0.21.0, so the comparison
-        # keeps it out of the byte walk
+        # grows the year argument in 0.21.0 and the two task view names
+        # ride the new tree alone, so the comparison keeps the three
+        # out of the byte walk
         tools_new = json.loads(listed_new)["result"]["tools"]
         tools_old = json.loads(listed_old)["result"]["tools"]
         names_old = [t["name"] for t in tools_old]
         assert len(names_old) == 37
         for name in MEMORY_NAMES:
             assert name not in names_old
-        kept_new = [t for t in tools_new if t["name"] != "render_calendar"]
+        kept_new = [t for t in tools_new if t["name"] != "render_calendar"
+                    and t["name"] not in ("render_task_board",
+                                          "render_task_flow")]
         kept_old = [t for t in tools_old if t["name"] != "render_calendar"]
         assert json.dumps(kept_new, ensure_ascii=False, indent=2) == \
             json.dumps(kept_old, ensure_ascii=False, indent=2)

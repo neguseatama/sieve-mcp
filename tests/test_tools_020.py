@@ -467,7 +467,7 @@ def test_mct27_the_errors_stay_the_fixed_sentences(root_dir, out_dir):
 
 # --- MC-T28: the registry of the tools ---------------------------------
 
-def test_mct28_the_registry_carries_the_thirty_seven_tools():
+def test_mct28_the_registry_carries_the_thirty_nine_tools():
     from sieve_mcp_server.protocol import TOOL_DEFS
     names = [t["name"] for t in TOOL_DEFS]
     assert names == ["prepare_for_sharing", "read_handoff",
@@ -487,7 +487,8 @@ def test_mct28_the_registry_carries_the_thirty_seven_tools():
                      "list_canvases", "render_canvas",
                      "list_searches", "run_search", "list_views",
                      "export_view", "render_graph",
-                     "render_calendar", "count_tasks"]
+                     "render_calendar", "count_tasks",
+                     "render_task_board", "render_task_flow"]
 
 
 def test_mct28_the_checks_description_names_the_engine_words():

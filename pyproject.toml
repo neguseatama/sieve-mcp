@@ -65,8 +65,19 @@ requires-python = ">=3.10"
 # checkpoints.md.  Keeping the older floors would
 # pin two engine behaviors at once, so the floors
 # follow the suite.
+# v0.22.0: sieve-notes>=0.46.0 carries the task texts
+# the two task view tools call and the XY charts the
+# diagram render draws.  Measured in a fresh venv
+# against the PyPI wheels: the board and the flow
+# answer the design values (columns 4, cards 7, the
+# viewBox 960 by 328; nodes 4, links 3, the viewBox
+# 294 by 176), and the three XY chart forms draw with
+# the series and the label counts the reply carries.
+# Keeping the older floor would answer run_failed to
+# every XY chart the render is asked to draw, so the
+# floor follows the suite.
 
-dependencies = ["sieve-notes>=0.45.0,<1", "sieve-tray>=2.37.0,<3", "sieve-probe>=0.6.0,<1", "sieve-referee>=1.8.0,<2", "sieve-recall>=0.5.0,<1"]
+dependencies = ["sieve-notes>=0.46.0,<1", "sieve-tray>=2.37.0,<3", "sieve-probe>=0.6.0,<1", "sieve-referee>=1.8.0,<2", "sieve-recall>=0.5.0,<1"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

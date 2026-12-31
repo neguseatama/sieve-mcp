@@ -2384,6 +2384,16 @@ def _build_diagram_fixture(base: Path) -> Path:
     (dg / "broken.md").write_text(
         "```mermaid\ngantt\ndateFormat YYYY-MM-DD\nTask :2026-13-40, 5d\n"
         "```\n", encoding="utf-8", newline="\n")
+    (root / "xy").mkdir()
+    (root / "xy" / "xy.md").write_text(
+        "# XY\n\n```mermaid\nxychart-beta\n  title \"売上\"\n"
+        "  x-axis [1月, 2月, 3月]\n  y-axis \"件\"\n  bar [3, 5, 2]\n"
+        "```\n\n```mermaid\nxychart-beta\n  title \"売上\"\n"
+        "  x-axis [1月, 2月, 3月]\n  y-axis \"件\" 0 --> 10\n"
+        "  bar [3, 5, 2]\n```\n\n```mermaid\nxychart-beta\n"
+        "  title \"売上\"\n  x-axis [1月, 2月, 3月]\n"
+        "  y-axis \"件\" 0 --> 10\n  bar [3, 5, 2]\n  line [1, 2, 4]\n"
+        "```\n", encoding="utf-8", newline="\n")
     return root
 
 
@@ -2782,6 +2792,7 @@ def _build_tasks_fixture(base: Path) -> Path:
     with the seven task lines (the open, the done, the other states
     and the two due forms, one of them not a real calendar day) and
     one dated note without tasks - the two notes the design values
+    ride - and one folder without tasks the task view refusals
     ride."""
     root = base / "tasks"
     tk = root / "tk"
@@ -2798,6 +2809,11 @@ def _build_tasks_fixture(base: Path) -> Path:
         encoding="utf-8", newline="\n")
     (tk / "q.md").write_text(
         "---\ndate: 2026-12-30\n---\n\n# Q\n",
+        encoding="utf-8", newline="\n")
+    none = root / "none"
+    none.mkdir()
+    (none / "n.md").write_text(
+        "# N\n\n本文だけのノート。\n",
         encoding="utf-8", newline="\n")
     return root
 
@@ -2987,6 +3003,130 @@ def _run_task_checks(runner) -> None:
     runner.expect(
         _tree_digest(runner.spaces.roots[0]) == before,
         "the task tools changed the vault")
+
+
+def _run_task_view_checks(runner) -> None:
+    """The two task view tools over the task sample: the board and the
+    flow draw the engine's own bytes into the run's handoff/ and
+    answer the engine's own counts alone, the drawn files read back
+    as they are, the taskless folder answers the engine's own word
+    and writes nothing, and no note name and no task text rides any
+    reply."""
+    before = _tree_digest(runner.spaces.roots[0])
+
+    board = runner.request({
+        "jsonrpc": "2.0", "id": 230, "method": "tools/call",
+        "params": {"name": "render_task_board",
+                   "arguments": {"path": "tk"}},
+    })
+    payload = (board.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("ok") is True
+                  and payload.get("columns") == 4
+                  and payload.get("cards") == 7
+                  and payload.get("truncated") is False
+                  and payload.get("files") == [
+                      {"name": "board.svg",
+                       "bytes": (runner.spaces.out
+                                 / (payload.get("output_dir") or "")
+                                 / "handoff" / "board.svg").stat().st_size}],
+                  "render_task_board: the board counts do not match")
+    board_svg = (runner.spaces.out / (payload.get("output_dir") or "")
+                 / "handoff" / "board.svg").read_bytes()
+    runner.expect(board_svg == sieve_notes.render_mermaid(
+        sieve_notes.tasks_kanban_text(
+            runner.spaces.roots[0] / "tk", lang="ja")["text"],
+        "ja")["svg"].encode("utf-8"),
+        "render_task_board: the board is not the engine's own bytes")
+    runner.expect(board_svg.count(b'viewBox="0.0 0.0 960.0 328.0"') == 1,
+                  "render_task_board: the board grid does not match "
+                  "the design values")
+    blob = json.dumps(payload, ensure_ascii=False)
+    runner.expect(all(word not in blob for word in _TASK_LEAKS),
+                  "render_task_board: a note name or a task text "
+                  "entered the reply")
+
+    flow = runner.request({
+        "jsonrpc": "2.0", "id": 231, "method": "tools/call",
+        "params": {"name": "render_task_flow",
+                   "arguments": {"path": "tk"}},
+    })
+    payload = (flow.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("ok") is True
+                  and payload.get("nodes") == 4
+                  and payload.get("links") == 3
+                  and payload.get("truncated") is False
+                  and payload.get("files") == [
+                      {"name": "flow.svg",
+                       "bytes": (runner.spaces.out
+                                 / (payload.get("output_dir") or "")
+                                 / "handoff" / "flow.svg").stat().st_size}],
+                  "render_task_flow: the flow counts do not match")
+    flow_svg = (runner.spaces.out / (payload.get("output_dir") or "")
+                / "handoff" / "flow.svg").read_bytes()
+    runner.expect(flow_svg == sieve_notes.render_mermaid(
+        sieve_notes.tasks_sankey_text(
+            runner.spaces.roots[0] / "tk", lang="ja")["text"],
+        "ja")["svg"].encode("utf-8"),
+        "render_task_flow: the flow is not the engine's own bytes")
+    blob = json.dumps(payload, ensure_ascii=False)
+    runner.expect(all(word not in blob for word in _TASK_LEAKS),
+                  "render_task_flow: a note name or a task text "
+                  "entered the reply")
+
+    named = runner.request({
+        "jsonrpc": "2.0", "id": 232, "method": "tools/call",
+        "params": {"name": "render_task_board",
+                   "arguments": {"path": "tk", "lang": "en",
+                                 "name": "board-run"}},
+    })
+    payload = (named.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("ok") is True
+                  and payload.get("output_dir") == "board-run",
+                  "render_task_board: the chosen name does not ride")
+    named_svg = (runner.spaces.out / "board-run" / "handoff"
+                 / "board.svg").read_text("utf-8")
+    runner.expect(all(word in named_svg for word in
+                      ("To Do", "In Progress", "Done", "Cancelled")),
+                  "render_task_board: the language word does not pick "
+                  "the column names")
+
+    read = runner.request({
+        "jsonrpc": "2.0", "id": 233, "method": "tools/call",
+        "params": {"name": "read_handoff",
+                   "arguments": {"path": "board-run/handoff/board.svg"}},
+    })
+    payload = (read.get("result") or {}).get("structuredContent") or {}
+    runner.expect(payload.get("ok") is True
+                  and payload.get("content")
+                  == (runner.spaces.out / "board-run" / "handoff"
+                      / "board.svg").read_text("utf-8"),
+                  "read_handoff: the drawn board does not read back "
+                  "as it is")
+
+    runs_before = len([p for p in runner.spaces.out.iterdir()
+                       if p.is_dir()])
+    for identifier, name, word in ((234, "render_task_board",
+                                    "kanban_none"),
+                                   (235, "render_task_flow",
+                                    "sankey_none")):
+        refused = runner.request({
+            "jsonrpc": "2.0", "id": identifier, "method": "tools/call",
+            "params": {"name": name, "arguments": {"path": "none"}},
+        })
+        refusal = ((refused.get("result") or {}).get("structuredContent")
+                   or {})
+        runner.expect(refusal.get("ok") is False
+                      and refusal.get("code") == "invalid_arguments"
+                      and refusal.get("detail") == word,
+                      "%s: the taskless folder does not answer the "
+                      "engine's word" % name)
+    runner.expect(runs_before == len([p for p in runner.spaces.out.iterdir()
+                                      if p.is_dir()]),
+                  "the refused task views wrote folders")
+
+    runner.expect(
+        _tree_digest(runner.spaces.roots[0]) == before,
+        "the task view tools changed the vault")
 
 
 def _build_search_view_fixture(base: Path) -> Path:
@@ -3265,6 +3405,23 @@ def _run_diagram_checks(runner) -> None:
         == [("bad_date", 3)],
         "render_diagram: the stopped render does not carry the error "
         "rows")
+
+    # the XY charts ride their own sample folder, so the established
+    # listing totals above keep theirs: the three forms answer the
+    # engine's own series and label counts and draw their own SVGs
+    for identifier, series, labels in ((136, 1, 3), (137, 1, 3),
+                                       (138, 2, 3)):
+        xy = _call_diagram(identifier, {"path": "xy/xy.md",
+                                        "block": identifier - 135})
+        runner.expect(xy.get("ok") is True
+                      and xy.get("series") == series
+                      and xy.get("labels") == labels,
+                      "render_diagram: the XY chart counts do not "
+                      "match")
+        xy_svg = (runner.spaces.out / (xy.get("output_dir") or "")
+                  / "handoff" / "diagram.svg").read_bytes()
+        runner.expect(xy_svg.startswith(b"<svg "),
+                      "render_diagram: the XY chart did not draw")
 
     observed = runner.request({
         "jsonrpc": "2.0", "id": 130, "method": "tools/call",
@@ -4034,7 +4191,7 @@ def _run(memory_db=None) -> tuple:
                                or [])]
             runner.expect(
                 names == [t["name"] for t in TOOL_DEFS],
-                "tools/list: the tool list does not match the thirty-six "
+                "tools/list: the tool list does not match the thirty-nine "
                 "tools")
 
             prepared = runner.request({
@@ -4562,6 +4719,20 @@ def _run(memory_db=None) -> tuple:
             if tasks_runner.problems:
                 raise _Difference(tasks_runner.problems)
 
+            # the two task view tools ride their own output folder
+            # beside the task sample, so the established checks above
+            # keep theirs
+            taskview_out = base / "taskview-out"
+            taskview_out.mkdir()
+            taskview_runner = _Runner(
+                Spaces([str(tasks_root)], str(taskview_out)))
+            try:
+                _run_task_view_checks(taskview_runner)
+            finally:
+                taskview_runner.close()
+            if taskview_runner.problems:
+                raise _Difference(taskview_runner.problems)
+
             # the four definition tools and the two extensions ride
             # their own sample root, so the established checks above
             # keep theirs
@@ -4598,6 +4769,7 @@ def _run(memory_db=None) -> tuple:
                     + version_runner.checks + diagram_runner.checks
                     + canvas_runner.checks + graph_runner.checks
                     + calendar_runner.checks + tasks_runner.checks
+                    + taskview_runner.checks
                     + search_view_runner.checks
                     + memory_runner.checks,
                     first_dir)

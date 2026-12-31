@@ -545,23 +545,24 @@ def test_pob070_the_wire_answers_the_measured_values(tmp_path):
                      "method": "notifications/initialized"})
         server.send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         listed = server.recv()["result"]["tools"]
-        assert len(listed) == 37
-        assert listed[-21]["name"] == "probe_observe"
-        assert listed[-20]["name"] == "rearrange_pdf"
-        assert listed[-19]["name"] == "ocr_pages"
-        assert listed[-18]["name"] == "mask_folder"
-        assert listed[-17]["name"] == "verify_anonymization"
-        assert listed[-16]["name"] == "diff_versions"
-        assert listed[-15]["name"] == "link_tables"
-        assert listed[-14]["name"] == "list_properties"
-        assert listed[-13]["name"] == "observe_properties"
-        assert listed[-12]["name"] == "edit_properties"
-        assert [row["name"] for row in listed[-11:]] == [
+        assert len(listed) == 39
+        assert listed[-23]["name"] == "probe_observe"
+        assert listed[-22]["name"] == "rearrange_pdf"
+        assert listed[-21]["name"] == "ocr_pages"
+        assert listed[-20]["name"] == "mask_folder"
+        assert listed[-19]["name"] == "verify_anonymization"
+        assert listed[-18]["name"] == "diff_versions"
+        assert listed[-17]["name"] == "link_tables"
+        assert listed[-16]["name"] == "list_properties"
+        assert listed[-15]["name"] == "observe_properties"
+        assert listed[-14]["name"] == "edit_properties"
+        assert [row["name"] for row in listed[-13:]] == [
             "list_diagrams", "render_diagram",
             "list_canvases", "render_canvas", "list_searches",
             "run_search", "list_views", "export_view",
-            "render_graph", "render_calendar", "count_tasks"]
-        schema = listed[-21]["inputSchema"]
+            "render_graph", "render_calendar", "count_tasks",
+            "render_task_board", "render_task_flow"]
+        schema = listed[-23]["inputSchema"]
         assert set(schema["properties"]) == {
             "analysis", "observations", "references", "declare",
             "min_samples", "min_cells", "top", "gaps"}

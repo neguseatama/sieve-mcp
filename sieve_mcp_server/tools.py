@@ -1,4 +1,4 @@
-"""The thirty-six tool handlers.
+"""The thirty-nine tool handlers.
 
 Every handler takes the arguments object, returns the response payload
 (a plain dict - the protocol layer sends it as ``structuredContent`` and
@@ -129,6 +129,13 @@ DIAGRAM_LANGS = ("auto", "ja", "en")
 # the output file name the diagram render fixes: the drawn SVG lands
 # beside the receipts under the run's handoff/ folder
 DIAGRAM_OUTPUT_NAME = "diagram.svg"
+
+# the output file names the two task view tools fix: the drawn board
+# and flow SVGs land beside the receipts under the run's handoff/
+# folder, and the two names ride the listing as one closed pair
+BOARD_OUTPUT_NAME = "board.svg"
+FLOW_OUTPUT_NAME = "flow.svg"
+TASK_VIEW_TOOL_NAMES = ("render_task_board", "render_task_flow")
 
 # the result headers of the diagram render that never ride the count
 # items: the render reply carries them in its own fixed seats (the
@@ -586,6 +593,8 @@ class ToolLayer:
             "render_graph": self.render_graph,
             "render_calendar": self.render_calendar,
             "count_tasks": self.count_tasks,
+            "render_task_board": self.render_task_board,
+            "render_task_flow": self.render_task_flow,
             "list_searches": self.list_searches,
             "run_search": self.run_search,
             "list_views": self.list_views,
@@ -3624,10 +3633,13 @@ class ToolLayer:
         pair per diagram shape; the timeline answers before the gantt,
         whose `sections` key it shares, and the journey answers before
         the gantt too, whose `actors` key only the journey carries).
-        The open tail takes every integer item the engine answered as
-        it is, under the engine's own name, with the known headers
-        aside - a shape this version does not name a pair for rides
-        whole instead of turning the render into a failure."""
+        The XY chart answers the series count beside the label count,
+        the chart fence and the pie answer it beside the point count,
+        so the pairs ride the point count first and the label count
+        second.  The open tail takes every integer item the engine
+        answered as it is, under the engine's own name, with the known
+        headers aside - a shape this version does not name a pair for
+        rides whole instead of turning the render into a failure."""
         if "events" in result:
             return {"events": result["events"],
                     "periods": result["periods"],
@@ -3647,8 +3659,11 @@ class ToolLayer:
                     "relations": result["relations"]}
         if "depth" in result:
             return {"depth": result["depth"], "nodes": result["nodes"]}
-        if "series" in result:
+        if "series" in result and "points" in result:
             return {"series": result["series"], "points": result["points"]}
+        if "series" in result and "labels" in result:
+            return {"series": result["series"],
+                    "labels": result["labels"]}
         return {key: value for key, value in result.items()
                 if isinstance(value, int)
                 and key not in _DIAGRAM_RESULT_HEADERS}
@@ -4062,6 +4077,144 @@ class ToolLayer:
                                               or {}).items()
                 if isinstance(value, int)
                 and not isinstance(value, bool)}
+
+    # --- the task view tools ------------------------------------------------
+
+    def render_task_board(self, args) -> dict:
+        """The task board render: the task items of a note folder drawn
+        as the kanban board's deterministic SVG into a fresh output
+        folder's handoff/board.svg - the originals never change.  The
+        board text is the engine's own (`tasks_kanban_text`, the
+        `lang` word picks the column names), the draw is the engine's
+        own mermaid render, and the reply carries the engine's own
+        column and card counts, the truncated flag, the {kind, line}
+        notice and error rows and the drawn file's name with its size
+        alone; the card texts and the note names ride the SVG file
+        alone, which read_handoff reads back.  A folder without tasks
+        answers the engine's own word and writes nothing, and a draw
+        the errors stop writes nothing and answers ok: false."""
+        _reject_unknown(args, {"path", "lang", "name"})
+        path_arg = _req_str(args, "path")
+        lang = _opt_str(args, "lang")
+        if lang is not None and lang not in DIAGRAM_LANGS:
+            raise ToolError("invalid_arguments")
+        name = _opt_str(args, "name")
+        target, rel = resolve_data(path_arg, self.spaces, need="dir")
+        if _count_folder_files(target,
+                               exclude_vault=True) > self.spaces.max_files:
+            raise ToolError("too_large")
+        board_lang = "ja" if lang in (None, "auto") else lang
+        text = _run_engine(lambda: sieve_notes.tasks_kanban_text(
+            target, lang=board_lang,
+            max_file_bytes=self.spaces.max_file_bytes,
+            max_files=self.spaces.max_files))
+        if not isinstance(text, dict) or "error" in text \
+                or not isinstance(text.get("text"), str):
+            word = text.get("error") if isinstance(text, dict) else None
+            if word == "kanban_none":
+                raise ToolError("invalid_arguments", detail=word)
+            raise ToolError("run_failed")
+        result = _run_engine(lambda: sieve_notes.render_mermaid(
+            text["text"], board_lang))
+        notices = [{"kind": row["kind"], "line": row["line"]}
+                   for row in result["notices"]]
+        errors = [{"kind": row["word"], "line": row["line"]}
+                  for row in result["errors"]]
+        payload = {
+            "cards": result["cards"],
+            "columns": result["columns"],
+            "errors": errors,
+            "exit_code": 0 if not result["errors"]
+            and not result["notices"] else 1,
+            "notices": notices,
+            "ok": result["svg"] is not None,
+            "tool": "render_task_board",
+            "truncated": bool(text["truncated"]),
+        }
+        if result["svg"] is None:
+            return payload
+        outdir = self.spaces.next_output_dir(name)
+        handoff = outdir / "handoff"
+        handoff.mkdir()
+        svg_bytes = result["svg"].encode("utf-8")
+        final_name = BOARD_OUTPUT_NAME
+        if self.numbered:
+            final_name = "0001.svg"
+        (handoff / final_name).write_bytes(svg_bytes)
+        if self.numbered:
+            _numbered_mapping(outdir, "render_task_board",
+                              {final_name: BOARD_OUTPUT_NAME})
+        payload["files"] = [{"bytes": len(svg_bytes), "name": final_name}]
+        payload["output_dir"] = outdir.name
+        return payload
+
+    def render_task_flow(self, args) -> dict:
+        """The task flow render: the task items of a note folder drawn
+        as the flow diagram's deterministic SVG into a fresh output
+        folder's handoff/flow.svg - the originals never change.  The
+        flow text is the engine's own (`tasks_sankey_text`, the
+        `lang` word picks the state names), the draw is the engine's
+        own mermaid render, and the reply carries the engine's own
+        node and link counts, the truncated flag, the {kind, line}
+        notice and error rows and the drawn file's name with its size
+        alone; the note names and the state names ride the SVG file
+        alone, which read_handoff reads back.  A folder without tasks
+        answers the engine's own word and writes nothing, and a draw
+        the errors stop writes nothing and answers ok: false."""
+        _reject_unknown(args, {"path", "lang", "name"})
+        path_arg = _req_str(args, "path")
+        lang = _opt_str(args, "lang")
+        if lang is not None and lang not in DIAGRAM_LANGS:
+            raise ToolError("invalid_arguments")
+        name = _opt_str(args, "name")
+        target, rel = resolve_data(path_arg, self.spaces, need="dir")
+        if _count_folder_files(target,
+                               exclude_vault=True) > self.spaces.max_files:
+            raise ToolError("too_large")
+        flow_lang = "ja" if lang in (None, "auto") else lang
+        text = _run_engine(lambda: sieve_notes.tasks_sankey_text(
+            target, lang=flow_lang,
+            max_file_bytes=self.spaces.max_file_bytes,
+            max_files=self.spaces.max_files))
+        if not isinstance(text, dict) or "error" in text \
+                or not isinstance(text.get("text"), str):
+            word = text.get("error") if isinstance(text, dict) else None
+            if word == "sankey_none":
+                raise ToolError("invalid_arguments", detail=word)
+            raise ToolError("run_failed")
+        result = _run_engine(lambda: sieve_notes.render_mermaid(
+            text["text"], flow_lang))
+        notices = [{"kind": row["kind"], "line": row["line"]}
+                   for row in result["notices"]]
+        errors = [{"kind": row["word"], "line": row["line"]}
+                  for row in result["errors"]]
+        payload = {
+            "errors": errors,
+            "exit_code": 0 if not result["errors"]
+            and not result["notices"] else 1,
+            "links": result["links"],
+            "nodes": result["nodes"],
+            "notices": notices,
+            "ok": result["svg"] is not None,
+            "tool": "render_task_flow",
+            "truncated": bool(text["truncated"]),
+        }
+        if result["svg"] is None:
+            return payload
+        outdir = self.spaces.next_output_dir(name)
+        handoff = outdir / "handoff"
+        handoff.mkdir()
+        svg_bytes = result["svg"].encode("utf-8")
+        final_name = FLOW_OUTPUT_NAME
+        if self.numbered:
+            final_name = "0001.svg"
+        (handoff / final_name).write_bytes(svg_bytes)
+        if self.numbered:
+            _numbered_mapping(outdir, "render_task_flow",
+                              {final_name: FLOW_OUTPUT_NAME})
+        payload["files"] = [{"bytes": len(svg_bytes), "name": final_name}]
+        payload["output_dir"] = outdir.name
+        return payload
 
     def _canvas_node_index(self, root: Path, rel, node_id) -> int:
         """The one-based node number of one canvas node id: a fresh

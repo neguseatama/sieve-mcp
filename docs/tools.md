@@ -8,7 +8,7 @@ per tool over a minimal sample tree.  Regenerate the file with
 
 Start the server as `sieve-mcp-server --root DIR --out DIR`; the tools
 read only inside the roots and write only under the output folder.
-Adding `--memory-db PATH` grows the listing from 37 to 43 tools: the
+Adding `--memory-db PATH` grows the listing from 39 to 45 tools: the
 six memory tools write the AI's decisions and the session checkpoints
 into one SQLite file - the one place outside the output folder the
 server writes.  A reply rides `structuredContent`, and the same JSON
@@ -446,6 +446,28 @@ Counts the task items of a note folder without writing anything: the sums ride a
 - Example call:
 
     {"due_month": "2026-12", "path": "tk"}
+
+## render_task_board
+
+Draws the task items of a note folder as the kanban board's deterministic SVG into a fresh output folder's handoff/board.svg; the `lang` word picks the column names, the same tasks always draw the same bytes, and the reply carries the column and card counts and the truncated flag alone - the card texts and the note names ride the file alone, and a folder without tasks answers the engine's own word and writes nothing.
+
+- Arguments: `path` (required), `lang` (optional), `name` (optional)
+- Reply keys: `cards`, `columns`, `errors`, `exit_code`, `files`, `notices`, `ok`, `output_dir`, `tool`, `truncated`
+- Refusal: `invalid_arguments` (one engine line rides `detail`)
+- Example call:
+
+    {"path": "tk"}
+
+## render_task_flow
+
+Draws the task items of a note folder as the flow diagram's deterministic SVG into a fresh output folder's handoff/flow.svg; the `lang` word picks the state names, the same tasks always draw the same bytes, and the reply carries the node and link counts and the truncated flag alone - the note names and the state names ride the file alone, and a folder without tasks answers the engine's own word and writes nothing.
+
+- Arguments: `path` (required), `lang` (optional), `name` (optional)
+- Reply keys: `errors`, `exit_code`, `files`, `links`, `nodes`, `notices`, `ok`, `output_dir`, `tool`, `truncated`
+- Refusal: `invalid_arguments` (one engine line rides `detail`)
+- Example call:
+
+    {"path": "tk"}
 
 ## remember_decision
 
