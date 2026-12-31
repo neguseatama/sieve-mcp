@@ -166,8 +166,9 @@ def test_the_sixteen_established_tools_answer_the_060_bytes(tmp_path):
             "list_diagrams", "render_diagram",
             "list_canvases", "render_canvas",
             "list_searches", "run_search", "list_views", "export_view",
-            "render_graph", "render_calendar", "count_tasks"]
-
+            "render_graph", "render_calendar", "count_tasks",
+                                              "render_task_board",
+                                              "render_task_flow"]
         request_id = 10
         prepared = None
         for name, args in STEPS:

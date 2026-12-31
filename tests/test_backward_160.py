@@ -171,8 +171,9 @@ def test_the_export_flows_answer_the_0160_bytes(tmp_path):
         # names do not move
         assert names_new[:len(names_old)] == names_old
         assert names_new[len(names_old):] == ["render_calendar",
-                                              "count_tasks"]
-
+                                              "count_tasks",
+                                              "render_task_board",
+                                              "render_task_flow"]
         request_id = 10
         for name, args in STEPS:
             request = {"jsonrpc": "2.0", "id": request_id,

@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.22.0] - 2026-12-31
+
+### Added
+
+- **`render_task_board`**: the task items of a note folder draw as the kanban board's deterministic SVG into a fresh run folder's `handoff/board.svg`; the reply carries the column and card counts and the truncated flag alone, the `lang` word picks the column names, and the card texts and the note names ride the SVG file alone.
+- **`render_task_flow`**: the task items draw as the flow diagram's deterministic SVG into the same run shape (`handoff/flow.svg`); the reply carries the node and link counts and the truncated flag alone, and a folder without tasks answers the engine's own word (`kanban_none` / `sankey_none`) and writes nothing.
+
+### Fixed
+
+- `render_diagram` draws the XY charts (`xychart-beta`) again: the reply carries the series and the label counts as the engine answers them, and the drawn SVG answers byte for byte the engine CLI's own render.
+
+### Changed
+
+- The dependency floor rides `sieve-notes>=0.46.0,<1` (the task texts the new tools call and the XY charts the diagram render draws).
+
+
 ## [0.21.2] - 2026-12-30
 
 ### Fixed

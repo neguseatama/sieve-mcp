@@ -95,9 +95,9 @@ def test_the_category_words_read_the_engine_constant():
         assert word in words
 
 
-def test_the_default_listing_stays_the_established_thirty_seven():
+def test_the_default_listing_stays_the_established_thirty_nine():
     names = [t["name"] for t in protocol.TOOL_DEFS]
-    assert len(names) == 37
+    assert len(names) == 39
     for name in MEMORY_TOOL_NAMES:
         assert name not in names
 
@@ -108,13 +108,13 @@ def test_the_listing_grows_only_with_the_database(env):
     with_memory = protocol.handle_line.__code__ is not None
     assert with_memory
     listed = env.memory and protocol.TOOL_DEFS
-    assert len(listed) == 37
+    assert len(listed) == 39
     from sieve_mcp_server.memory import MEMORY_TOOL_DEFS as defs
     grown = protocol.TOOL_DEFS + defs
     grown_names = [t["name"] for t in grown]
-    assert len(grown_names) == 43
-    assert grown_names[:37] == [t["name"] for t in protocol.TOOL_DEFS]
-    assert grown_names[37:] == list(MEMORY_TOOL_NAMES)
+    assert len(grown_names) == 45
+    assert grown_names[:39] == [t["name"] for t in protocol.TOOL_DEFS]
+    assert grown_names[39:] == list(MEMORY_TOOL_NAMES)
 
 
 def test_without_the_database_the_names_stay_unknown_tools(tmp_path):
@@ -570,8 +570,8 @@ def test_the_listing_rides_the_memory_names_only_with_the_database(env):
     lines = channel.value().splitlines()
     listed = json.loads(lines[1])
     names = [t["name"] for t in listed["result"]["tools"]]
-    assert len(names) == 43
-    assert names[37:] == list(MEMORY_TOOL_NAMES)
+    assert len(names) == 45
+    assert names[39:] == list(MEMORY_TOOL_NAMES)
     # the handshake name reached the layer, cut to the label cap
     assert env.memory.source_client == "c"
 
@@ -632,7 +632,7 @@ def test_the_established_calls_stay_on_the_established_layer(env):
 # --- the started server -------------------------------------------------
 
 
-def test_the_started_server_answers_forty_three_names(tmp_path):
+def test_the_started_server_answers_forty_five_names(tmp_path):
     root = tmp_path / "mr"
     root.mkdir()
     out = tmp_path / "out"
@@ -651,7 +651,7 @@ def test_the_started_server_answers_forty_three_names(tmp_path):
                      "method": "notifications/initialized"})
         server.send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         listed = server.recv()["result"]["tools"]
-        assert [t["name"] for t in listed[37:]] == list(MEMORY_TOOL_NAMES)
+        assert [t["name"] for t in listed[39:]] == list(MEMORY_TOOL_NAMES)
         server.send({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
                      "params": {"name": "remember_decision",
                                 "arguments": {
@@ -711,7 +711,7 @@ def test_the_started_server_keeps_the_client_name_short(tmp_path):
         server.close()
 
 
-def test_the_started_server_without_the_database_stays_thirty_seven(
+def test_the_started_server_without_the_database_stays_thirty_nine(
         tmp_path):
     root = tmp_path / "mr"
     root.mkdir()
@@ -729,7 +729,7 @@ def test_the_started_server_without_the_database_stays_thirty_seven(
                      "method": "notifications/initialized"})
         server.send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         listed = server.recv()["result"]["tools"]
-        assert len(listed) == 37
+        assert len(listed) == 39
         server.send({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
                      "params": {"name": "remember_decision",
                                 "arguments": {"entity": "app"}}})
@@ -758,7 +758,7 @@ def test_an_empty_memory_db_value_keeps_the_tools_out(tmp_path):
         server.send({"jsonrpc": "2.0",
                      "method": "notifications/initialized"})
         server.send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-        assert len(server.recv()["result"]["tools"]) == 37
+        assert len(server.recv()["result"]["tools"]) == 39
     finally:
         server.close()
 
@@ -919,15 +919,15 @@ def test_the_selfcheck_walks_the_memory_roundtrip():
 
 def test_the_documented_tool_counts_stay_in_step():
     # the two numbers ride the two READMEs and the two generated
-    # listings: 37 without the memory database, 41 with it
+    # listings: 39 without the memory database, 45 with it
     text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    assert "43 tools instead of 37" in text
+    assert "45 tools instead of 39" in text
     text = (REPO_ROOT / "README.ja.md").read_text(encoding="utf-8")
-    assert "37 ではなく 43" in text
+    assert "39 ではなく 45" in text
     for doc_name, sentence in (("docs/tools.md",
-                                "grows the listing from 37 to 43"),
+                                "grows the listing from 39 to 45"),
                                ("docs/tools.ja.md",
-                                "一覧は 37 から 43 に増える")):
+                                "一覧は 39 から 45 に増える")):
         text = (REPO_ROOT / doc_name).read_text(encoding="utf-8")
         assert sentence in text, doc_name
         for tool in MEMORY_TOOL_NAMES:

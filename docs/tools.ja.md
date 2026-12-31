@@ -8,7 +8,7 @@
 
 サーバーは `sieve-mcp-server --root DIR --out DIR` で起動する。道具は
 root の中だけを読み、出力フォルダの下だけに書く。`--memory-db PATH` を
-足すと一覧は 37 から 43 に増える。6 つの記憶の道具が、AI の判断と作業の
+足すと一覧は 39 から 45 に増える。6 つの記憶の道具が、AI の判断と作業の
 到達点を 1 つの SQLite ファイルに書く。サーバーが書く場所としては、
 出力フォルダの外でただ一つの場所。応答は `structuredContent` に乗り、
 同じ中身の JSON が `content` にも 1 つのテキストとして乗る。
@@ -444,6 +444,28 @@ vault またはフォルダの `.canvas` ファイルを、何も書かずに一
 - 呼び出し例:
 
     {"due_month": "2026-12", "path": "tk"}
+
+## render_task_board
+
+ノートのフォルダのタスクを、かんばんの決定的な SVG として新しい出力フォルダの `handoff/board.svg` に描く。`lang` の 語が列の名前を選び、同じタスクはいつも同じバイトを描く。応答は列の数とカードの数と `truncated` だけ。カードの文字とノートの名前はファイルの中だけに乗り、タスクが 1 件もない フォルダはエンジンの語で答えて何も書かない。
+
+- 引数: `path`（必須）・`lang`（省略可）・`name`（省略可）
+- 応答の鍵: `cards`・`columns`・`errors`・`exit_code`・`files`・`notices`・`ok`・`output_dir`・`tool`・`truncated`
+- 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
+- 呼び出し例:
+
+    {"path": "tk"}
+
+## render_task_flow
+
+ノートのフォルダのタスクを、流れ図の決定的な SVG として新しい出力フォルダの `handoff/flow.svg` に描く。`lang` の 語が状態の名前を選び、同じタスクはいつも同じバイトを描く。応答はノードの数とリンクの数と `truncated` だけ。ノートの名前と状態の名前はファイルの中だけに乗り、タスクが 1 件もないフォルダはエンジンの語で答えて何も書かない。
+
+- 引数: `path`（必須）・`lang`（省略可）・`name`（省略可）
+- 応答の鍵: `errors`・`exit_code`・`files`・`links`・`nodes`・`notices`・`ok`・`output_dir`・`tool`・`truncated`
+- 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
+- 呼び出し例:
+
+    {"path": "tk"}
 
 ## remember_decision
 

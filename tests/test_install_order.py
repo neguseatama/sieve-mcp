@@ -4,7 +4,8 @@ arrive in - the Word masking route rides the bundled Redact engine,
 the external-table match rides the bundled Crowd engine, and the
 floored engines alone run the whole flow.  The newest Tray and the
 Notes and Referee floors install beside each other in either order,
-and the canvas, the Word comparison and the graph render run from the
+and the canvas, the Word comparison, the graph render, the task board
+and flow draws and the XY chart render run from the
 installed wheel in both orders.  The memory engine rides either order
 too: the four memory tools answer the started wheel with the same
 words whatever the install order was."""
@@ -19,7 +20,7 @@ from pathlib import Path
 from test_package import _build_wheel
 
 # the floors the server declares (the same five the pyproject carries)
-FLOORS = ("sieve-tray==2.37.0", "sieve-notes==0.45.0",
+FLOORS = ("sieve-tray==2.37.0", "sieve-notes==0.46.0",
           "sieve-referee==1.8.0", "sieve-probe==0.6.0",
           "sieve-recall==0.5.0")
 
@@ -27,7 +28,7 @@ FLOORS = ("sieve-tray==2.37.0", "sieve-notes==0.45.0",
 # tools, the graph tools and the memory tools ride, pinned both ways
 # below (the newest tray asks notes>=0.39.0 and bundles none of it, so
 # the pair installs in either order)
-NEWEST_TRAY = ("sieve-tray==2.49.0", "sieve-notes==0.45.0",
+NEWEST_TRAY = ("sieve-tray==2.49.0", "sieve-notes==0.46.0",
                "sieve-referee==1.8.0", "sieve-probe==0.6.0",
                "sieve-recall==0.5.0")
 
@@ -82,7 +83,7 @@ def _check_engines(venv_path: Path) -> dict:
     assert answer["crowd_link"] is True, answer
     assert answer["redact_version"] == "0.14.0", answer
     assert answer["crowd_version"] == "0.11.0", answer
-    assert answer["notes_version"] >= "0.45.0", answer
+    assert answer["notes_version"] >= "0.46.0", answer
     assert answer["referee_version"] == "1.8.0", answer
     assert answer["tray_version"] >= "2.37.0", answer
     assert answer["recall_words"] is True, answer
@@ -105,7 +106,7 @@ def test_the_wheel_install_carries_the_new_engines(tmp_path):
                        "  'sieve-probe')}))")
     versions = json.loads(answer)
     assert versions["sieve-tray"] >= "2.37.0"
-    assert versions["sieve-notes"] >= "0.45.0"
+    assert versions["sieve-notes"] >= "0.46.0"
     assert versions["sieve-referee"] >= "1.8.0"
     assert versions["sieve-probe"] >= "0.6.0"
 
@@ -177,6 +178,16 @@ with tempfile.TemporaryDirectory() as td:
     (root / "c.canvas").write_text(canvas, encoding="utf-8")
     (root / "o.docx").write_bytes(docx(OLD))
     (root / "n.docx").write_bytes(docx(NEW))
+    tk = root / "tk"
+    tk.mkdir()
+    (tk / "p.md").write_text(
+        "# p\\n\\n- [ ] a\\n- [x] b\\n- [/] c\\n- [-] d\\n"
+        "- [ ] e\\n- [ ] f\\n- [x] g\\n", encoding="utf-8")
+    (root / "xy.md").write_text(
+        "# xy\\n\\n```mermaid\\nxychart-beta\\n  title \\"s\\"\\n"
+        "  x-axis [a, b, c]\\n  y-axis \\"y\\" 0 --> 10\\n"
+        "  bar [3, 5, 2]\\n  line [1, 2, 4]\\n```\\n",
+        encoding="utf-8")
     gv = root / "gv"
     gv.mkdir()
     (gv / "a.md").write_text("---\\ntags: [x]\\n---\\n\\n[[b]]\\n",
@@ -200,6 +211,9 @@ with tempfile.TemporaryDirectory() as td:
                                               "month": "2026-12"})
     tasks = layer.call("count_tasks", {"path": "cal",
                                        "due_month": "2026-12"})
+    board = layer.call("render_task_board", {"path": "tk"})
+    flow = layer.call("render_task_flow", {"path": "tk"})
+    xy = layer.call("render_diagram", {"path": "xy.md"})
     print(json.dumps({
         "notes_version": sieve_notes.__version__,
         "tray_version": sieve_tray.__version__,
@@ -217,6 +231,12 @@ with tempfile.TemporaryDirectory() as td:
         "task_open": tasks["open"], "task_due": tasks["due"],
         "task_due_open": tasks["due_open"], "task_notes": tasks["notes"],
         "task_notes_with": tasks["notes_with_tasks"],
+        "board_columns": board["columns"], "board_cards": board["cards"],
+        "board_file": board["files"][0]["name"],
+        "flow_nodes": flow["nodes"], "flow_links": flow["links"],
+        "flow_file": flow["files"][0]["name"],
+        "xy_ok": xy["ok"], "xy_series": xy["series"],
+        "xy_labels": xy["labels"],
     }))
 """
 
@@ -245,6 +265,13 @@ def _check_engines_flow(venv_path: Path) -> dict:
     assert answer["task_due_open"] == 1, answer
     assert answer["task_notes"] == 1 and answer["task_notes_with"] == 1, \
         answer
+    assert answer["board_columns"] == 4 and answer["board_cards"] == 7, \
+        answer
+    assert answer["board_file"] == "board.svg", answer
+    assert answer["flow_nodes"] == 4 and answer["flow_links"] == 3, answer
+    assert answer["flow_file"] == "flow.svg", answer
+    assert answer["xy_ok"] is True, answer
+    assert answer["xy_series"] == 2 and answer["xy_labels"] == 3, answer
     return answer
 
 
@@ -262,7 +289,7 @@ def test_the_newest_tray_and_the_engine_floors_run_both_ways(tmp_path):
         _pip(venv_path, *pinned)
         _pip(venv_path, "--no-deps", str(wheel))
         answer = _check_engines_flow(venv_path)
-        assert answer["notes_version"] == "0.45.0", answer
+        assert answer["notes_version"] == "0.46.0", answer
         assert answer["tray_version"] == "2.49.0", answer
         assert answer["referee_version"] == "1.8.0", answer
 
@@ -345,7 +372,7 @@ with tempfile.TemporaryDirectory() as td:
     proc.wait(timeout=60)
     print(json.dumps({
         "doctor": doctor,
-        "tail": [t["name"] for t in listed[37:]],
+        "tail": [t["name"] for t in listed[39:]],
         "whole": len(listed),
         "saved": saved,
         "recalled": recalled,
@@ -382,10 +409,13 @@ def _run_isolated(venv_path: Path, code: str) -> str:
 
 def _check_memory_flow(venv_path: Path) -> dict:
     answer = json.loads(_run_isolated(venv_path, MEMORY_CODE))
-    assert answer["whole"] == 43, answer
-    assert answer["tail"] == ["remember_decision", "recall_decisions",
-                              "save_checkpoint", "resume_session",
-                              "memory_doctor", "export_memory"], answer
+    assert answer["whole"] == 45, answer
+    assert answer["tail"] == ["remember_decision",
+                              "recall_decisions",
+                              "save_checkpoint",
+                              "resume_session",
+                              "memory_doctor",
+                              "export_memory"], answer
     assert answer["doctor"]["total"] == 1
     assert answer["doctor"]["findings"][0]["kind"] == "proposed_backlog"
     assert answer["doctor"]["findings"][0]["entity"] == "app"

@@ -182,7 +182,9 @@ def test_the_export_flows_answer_the_0170_bytes(tmp_path):
         # names do not move
         assert names_new[:len(names_old)] == names_old
         assert names_new[len(names_old):] == ["render_calendar",
-                                              "count_tasks"]
+                                              "count_tasks",
+                                              "render_task_board",
+                                              "render_task_flow"]
         assert len(names_old) == 35
 
         request_id = 10

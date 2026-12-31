@@ -1,7 +1,7 @@
 """The release text and the shipped code agree: the wheel unpacks and
-its registry answers thirty-seven tools, and every tool, argument,
+its registry answers thirty-nine tools, and every tool, argument,
 reply
-key and word the CHANGELOG's newest section and the twenty-seven tool
+key and word the CHANGELOG's newest section and the twenty-nine tool
 chapters of the docs name exists in the shipped registry, the argument
 schemas, the live replies or the engine's own vocabulary."""
 
@@ -33,7 +33,7 @@ NEW_TOOLS = ("observe_vault", "export_notes",
              "list_canvases", "render_canvas",
              "list_searches", "run_search", "list_views",
              "export_view", "render_graph", "render_calendar",
-             "count_tasks")
+             "count_tasks", "render_task_board", "render_task_flow")
 PAGE_TOOLS = ("rearrange_pdf", "ocr_pages")
 CLI_FLAGS = {"--root", "--out", "--numbered-names", "--self-check",
              "--print-config", "--max-read-chars", "--max-file-bytes",
@@ -124,6 +124,11 @@ FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                # words and the newest release's floor
                "calendar.svg", "handoff/calendar.svg", "mon", "sun",
                "sieve-notes>=0.40.0,<1",
+               # the task view tools' fixed file names and the newest
+               # release's floor
+               "board.svg", "handoff/board.svg", "flow.svg",
+               "handoff/flow.svg",
+               "sieve-notes>=0.46.0,<1",
                # the task tools' due counts and the newest release's
                # floor
                "tasks_total", "tasks_open", "tasks_done", "tasks_other",
@@ -506,6 +511,15 @@ def _live_reply_keys(tmp: Path) -> set:
     walk(layer.call("export_notes", {"path": "tk", "format": "html",
                                      "date_pages": True, "calendar": True,
                                      "calendar_tasks": True}))
+    # the task view tools ride the same sample: the board and the flow
+    # draw the engine's own bytes, and the taskless calendar folder
+    # answers the engine's own words
+    walk(layer.call("render_task_board", {"path": "tk"}))
+    walk(layer.call("render_task_board", {"path": "tk", "lang": "en",
+                                          "name": "board-run"}))
+    walk(layer.call("render_task_flow", {"path": "tk"}))
+    walk(layer.call("render_task_flow", {"path": "tk", "lang": "ja",
+                                         "name": "flow-run"}))
 
     def walk_refusal(call):
         # the refusals ride the raised closed word with the engine's
@@ -556,6 +570,12 @@ def _live_reply_keys(tmp: Path) -> set:
         "render_diagram", {"path": "dg/plan.md", "block": 9}))
     walk_refusal(lambda: layer.call(
         "render_diagram", {"path": "dg/plan.md", "lang": "fr"}))
+    # the task view refusals: the taskless folder answers the engine's
+    # own words
+    walk_refusal(lambda: layer.call(
+        "render_task_board", {"path": "cal"}))
+    walk_refusal(lambda: layer.call(
+        "render_task_flow", {"path": "cal"}))
     # the definition refusals: the missing name and the broken search
     # (the fixed detail words), the missing folders and the cap above
     # the argument's own maximum
@@ -638,28 +658,31 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     sdist_registry = _registry_of(_unpacked_sdist(tmp_path))
     assert sdist_registry["names"] == registry["names"]
     assert sdist_registry["schemas"] == registry["schemas"]
-    # the registry's tail carries the six memory tools after the
-    # counts tool, the calendar render, the graph render and the four
-    # definition tools, the additions before them stay in their own
-    # order
-    assert registry["names"][-13:-9] == ["list_searches", "run_search",
-                                         "list_views", "export_view"]
-    assert registry["names"][-9] == "render_graph"
-    assert registry["names"][-8] == "render_calendar"
-    assert registry["names"][-7] == "count_tasks"
+    # the registry's tail carries the six memory tools after the two
+    # task view tools, the counts tool, the calendar render, the graph
+    # render and the four definition tools, the additions before them
+    # stay in their own order
+    assert registry["names"][-15:-11] == ["list_searches", "run_search",
+                                          "list_views", "export_view"]
+    assert registry["names"][-11] == "render_graph"
+    assert registry["names"][-10] == "render_calendar"
+    assert registry["names"][-9] == "count_tasks"
     from sieve_mcp_server.memory import MEMORY_TOOL_NAMES
     assert registry["names"][-6:] == list(MEMORY_TOOL_NAMES)
-    assert registry["names"][-15:-13] == ["list_canvases",
+    assert registry["names"][-17:-15] == ["list_canvases",
                                           "render_canvas"]
-    assert registry["names"][-17:-15] == ["list_diagrams",
+    assert registry["names"][-19:-17] == ["list_diagrams",
                                           "render_diagram"]
-    assert registry["names"][-22:-17] == ["diff_versions",
+    assert registry["names"][-24:-19] == ["diff_versions",
                                           "link_tables",
                                           "list_properties",
                                           "observe_properties",
                                           "edit_properties"]
-    assert registry["names"][-26:-24] == list(PAGE_TOOLS)
-    assert registry["names"][:-26][-7:] == list(NEW_TOOLS[:7])
+    assert registry["names"][-28:-26] == list(PAGE_TOOLS)
+    assert registry["names"][:-28][-7:] == list(NEW_TOOLS[:7])
+    assert registry["names"][-9:-6] == ["count_tasks",
+                                        "render_task_board",
+                                        "render_task_flow"]
     schemas = registry["schemas"]
     live_keys = _live_reply_keys(tmp_path)
     engine_words = set(sieve_notes.DIAGNOSE_CHECKS) \
@@ -688,6 +711,9 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
         | set(getattr(sieve_notes, "CALENDAR_WEEK_STARTS", ())) \
         | set(getattr(sieve_notes, "CALENDAR_LANGS", ())) \
         | set(getattr(sieve_notes, "CALENDAR_ERROR_WORDS", ())) \
+        | set(getattr(sieve_notes, "KANBAN_ERROR_WORDS", ())) \
+        | set(getattr(sieve_notes, "SANKEY_ERROR_WORDS", ())) \
+        | set(getattr(sieve_notes, "XYCHART_ERROR_WORDS", ())) \
         | _probe_words() \
         | set(sieve_tray_pdf.ERROR_WORDS) \
         | set(sieve_tray_ocr.RESULT_WORDS) \
@@ -717,7 +743,10 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     # own tokens - the tokens ride the docs' own spellings
     KNOWN_NEW_TOKENS = {"History", "履歴", "handoff/memory",
                         "sieve-notes>=0.45.0,<1",
-                        "sieve-recall>=0.5.0,<1", "tools/list"}
+                        "sieve-recall>=0.5.0,<1", "tools/list",
+                        # 0.22.0: the XY chart names its fence header,
+                        # the word the engine's own subset rides
+                        "xychart-beta"}
     # the previous release's section keeps naming its additions
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     changelog_tokens = set(re.findall(r"`([^`]+)`", changelog))
@@ -726,6 +755,11 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
             "memory_doctor", "export_memory", "handoff/memory",
             "include_proposed", "sieve-notes>=0.45.0,<1",
             "sieve-recall>=0.5.0,<1"} <= changelog_tokens
+    # the 0.22.0 section keeps naming its additions
+    assert {"render_task_board", "render_task_flow", "handoff/board.svg",
+            "handoff/flow.svg", "kanban_none",
+            "sankey_none", "xychart-beta",
+            "sieve-notes>=0.46.0,<1"} <= changelog_tokens
     # the calendar's drawn file name rode an earlier section
     assert "handoff/calendar.svg" in changelog_tokens
     # the 0.20.0 section keeps naming its additions

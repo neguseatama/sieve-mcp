@@ -592,8 +592,8 @@ def test_dg160_no_shape_label_enters_the_render_reply(dg_root, out_dir):
 
 
 # --- the 0.39.0 shapes: the journey, the quadrant chart and the class
-# diagram, with the completeness walk over every shape the installed
-# engine publishes -----------------------------------------------------
+# diagram, with the drawing walk over every kind the editor ships
+# -----------------------------------------------------------------------
 
 JOURNEY_CODE = ("journey\n  title 一日\n  section 朝\n"
                 "    起きる: 3: 私\n    食べる: 5: 私, 猫\n"
@@ -613,111 +613,118 @@ _REPLY_FIXED_KEYS = frozenset((
 ))
 
 
-def _engine_diagram_kinds() -> dict:
-    """The diagram kinds the installed engine publishes, read off the
-    engine's own word-set constants (no copy in this suite): every
-    renderer word set carries the `missing_header` word except the
-    chart fence's own set, the mermaid set rides the three fence kinds
-    the mermaid renderer dispatches (the flowchart, the state diagram
-    and the pie), and every other set names one kind."""
-    import sieve_notes
-    stems = sorted(name[:-len("_ERROR_WORDS")]
-                   for name in dir(sieve_notes)
-                   if name.endswith("_ERROR_WORDS")
-                   and "missing_header"
-                   in getattr(sieve_notes, name))
-    kinds = {}
-    for stem in stems:
-        if stem == "MERMAID":
-            kinds.update({"flowchart": "MERMAID",
-                          "state": "MERMAID",
-                          "pie": "MERMAID"})
-        else:
-            kinds[stem.lower()] = stem
-    kinds["chart"] = "CHART"
-    return kinds
-
-
-# one clean, notice-free code sample per kind, with the count keys the
-# engine answers for it (the engine's own names)
-KIND_SAMPLES = {
-    "flowchart": ("flowchart TD\n  A[開始] --> B[終了]",
-                  ("nodes", "edges")),
-    "state": ("stateDiagram-v2\n  [*] --> s1\n  s1 --> [*]",
-              ("nodes", "edges")),
-    "pie": ("pie title 割合\n  \"りんご\" : 45\n  \"みかん\" : 55",
-            ("series", "points")),
-    "gantt": ("gantt\ntitle 計画\ndateFormat YYYY-MM-DD\nsection 一\n"
-              "taskA :a1, 2026-01-01, 2d",
-              ("sections", "tasks")),
-    "er": ("erDiagram\n  CUSTOMER ||--o{ ORDER : places",
-           ("entities", "relations")),
-    "sequence": ("sequenceDiagram\n  Alice->>Bob: こんにちは",
-                 ("messages", "participants")),
-    "mindmap": ("mindmap\n中心\n  子A\n    子B",
-                ("depth", "nodes")),
-    "timeline": ("timeline\ntitle 歴史\n2020 : 事件A\n2021 : 事件B",
-                 ("events", "periods", "sections")),
-    "class": (CLASS_CODE, ("classes", "relations", "markers")),
-    "journey": (JOURNEY_CODE, ("sections", "tasks", "actors")),
-    "quadrant": (QUADRANT_CODE, ("points", "quadrants")),
-    "chart": ("type: bar\nlabels: [1月, 2月, 3月]\n"
-              "values: [12, 18, 9]",
-              ("series", "points")),
-}
+CANVAS_SAMPLE = (
+    '{"nodes":[{"id":"n1","type":"text","text":"# 計画\\n設計から始める",'
+    '"x":0,"y":0,"width":240,"height":100},{"id":"n2","type":"file",'
+    '"file":"a.md","x":320,"y":0,"width":240,"height":100}],'
+    '"edges":[{"id":"e1","fromNode":"n1","toNode":"n2",'
+    '"fromSide":"right","toSide":"left","label":"参照"}]}')
 
 
 @pytest.fixture
 def kinds_root(tmp_path):
-    """One note per diagram kind the installed engine publishes - the
-    fence of the mermaid kinds rides a ` ```mermaid ` block, the chart
-    kind rides a ` ```chart ` block."""
+    """One note per kind the editor's insert menu ships, each body
+    riding the fence it carries (the kinds after the XY chart included
+    as they arrive), and one `.canvas` file beside them."""
+    import sieve_tray_editor
     root = tmp_path / "root"
     dg = root / "kinds"
     dg.mkdir(parents=True)
-    for kind, (code, _keys) in KIND_SAMPLES.items():
-        fence = "chart" if kind == "chart" else "mermaid"
-        (dg / ("%s.md" % kind)).write_text(
-            "```%s\n%s\n```\n" % (fence, code),
-            encoding="utf-8", newline="\n")
+    bodies = sieve_tray_editor.DIAGRAM_INSERT_BODIES
+    for kind in sorted(bodies):
+        (dg / ("%s.md" % kind)).write_text(bodies[kind]["ja"] + "\n",
+                                           encoding="utf-8",
+                                           newline="\n")
+    cv = root / "cv"
+    cv.mkdir()
+    (cv / "a.md").write_text("# A\n", encoding="utf-8", newline="\n")
+    (cv / "c.canvas").write_text(CANVAS_SAMPLE, encoding="utf-8",
+                                 newline="\n")
     return root
 
 
-def test_dg170_every_published_kind_rides_its_count_items(
-        kinds_root, out_dir):
+def test_dg190_every_shipped_kind_draws_the_cli_bytes(kinds_root,
+                                                      out_dir):
     """The completeness walk: the fixture holds one note per kind the
-    installed engine publishes (the note count answers the engine's
-    own kind count), every render answers ok with no notice and no
-    error, and the reply's count items are exactly the engine's own
-    integer items, under the engine's own names.  A kind the engine
-    gains without a note here turns this test red on the missing
-    fixture."""
-    import sieve_notes
-    kinds = _engine_diagram_kinds()
-    assert set(kinds) == set(KIND_SAMPLES), (sorted(kinds),
-                                             sorted(KIND_SAMPLES))
+    editor's insert menu ships and one canvas; every draw answers ok
+    with no engine error and the drawn file, and every fence draw
+    answers byte for byte the engine CLI's own render of the same
+    block.  A kind the editor gains turns this walk red until it
+    draws."""
+    import subprocess
+    import sys
+    import sieve_tray_editor
     layer = layer_for(kinds_root, out_dir)
-    for kind, (code, keys) in KIND_SAMPLES.items():
+    kinds = sorted(sieve_tray_editor.DIAGRAM_INSERT_BODIES)
+    assert len(kinds) >= 14
+    for kind in kinds:
         payload = layer.call("render_diagram",
                              {"path": "kinds/%s.md" % kind})
         assert payload["ok"] is True, (kind, payload)
-        assert payload["exit_code"] == 0, (kind, payload)
-        assert payload["notices"] == [] and payload["errors"] == [], \
-            (kind, payload)
-        counts = {k: v for k, v in payload.items()
-                  if k not in _REPLY_FIXED_KEYS}
-        # the engine's own integer items, read off the engine in this
-        # process (the same call the tool layer makes)
-        if kind == "chart":
-            result = sieve_notes.render_chart(code)
-        else:
-            result = sieve_notes.render_mermaid(code)
-        engine_items = {k: v for k, v in result.items()
-                        if isinstance(v, int) and k not in
-                        ("ok", "errors", "notices", "command",
-                         "notes_version", "svg", "exit_code", "lang")}
-        assert counts == engine_items, (kind, counts, engine_items)
-        assert tuple(counts) == keys, (kind, tuple(counts), keys)
+        assert payload["errors"] == [], (kind, payload)
+        assert payload["files"] == [
+            {"name": "diagram.svg",
+             "bytes": (out_dir / payload["output_dir"] / "handoff"
+                       / "diagram.svg").stat().st_size}], (kind, payload)
+        drawn = (out_dir / payload["output_dir"] / "handoff"
+                 / "diagram.svg").read_bytes()
+        dest = out_dir / ("cli-%s.svg" % kind)
+        proc = subprocess.run(
+            [sys.executable, "-m", "sieve_notes", "diagram",
+             str(kinds_root / "kinds" / ("%s.md" % kind)),
+             "--block", "1", "-o", str(dest)],
+            capture_output=True, timeout=600)
+        assert proc.returncode == 0, (kind, proc.stderr)
+        assert dest.read_bytes() == drawn, kind
+    payload = layer.call("render_canvas", {"path": "cv/c.canvas"})
+    assert payload["ok"] is True, payload
+    assert payload["errors"] == [], payload
+    assert payload["files"][0]["name"] == "canvas.svg"
+
+
+# --- the XY chart --------------------------------------------------------
+
+XY_NOTE = (
+    "# XY グラフ\n\n## 棒だけ・範囲なし\n\n```mermaid\nxychart-beta\n"
+    "  title \"売上\"\n  x-axis [1月, 2月, 3月]\n  y-axis \"件\"\n"
+    "  bar [3, 5, 2]\n```\n\n## 棒だけ・範囲あり\n\n```mermaid\n"
+    "xychart-beta\n  title \"売上\"\n  x-axis [1月, 2月, 3月]\n"
+    "  y-axis \"件\" 0 --> 10\n  bar [3, 5, 2]\n```\n\n"
+    "## 棒＋折れ線\n\n```mermaid\nxychart-beta\n  title \"売上\"\n"
+    "  x-axis [1月, 2月, 3月]\n  y-axis \"件\" 0 --> 10\n"
+    "  bar [3, 5, 2]\n  line [1, 2, 4]\n```\n")
+
+XY_COUNTS = ((1, 3), (1, 3), (2, 3))
+
+
+def test_dg190_the_xy_chart_answers_the_measured_counts(dg_root,
+                                                        out_dir):
+    layer = layer_for(dg_root, out_dir)
+    (dg_root / "dg" / "xy.md").write_text(XY_NOTE, encoding="utf-8",
+                                          newline="\n")
+    for block, (series, labels) in enumerate(XY_COUNTS, start=1):
+        payload = layer.call("render_diagram",
+                             {"path": "dg/xy.md", "block": block})
+        assert payload["ok"] is True, (block, payload)
+        assert payload["exit_code"] == 0 and payload["errors"] == [], \
+            (block, payload)
+        assert payload["series"] == series and payload["labels"] == \
+            labels, (block, payload)
+        assert payload["files"] == [
+            {"name": "diagram.svg",
+             "bytes": (out_dir / payload["output_dir"] / "handoff"
+                       / "diagram.svg").stat().st_size}], (block, payload)
+        drawn = (out_dir / payload["output_dir"] / "handoff"
+                 / "diagram.svg").read_bytes()
+        dest = out_dir / ("cli-xy-%d.svg" % block)
+        import subprocess
+        import sys
+        proc = subprocess.run(
+            [sys.executable, "-m", "sieve_notes", "diagram",
+             str(dg_root / "dg" / "xy.md"), "--block", str(block),
+             "-o", str(dest)], capture_output=True, timeout=600)
+        assert proc.returncode == 0, (block, proc.stderr)
+        assert dest.read_bytes() == drawn, block
 
 
 def test_dg170_the_journey_answers_the_measured_counts(dg_root, out_dir):
