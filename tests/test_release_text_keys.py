@@ -129,6 +129,11 @@ FIXED_WORDS = {"handoff/", "local/", "local/names.json", "notes.epub",
                "board.svg", "handoff/board.svg", "flow.svg",
                "handoff/flow.svg",
                "sieve-notes>=0.46.0,<1",
+               # the memory tools' drawn file names and the newest
+               # release's floors
+               "handoff/memory-flow.svg", "memory-flow.svg",
+               "memory-timeline.svg", "handoff/memory-timeline.svg",
+               "sieve-notes>=0.47.0,<1", "sieve-recall>=0.7.0,<1",
                # the task tools' due counts and the newest release's
                # floor
                "tasks_total", "tasks_open", "tasks_done", "tasks_other",
@@ -658,31 +663,31 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
     sdist_registry = _registry_of(_unpacked_sdist(tmp_path))
     assert sdist_registry["names"] == registry["names"]
     assert sdist_registry["schemas"] == registry["schemas"]
-    # the registry's tail carries the six memory tools after the two
+    # the registry's tail carries the eight memory tools after the two
     # task view tools, the counts tool, the calendar render, the graph
     # render and the four definition tools, the additions before them
     # stay in their own order
-    assert registry["names"][-15:-11] == ["list_searches", "run_search",
+    assert registry["names"][-17:-13] == ["list_searches", "run_search",
                                           "list_views", "export_view"]
-    assert registry["names"][-11] == "render_graph"
-    assert registry["names"][-10] == "render_calendar"
-    assert registry["names"][-9] == "count_tasks"
+    assert registry["names"][-13] == "render_graph"
+    assert registry["names"][-12] == "render_calendar"
+    assert registry["names"][-11] == "count_tasks"
     from sieve_mcp_server.memory import MEMORY_TOOL_NAMES
-    assert registry["names"][-6:] == list(MEMORY_TOOL_NAMES)
-    assert registry["names"][-17:-15] == ["list_canvases",
+    assert registry["names"][-8:] == list(MEMORY_TOOL_NAMES)
+    assert registry["names"][-19:-17] == ["list_canvases",
                                           "render_canvas"]
-    assert registry["names"][-19:-17] == ["list_diagrams",
+    assert registry["names"][-21:-19] == ["list_diagrams",
                                           "render_diagram"]
-    assert registry["names"][-24:-19] == ["diff_versions",
+    assert registry["names"][-26:-21] == ["diff_versions",
                                           "link_tables",
                                           "list_properties",
                                           "observe_properties",
                                           "edit_properties"]
-    assert registry["names"][-28:-26] == list(PAGE_TOOLS)
-    assert registry["names"][:-28][-7:] == list(NEW_TOOLS[:7])
-    assert registry["names"][-9:-6] == ["count_tasks",
-                                        "render_task_board",
-                                        "render_task_flow"]
+    assert registry["names"][-30:-28] == list(PAGE_TOOLS)
+    assert registry["names"][:-30][-7:] == list(NEW_TOOLS[:7])
+    assert registry["names"][-11:-8] == ["count_tasks",
+                                         "render_task_board",
+                                         "render_task_flow"]
     schemas = registry["schemas"]
     live_keys = _live_reply_keys(tmp_path)
     engine_words = set(sieve_notes.DIAGNOSE_CHECKS) \
@@ -760,6 +765,11 @@ def test_the_release_text_names_what_the_wheel_ships(tmp_path):
             "handoff/flow.svg", "kanban_none",
             "sankey_none", "xychart-beta",
             "sieve-notes>=0.46.0,<1"} <= changelog_tokens
+    # the 0.23.0 section keeps naming its additions
+    assert {"memory_overview", "render_memory_diagram",
+            "handoff/memory-flow.svg", "memory-timeline.svg",
+            "sieve-notes>=0.47.0,<1",
+            "sieve-recall>=0.7.0,<1"} <= changelog_tokens
     # the calendar's drawn file name rode an earlier section
     assert "handoff/calendar.svg" in changelog_tokens
     # the 0.20.0 section keeps naming its additions

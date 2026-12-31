@@ -22,6 +22,10 @@ def _engine_gaps():
         if not hasattr(sieve_notes, "calendar_year"):
             gaps.append("sieve-notes lacks calendar_year (the floor is "
                         "sieve-notes>=0.45.0,<1)")
+        drawn = sieve_notes.render_mermaid('packet-beta\n  0-15: "a"\n')
+        if not isinstance(drawn, dict) or drawn.get("svg") is None:
+            gaps.append("sieve-notes cannot draw the packet diagrams "
+                        "(the floor is sieve-notes>=0.47.0,<1)")
     try:
         import sieve_recall
     except ImportError as exc:
@@ -31,6 +35,11 @@ def _engine_gaps():
             if not hasattr(sieve_recall, attr):
                 gaps.append("sieve-recall lacks %s (the floor is "
                             "sieve-recall>=0.5.0,<1)" % attr)
+        for attr in ("overview_db", "render_diagram_text",
+                     "RESUME_BUDGET_MIN"):
+            if not hasattr(sieve_recall, attr):
+                gaps.append("sieve-recall lacks %s (the floor is "
+                            "sieve-recall>=0.7.0,<1)" % attr)
     return gaps
 
 

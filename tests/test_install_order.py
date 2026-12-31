@@ -7,7 +7,7 @@ Notes and Referee floors install beside each other in either order,
 and the canvas, the Word comparison, the graph render, the task board
 and flow draws and the XY chart render run from the
 installed wheel in both orders.  The memory engine rides either order
-too: the four memory tools answer the started wheel with the same
+too: the memory tools answer the started wheel with the same
 words whatever the install order was."""
 
 import json
@@ -20,17 +20,17 @@ from pathlib import Path
 from test_package import _build_wheel
 
 # the floors the server declares (the same five the pyproject carries)
-FLOORS = ("sieve-tray==2.37.0", "sieve-notes==0.46.0",
+FLOORS = ("sieve-tray==2.37.0", "sieve-notes==0.47.0",
           "sieve-referee==1.8.0", "sieve-probe==0.6.0",
-          "sieve-recall==0.5.0")
+          "sieve-recall==0.7.0")
 
 # the newest tray wheel and the floors the calendar render, the task
 # tools, the graph tools and the memory tools ride, pinned both ways
 # below (the newest tray asks notes>=0.39.0 and bundles none of it, so
 # the pair installs in either order)
-NEWEST_TRAY = ("sieve-tray==2.49.0", "sieve-notes==0.46.0",
+NEWEST_TRAY = ("sieve-tray==2.49.0", "sieve-notes==0.47.0",
                "sieve-referee==1.8.0", "sieve-probe==0.6.0",
-               "sieve-recall==0.5.0")
+               "sieve-recall==0.7.0")
 
 
 def _pip(venv_path: Path, *args: str) -> None:
@@ -289,7 +289,7 @@ def test_the_newest_tray_and_the_engine_floors_run_both_ways(tmp_path):
         _pip(venv_path, *pinned)
         _pip(venv_path, "--no-deps", str(wheel))
         answer = _check_engines_flow(venv_path)
-        assert answer["notes_version"] == "0.46.0", answer
+        assert answer["notes_version"] == "0.47.0", answer
         assert answer["tray_version"] == "2.49.0", answer
         assert answer["referee_version"] == "1.8.0", answer
 
@@ -302,6 +302,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+import sieve_recall
 
 with tempfile.TemporaryDirectory() as td:
     base = Path(td)
@@ -364,6 +366,20 @@ with tempfile.TemporaryDirectory() as td:
                    {"entity": "A B", "category": "goal",
                     "summary": "目的", "reason": "理由"})
     unknown = call(11, "confirm_decision", {})
+    overview = call(21, "memory_overview", {})
+    diagram = call(22, "render_memory_diagram",
+                   {"entity": "app", "kind": "flow"})
+    budgeted = call(23, "resume_session",
+                    {"entity": "app", "format": "md", "lang": "ja",
+                     "path": ".", "budget": 330})
+    short_budget = call(24, "resume_session",
+                        {"entity": "app", "format": "md", "lang": "ja",
+                         "path": ".", "budget": 99})
+    unknown_kind = call(25, "render_memory_diagram",
+                        {"entity": "app", "kind": "pie"})
+    engine_budgeted = sieve_recall.render_resume_md(
+        sieve_recall.resume_session(str(db), "app", root=str(root)),
+        "ja", budget=330)
     modes = ((stat.S_IMODE(os.stat(db).st_mode),
               stat.S_IMODE(os.stat(db.parent).st_mode))
              if os.name != "nt" else (0, 0))
@@ -383,6 +399,12 @@ with tempfile.TemporaryDirectory() as td:
         "markdown": resumed["markdown"],
         "refused": refused,
         "unknown": unknown,
+        "overview": overview,
+        "diagram": diagram,
+        "budgeted": budgeted,
+        "short_budget": short_budget,
+        "unknown_kind": unknown_kind,
+        "engine_budgeted": engine_budgeted,
         "modes": modes,
         "masked_db": b"example.com" not in db_bytes,
     }, ensure_ascii=False))
@@ -409,13 +431,15 @@ def _run_isolated(venv_path: Path, code: str) -> str:
 
 def _check_memory_flow(venv_path: Path) -> dict:
     answer = json.loads(_run_isolated(venv_path, MEMORY_CODE))
-    assert answer["whole"] == 45, answer
+    assert answer["whole"] == 47, answer
     assert answer["tail"] == ["remember_decision",
                               "recall_decisions",
                               "save_checkpoint",
                               "resume_session",
                               "memory_doctor",
-                              "export_memory"], answer
+                              "export_memory",
+                              "memory_overview",
+                              "render_memory_diagram"], answer
     assert answer["doctor"]["total"] == 1
     assert answer["doctor"]["findings"][0]["kind"] == "proposed_backlog"
     assert answer["doctor"]["findings"][0]["entity"] == "app"
@@ -438,6 +462,20 @@ def _check_memory_flow(venv_path: Path) -> dict:
     assert answer["refused"]["detail"] == "invalid_entity", answer
     assert answer["unknown"]["code"] == "invalid_arguments", answer
     assert "detail" not in answer["unknown"], answer
+    assert answer["overview"]["total"] == 1, answer
+    assert answer["overview"]["entities"][0]["entity"] == "app", answer
+    assert answer["overview"]["ok"] is True, answer
+    assert answer["diagram"]["ok"] is True, answer
+    assert answer["diagram"]["files"][0]["name"] == "memory-flow.svg", \
+        answer
+    assert (answer["diagram"]["nodes"],
+            answer["diagram"]["edges"]) == (3, 1), answer
+    assert answer["budgeted"]["markdown"] == answer["engine_budgeted"], \
+        answer
+    assert answer["short_budget"].get("detail") == "invalid_option", \
+        answer
+    assert answer["unknown_kind"].get("code") == "invalid_arguments", \
+        answer
     if os.name != "nt":
         assert answer["modes"] == [0o600, 0o700], answer
     assert answer["masked_db"] is True, answer

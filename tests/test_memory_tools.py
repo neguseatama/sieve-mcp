@@ -1,6 +1,6 @@
-"""The memory tools: the four sieve-recall operations ride one SQLite
-file behind ``--memory-db``.  The listing grows to forty-one names only
-when the database rides the start; without it the four names stay
+"""The memory tools: the sieve-recall operations ride one SQLite
+file behind ``--memory-db``.  The listing grows to forty-seven names only
+when the database rides the start; without it the memory names stay
 unknown tools, exactly as they were.  The replies carry the engine's
 own words and numbers; every engine refusal answers ``invalid_arguments``
 with the engine's closed word in the ``detail`` field; the human-only
@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import sieve_notes
 import sieve_recall
 
 from helpers import REPO_ROOT, ServerProc
@@ -63,10 +64,12 @@ def env(tmp_path):
 # --- the registry -------------------------------------------------------
 
 
-def test_the_six_names_ride_in_the_fixed_order():
+def test_the_eight_names_ride_in_the_fixed_order():
     assert MEMORY_TOOL_NAMES == ("remember_decision", "recall_decisions",
                                  "save_checkpoint", "resume_session",
-                                 "memory_doctor", "export_memory")
+                                 "memory_doctor", "export_memory",
+                                 "memory_overview",
+                                 "render_memory_diagram")
 
 
 def test_the_memory_defs_match_the_names_and_the_required_sets():
@@ -80,6 +83,8 @@ def test_the_memory_defs_match_the_names_and_the_required_sets():
     assert required["save_checkpoint"] == ["entity", "session_label",
                                            "current_state", "next_action"]
     assert required["resume_session"] == ["entity"]
+    assert required["memory_overview"] == []
+    assert required["render_memory_diagram"] == ["entity", "kind"]
     for d in MEMORY_TOOL_DEFS:
         assert d["inputSchema"]["additionalProperties"] is False
         # no argument points at the database from the AI's side
@@ -112,7 +117,7 @@ def test_the_listing_grows_only_with_the_database(env):
     from sieve_mcp_server.memory import MEMORY_TOOL_DEFS as defs
     grown = protocol.TOOL_DEFS + defs
     grown_names = [t["name"] for t in grown]
-    assert len(grown_names) == 45
+    assert len(grown_names) == 47
     assert grown_names[:39] == [t["name"] for t in protocol.TOOL_DEFS]
     assert grown_names[39:] == list(MEMORY_TOOL_NAMES)
 
@@ -247,6 +252,273 @@ def test_the_json_form_rides_the_engine_answer_as_it_is(env):
     assert reply["notice"] == sieve_recall.RESUME_NOTICE
     assert reply["checkpoint"]["session_label"] == "m1"
     assert [i["category"] for i in reply["active_decisions"]] == ["learning"]
+
+
+# --- the budget, the overview and the memory diagram --------------------
+
+
+def _long_records(env):
+    """One entity whose resume answer the budget trims: four long
+    decisions and one open checkpoint."""
+    for index in range(4):
+        env.call("remember_decision",
+                 {"entity": "app", "category": "goal",
+                  "summary": "目的 %d %s" % (index, "長" * 190),
+                  "reason": "理由"})
+    env.call("save_checkpoint",
+             {"entity": "app", "session_label": "m1",
+              "current_state": "実装中", "next_action": "次の作業に進む",
+              "decision_ids": [1]})
+
+
+def test_the_budget_rides_the_md_form_only(env):
+    _long_records(env)
+    # the range and the md-only rule answer the engine CLI's own word
+    for args in ({"entity": "app", "format": "md", "budget": 99},
+                 {"entity": "app", "format": "md", "budget": 20001},
+                 {"entity": "app", "budget": 330},
+                 {"entity": "app", "format": "json", "budget": 330}):
+        reply = env.refused("resume_session", args)
+        assert reply.get("code") == "invalid_arguments", args
+        assert reply.get("detail") == "invalid_option", args
+    # a value that is not an integer answers the plain form word
+    reply = env.refused("resume_session",
+                        {"entity": "app", "format": "md",
+                         "budget": "330"})
+    assert reply.get("code") == "invalid_arguments"
+    assert "detail" not in reply
+
+
+def test_the_budgeted_md_answers_the_engine_render(env):
+    _long_records(env)
+    result = sieve_recall.resume_session(str(env.db), "app")
+    plain = sieve_recall.render_resume_md(result, "ja")
+    # a budget the whole text fits keeps the plain bytes
+    loose = env.call("resume_session",
+                     {"entity": "app", "format": "md", "lang": "ja",
+                      "budget": len(plain) + 50})
+    assert loose["markdown"] == plain
+    # a tighter budget trims the text and still rides the engine render
+    tight = len(plain) - 1
+    trimmed = env.call("resume_session",
+                       {"entity": "app", "format": "md", "lang": "ja",
+                        "budget": tight})
+    assert trimmed["markdown"] == sieve_recall.render_resume_md(
+        result, "ja", budget=tight)
+    assert trimmed["markdown"] != plain
+    # a budget the mandatory part alone cannot fit answers the engine's
+    # word and carries no text
+    reply = env.refused("resume_session",
+                        {"entity": "app", "format": "md", "lang": "ja",
+                         "budget": 100})
+    assert reply.get("detail") == "too_long", reply
+    assert "markdown" not in reply
+
+
+def test_the_overview_rides_the_engine_rows(env):
+    env.call("remember_decision",
+             {"entity": "app", "category": "goal", "summary": "目的",
+              "reason": "理由"})
+    env.call("remember_decision",
+             {"entity": "app", "category": "implementation",
+              "summary": "方針", "reason": "理由"})
+    env.call("remember_decision",
+             {"entity": "app", "category": "caveat", "summary": "注意",
+              "reason": "理由"})
+    env.call("remember_decision",
+             {"entity": "lib", "category": "learning",
+              "summary": "学び", "reason": "理由"})
+    env.call("save_checkpoint",
+             {"entity": "app", "session_label": "m1",
+              "current_state": "実装中", "next_action": "検収",
+              "decision_ids": [2]})
+    reply = env.call("memory_overview", {})
+    engine = sieve_recall.overview_db(str(env.db))
+    body = {k: v for k, v in reply.items() if k not in ("ok", "tool")}
+    assert body == engine
+    assert reply["ok"] is True and reply["tool"] == "memory_overview"
+    app_row = next(r for r in reply["entities"] if r["entity"] == "app")
+    lib_row = next(r for r in reply["entities"] if r["entity"] == "lib")
+    assert app_row["decisions"] == 3
+    assert app_row["open_checkpoints"] == 1
+    assert app_row["latest_open"] == {"id": 1, "session_label": "m1",
+                                      "next_action": "検収"}
+    assert lib_row["open_checkpoints"] == 0
+    assert lib_row["latest_open"] is None
+    assert reply["total"] == 2 and reply["truncated"] is False
+
+
+def test_the_overview_writes_nothing_and_answers_the_db_words(tmp_path):
+    env = MemoryEnv(tmp_path)
+    # the write creates the database; the overview answers its rows
+    env.call("remember_decision",
+             {"entity": "app", "category": "goal", "summary": "目的",
+              "reason": "理由"})
+    reply = env.call("memory_overview", {})
+    assert reply["total"] == 1 and reply["truncated"] is False
+    # the read never writes: the database bytes stay as they were
+    before = env.db.read_bytes()
+    env.call("memory_overview", {})
+    assert env.db.read_bytes() == before
+    # a missing database answers the engine's word and is not created
+    missing = tmp_path / "elsewhere" / "memory.db"
+    env.db = missing
+    env.memory.db = str(missing)
+    reply = env.refused("memory_overview", {})
+    assert reply["code"] == "invalid_arguments"
+    assert reply["detail"] == "db_unusable"
+    assert not missing.exists()
+
+
+def test_the_overview_refuses_any_argument(env):
+    reply = env.refused("memory_overview", {"unexpected": 1})
+    assert reply.get("code") == "invalid_arguments"
+    assert "detail" not in reply
+
+
+def _diagram_records(env):
+    """One entity with three decisions and one checkpoint that ties
+    one of them."""
+    env.call("remember_decision",
+             {"entity": "app", "category": "goal",
+              "summary": "目的を決めた", "reason": "理由"})
+    env.call("remember_decision",
+             {"entity": "app", "category": "implementation",
+              "summary": "新しい方針", "reason": "理由"})
+    env.call("remember_decision",
+             {"entity": "app", "category": "caveat",
+              "summary": "注意の記録", "reason": "理由"})
+    env.call("save_checkpoint",
+             {"entity": "app", "session_label": "m1",
+              "current_state": "実装中", "next_action": "検収",
+              "decision_ids": [2]})
+
+
+def test_the_memory_flow_rides_the_engine_draw(env):
+    _diagram_records(env)
+    reply = env.call("render_memory_diagram",
+                     {"entity": "app", "kind": "flow"})
+    engine = sieve_recall.render_diagram_text(str(env.db), "app", "flow")
+    drawn = sieve_notes.render_mermaid(engine["text"], "ja")
+    assert reply["ok"] is True
+    assert reply["tool"] == "render_memory_diagram"
+    assert reply["decisions"] == engine["decisions"]
+    assert reply["checkpoints"] == engine["checkpoints"]
+    assert reply["edges"] == engine["edges"]
+    assert reply["nodes"] == drawn["nodes"]
+    assert reply["truncated"] is False
+    assert reply["notices"] == [{"kind": row["kind"], "line": row["line"]}
+                                for row in drawn["notices"]]
+    assert reply["errors"] == []
+    svg = (env.out / reply["output_dir"] / "handoff"
+           / "memory-flow.svg")
+    assert reply["files"] == [{"bytes": svg.stat().st_size,
+                               "name": "memory-flow.svg"}]
+    assert svg.read_bytes() == drawn["svg"].encode("utf-8")
+    # the record texts and the labels ride the file alone
+    body = json.dumps(reply, ensure_ascii=False)
+    for word in ("目的を決めた", "新しい方針", "注意の記録",
+                 "実装中", "検収"):
+        assert word not in body, word
+
+
+def test_the_memory_timeline_rides_the_engine_draw(env):
+    _diagram_records(env)
+    reply = env.call("render_memory_diagram",
+                     {"entity": "app", "kind": "timeline",
+                      "lang": "en"})
+    engine = sieve_recall.render_diagram_text(str(env.db), "app",
+                                              "timeline")
+    drawn = sieve_notes.render_mermaid(engine["text"], "en")
+    assert reply["dates"] == engine["dates"]
+    assert reply["periods"] == drawn["periods"]
+    assert reply["events"] == drawn["events"]
+    assert reply["truncated"] is False
+    svg = (env.out / reply["output_dir"] / "handoff"
+           / "memory-timeline.svg")
+    assert reply["files"] == [{"bytes": svg.stat().st_size,
+                               "name": "memory-timeline.svg"}]
+    assert svg.read_bytes() == drawn["svg"].encode("utf-8")
+
+
+def test_the_memory_diagram_confirmed_only_and_limit(env):
+    _diagram_records(env)
+    # every record is proposed: the confirmed-only draw has no records
+    reply = env.refused("render_memory_diagram",
+                        {"entity": "app", "kind": "flow",
+                         "confirmed_only": True})
+    assert reply.get("detail") == "not_found", reply
+    # the human confirms the records with the engine's own operation
+    sieve_recall.confirm_decision(str(env.db), 1, actor="human")
+    sieve_recall.confirm_decision(str(env.db), 2, actor="human")
+    sieve_recall.confirm_checkpoint(str(env.db), 1, actor="human")
+    reply = env.call("render_memory_diagram",
+                     {"entity": "app", "kind": "flow",
+                      "confirmed_only": True})
+    engine = sieve_recall.render_diagram_text(
+        str(env.db), "app", "flow", confirmed_only=True)
+    drawn = sieve_notes.render_mermaid(engine["text"], "ja")
+    assert reply["nodes"] == drawn["nodes"]
+    assert reply["edges"] == engine["edges"]
+    # the cap trims the newest records and rides the truncated flag
+    trimmed = env.call("render_memory_diagram",
+                       {"entity": "app", "kind": "flow", "limit": 2})
+    trim_engine = sieve_recall.render_diagram_text(
+        str(env.db), "app", "flow", limit=2)
+    assert trimmed["truncated"] is True
+    assert trimmed["nodes"] == sieve_notes.render_mermaid(
+        trim_engine["text"], "ja")["nodes"]
+    assert trimmed["decisions"] == trim_engine["decisions"]
+
+
+def test_the_memory_diagram_refusals_ride_the_engine_words(env):
+    _diagram_records(env)
+    cases = [
+        ({"entity": "nosuch", "kind": "flow"}, "not_found"),
+        ({"entity": "app", "kind": "flow", "limit": 0},
+         "invalid_history"),
+        ({"entity": "app", "kind": "flow", "limit": 101},
+         "invalid_history"),
+        ({"entity": "app", "kind": "flow", "limit": True},
+         "invalid_history"),
+        ({"entity": "app", "kind": "flow", "confirmed_only": True},
+         "not_found"),
+    ]
+    for args, word in cases:
+        reply = env.refused("render_memory_diagram", args)
+        assert reply.get("code") == "invalid_arguments", args
+        assert reply.get("detail") == word, (args, reply)
+    # the forms outside the closed words refuse without a detail
+    for args in ({"entity": "app", "kind": "pie"},
+                 {"entity": "app", "kind": "flow", "lang": "fr"},
+                 {"entity": "app", "kind": "flow",
+                  "confirmed_only": "yes"}):
+        reply = env.refused("render_memory_diagram", args)
+        assert reply.get("code") == "invalid_arguments", args
+        assert "detail" not in reply, args
+    # a refusal writes nothing under the output folder
+    assert list(env.out.iterdir()) == []
+
+
+def test_the_memory_diagram_answers_repeat_byte_for_byte(env):
+    _diagram_records(env)
+    first = env.call("render_memory_diagram",
+                     {"entity": "app", "kind": "flow"})
+    second = env.call("render_memory_diagram",
+                      {"entity": "app", "kind": "flow"})
+    stable = ({k: v for k, v in first.items() if k != "output_dir"},
+              {k: v for k, v in second.items() if k != "output_dir"})
+    assert stable[0] == stable[1]
+    first_svg = (env.out / first["output_dir"] / "handoff"
+                 / "memory-flow.svg").read_bytes()
+    second_svg = (env.out / second["output_dir"] / "handoff"
+                  / "memory-flow.svg").read_bytes()
+    assert first_svg == second_svg
+    # the drawn figure reads back through the established reader
+    reader = env.layer.call("read_handoff",
+                            {"path": "%s/handoff/memory-flow.svg"
+                             % first["output_dir"]})
+    assert reader["content"] == first_svg.decode("utf-8")
 
 
 def test_a_record_body_never_opens_a_markdown_line(env):
@@ -570,7 +842,7 @@ def test_the_listing_rides_the_memory_names_only_with_the_database(env):
     lines = channel.value().splitlines()
     listed = json.loads(lines[1])
     names = [t["name"] for t in listed["result"]["tools"]]
-    assert len(names) == 45
+    assert len(names) == 47
     assert names[39:] == list(MEMORY_TOOL_NAMES)
     # the handshake name reached the layer, cut to the label cap
     assert env.memory.source_client == "c"
@@ -632,7 +904,7 @@ def test_the_established_calls_stay_on_the_established_layer(env):
 # --- the started server -------------------------------------------------
 
 
-def test_the_started_server_answers_forty_five_names(tmp_path):
+def test_the_started_server_answers_forty_seven_names(tmp_path):
     root = tmp_path / "mr"
     root.mkdir()
     out = tmp_path / "out"
@@ -831,7 +1103,14 @@ def _memory_accepted_sets():
                     and isinstance(stmt.func, ast.Name)
                     and stmt.func.id == "_reject_unknown"):
                 literal = stmt.args[1]
-                names = [el.value for el in literal.elts]
+                if (isinstance(literal, ast.Call)
+                        and isinstance(literal.func, ast.Name)
+                        and literal.func.id in ("set", "frozenset")
+                        and not literal.args and not literal.keywords):
+                    # the argument-free tool: the empty accepted set
+                    names = []
+                else:
+                    names = [el.value for el in literal.elts]
                 sets.setdefault(node.name, []).append(names)
     return sets
 
@@ -919,15 +1198,15 @@ def test_the_selfcheck_walks_the_memory_roundtrip():
 
 def test_the_documented_tool_counts_stay_in_step():
     # the two numbers ride the two READMEs and the two generated
-    # listings: 39 without the memory database, 45 with it
+    # listings: 39 without the memory database, 47 with it
     text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    assert "45 tools instead of 39" in text
+    assert "47 tools instead of 39" in text
     text = (REPO_ROOT / "README.ja.md").read_text(encoding="utf-8")
-    assert "39 ではなく 45" in text
+    assert "39 ではなく 47" in text
     for doc_name, sentence in (("docs/tools.md",
-                                "grows the listing from 39 to 45"),
+                                "grows the listing from 39 to 47"),
                                ("docs/tools.ja.md",
-                                "一覧は 39 から 45 に増える")):
+                                "一覧は 39 から 47 に増える")):
         text = (REPO_ROOT / doc_name).read_text(encoding="utf-8")
         assert sentence in text, doc_name
         for tool in MEMORY_TOOL_NAMES:

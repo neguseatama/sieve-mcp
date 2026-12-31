@@ -17,6 +17,7 @@ reply either - the leak check below watches for it.
 
 import re
 
+import sieve_notes
 import sieve_recall
 
 from .errors import ToolError
@@ -32,11 +33,14 @@ MEMORY_TOOL_NAMES = (
     "resume_session",
     "memory_doctor",
     "export_memory",
+    "memory_overview",
+    "render_memory_diagram",
 )
-"""The six memory tools, in the order they ride ``tools/list``."""
+"""The eight memory tools, in the order they ride ``tools/list``."""
 
 RESUME_FORMATS = ("json", "md")
 RESUME_LANGS = ("ja", "en")
+MEMORY_DIAGRAM_LANGS = ("auto", "ja", "en")
 
 # the receipt id names one run folder under the output folder, so it
 # rides the same closed name form the caller-chosen output names use
@@ -223,6 +227,10 @@ _MEMORY_TOOL_SCHEMAS = {
                        "description": "json or md - the paste-ready "
                                       "Markdown rides the md form "
                                       "(optional, json by default)."},
+            "budget": {"type": "integer",
+                       "description": "The character budget of the md "
+                                      "form (100 to 20000, optional; "
+                                      "the md form only)."},
         },
         "required": ["entity"],
         "additionalProperties": False,
@@ -245,6 +253,25 @@ _MEMORY_TOOL_DESCRIPTIONS["export_memory"] = (
     "the checkpoints.  The proposed records stay out unless the "
     "include_proposed switch rides, and the reply carries the counts "
     "and the file names alone - no decision text enters the reply."
+)
+_MEMORY_TOOL_DESCRIPTIONS["memory_overview"] = (
+    "Answer every entity's present state from the memory database in "
+    "one call without writing anything: the decision count, the "
+    "proposed count, the open checkpoint count and the newest open "
+    "checkpoint (its id, its session label and its next action) per "
+    "entity, with the whole entity count and the truncated flag "
+    "beside.  The reply carries the engine's own overview rows alone - "
+    "the summaries, the reasons and the state bodies stay out."
+)
+_MEMORY_TOOL_DESCRIPTIONS["render_memory_diagram"] = (
+    "Draw one entity's decisions and checkpoints as the flow diagram "
+    "or the timeline of a deterministic SVG into a fresh run folder's "
+    "handoff/memory-flow.svg (or memory-timeline.svg): the confirmed "
+    "records only on request, the record cap shapes the drawing, and "
+    "the same records always draw the same bytes.  The reply carries "
+    "the record and drawing counts and the truncated flag alone - the "
+    "labels and the record texts ride the SVG file alone, which "
+    "read_handoff reads back."
 )
 _MEMORY_TOOL_SCHEMAS["memory_doctor"] = {
     "type": "object",
@@ -271,6 +298,36 @@ _MEMORY_TOOL_SCHEMAS["export_memory"] = {
                  "description": "The output folder name (optional)."},
     },
     "required": [],
+    "additionalProperties": False,
+}
+_MEMORY_TOOL_SCHEMAS["memory_overview"] = {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": False,
+}
+_MEMORY_TOOL_SCHEMAS["render_memory_diagram"] = {
+    "type": "object",
+    "properties": {
+        "entity": {"type": "string",
+                   "description": "The entity to draw."},
+        "kind": {"type": "string",
+                 "description": "flow or timeline - the diagram shape "
+                                "to draw."},
+        "confirmed_only": {"type": "boolean",
+                           "description": "Draw the confirmed records "
+                                          "only (optional; the proposed "
+                                          "ride too by default)."},
+        "limit": {"type": "integer",
+                  "description": "The newest records the drawing rides "
+                                 "(1 to 100, optional, 40 by default)."},
+        "lang": {"type": "string",
+                 "description": "auto, ja or en - the fixed words of "
+                                "the drawn figure (optional)."},
+        "name": {"type": "string",
+                 "description": "The output folder name (optional)."},
+    },
+    "required": ["entity", "kind"],
     "additionalProperties": False,
 }
 
@@ -328,7 +385,7 @@ def _opt_int_list(args, key):
 
 
 class MemoryLayer:
-    """The four memory handlers over one memory database file."""
+    """The memory handlers over one memory database file."""
 
     def __init__(self, spaces, db_path):
         self.spaces = spaces
@@ -350,6 +407,8 @@ class MemoryLayer:
             "resume_session": self.resume_session,
             "memory_doctor": self.memory_doctor,
             "export_memory": self.export_memory,
+            "memory_overview": self.memory_overview,
+            "render_memory_diagram": self.render_memory_diagram,
         }
         handler = handlers.get(name)
         if handler is None:
@@ -453,7 +512,7 @@ class MemoryLayer:
 
     def resume_session(self, args) -> dict:
         _reject_unknown(args, {"entity", "session_label", "history",
-                               "path", "lang", "format"})
+                               "path", "lang", "format", "budget"})
         entity = _req_str(args, "entity")
         session_label = _opt_str(args, "session_label")
         history = _opt_int_range(args, "history", 0,
@@ -468,12 +527,28 @@ class MemoryLayer:
             fmt = "json"
         if fmt not in RESUME_FORMATS:
             raise ToolError("invalid_arguments")
+        budget = args.get("budget")
+        if budget is not None:
+            # the engine CLI's own option rule: the budget rides the md
+            # form only, inside the closed range - the word is the
+            # engine's own, the reply carries it in the detail field
+            if isinstance(budget, bool) or not isinstance(budget, int):
+                raise ToolError("invalid_arguments")
+            if (budget < sieve_recall.RESUME_BUDGET_MIN
+                    or budget > sieve_recall.RESUME_BUDGET_MAX):
+                raise ToolError("invalid_arguments",
+                                detail="invalid_option")
+            if fmt != "md":
+                raise ToolError("invalid_arguments",
+                                detail="invalid_option")
         result = _run_recall(lambda: sieve_recall.resume_session(
             self.db, entity, session_label=session_label, root=root,
             history=history))
         if fmt == "md":
-            return {"markdown": sieve_recall.render_resume_md(
-                result, "ja" if lang is None else lang)}
+            return {"markdown": _run_recall(
+                lambda: sieve_recall.render_resume_md(
+                    result, "ja" if lang is None else lang,
+                    budget=budget))}
         return result
 
     # --- memory_doctor --------------------------------------------------
@@ -517,6 +592,90 @@ class MemoryLayer:
             "output_dir": outdir.name,
             "tool": "export_memory",
         }
+
+    # --- memory_overview ------------------------------------------------
+
+    def memory_overview(self, args) -> dict:
+        """The memory's present state in one answer (read-only): the
+        engine's own `overview_db` rows ride the reply as they are,
+        with the `ok` and `tool` words the writes' replies carry - the
+        entity names, the counts, the proposed counts, the open
+        checkpoint counts and the newest open checkpoint's id, session
+        label and next action (the short masked records) alone.  The
+        memory is never written."""
+        _reject_unknown(args, set())
+        result = _run_recall(lambda: sieve_recall.overview_db(self.db))
+        result["ok"] = True
+        result["tool"] = "memory_overview"
+        return result
+
+    # --- render_memory_diagram ------------------------------------------
+
+    def render_memory_diagram(self, args) -> dict:
+        """One entity's memory as the drawn SVG (0.23.0): the engine's
+        own `render_diagram_text` writes the mermaid text and the
+        notes engine draws it into a fresh run folder's
+        handoff/memory-flow.svg (or memory-timeline.svg) - the reply
+        carries the record counts, the drawn counts, the truncated
+        flag and the {kind, line} notice and error rows alone; the
+        labels and the record texts ride the SVG file alone.  A render
+        the errors stop writes nothing."""
+        _reject_unknown(args, {"entity", "kind", "confirmed_only",
+                               "limit", "lang", "name"})
+        entity = _req_str(args, "entity")
+        kind = _req_str(args, "kind")
+        if kind not in sieve_recall.DIAGRAM_KINDS:
+            raise ToolError("invalid_arguments")
+        confirmed_only = _opt_bool(args, "confirmed_only") or False
+        raw_limit = args.get("limit")
+        if raw_limit is None:
+            limit = sieve_recall.DIAGRAM_DEFAULT_LIMIT
+        else:
+            limit = _opt_int_range(args, "limit", 1,
+                                   sieve_recall.DIAGRAM_LIMIT_MAX,
+                                   detail="invalid_history")
+        lang = _opt_str(args, "lang")
+        if lang is not None and lang not in MEMORY_DIAGRAM_LANGS:
+            raise ToolError("invalid_arguments")
+        name = _opt_str(args, "name")
+        result = _run_recall(lambda: sieve_recall.render_diagram_text(
+            self.db, entity, kind, confirmed_only=confirmed_only,
+            limit=limit))
+        options = {} if lang in (None, "auto") else {"lang": lang}
+        drawn = _run_recall(
+            lambda: sieve_notes.render_mermaid(result["text"], **options))
+        notices = [{"kind": row["kind"], "line": row["line"]}
+                   for row in drawn["notices"]]
+        errors = [{"kind": row["word"], "line": row["line"]}
+                  for row in drawn["errors"]]
+        payload = {
+            "errors": errors,
+            "notices": notices,
+            "ok": drawn["svg"] is not None,
+            "tool": "render_memory_diagram",
+            "truncated": result["truncated"],
+        }
+        if kind == "flow":
+            payload["decisions"] = result["decisions"]
+            payload["checkpoints"] = result["checkpoints"]
+            payload["edges"] = result["edges"]
+            payload["nodes"] = drawn["nodes"]
+        else:
+            payload["dates"] = result["dates"]
+            payload["periods"] = drawn["periods"]
+            payload["events"] = drawn["events"]
+        if drawn["svg"] is None:
+            return payload
+        outdir = self.spaces.next_output_dir(name)
+        handoff = outdir / "handoff"
+        handoff.mkdir()
+        svg_bytes = drawn["svg"].encode("utf-8")
+        final_name = "memory-flow.svg" if kind == "flow" \
+            else "memory-timeline.svg"
+        (handoff / final_name).write_bytes(svg_bytes)
+        payload["files"] = [{"bytes": len(svg_bytes), "name": final_name}]
+        payload["output_dir"] = outdir.name
+        return payload
 
 
 __all__ = ["MEMORY_TOOL_NAMES", "MEMORY_TOOL_DEFS", "MemoryLayer"]

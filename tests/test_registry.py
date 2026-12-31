@@ -64,20 +64,22 @@ def test_mct17_the_dependencies_declare_upper_bounds():
     # the Word masking lane and the external-table match the tools
     # call) and stays inside the 2.x line, so a
     # 3.x rewrite never enters an install of this server unasked; the
-    # notes floor rides the 0.46.0 release whose task texts the two
-    # task view tools call and whose XY charts the diagram render
-    # draws (the due-task overlay, the task totals, the month
-    # calendar and the calendar date pages run from the 0.41.0
-    # release, the journeys, the quadrant charts and the site
+    # notes floor rides the 0.47.0 release whose packet and block
+    # diagrams the memory diagram render draws (the task texts, the
+    # XY charts, the due-task overlay, the task totals, the month
+    # calendar and the calendar date pages run from the 0.46.0 and
+    # earlier releases, the journeys, the quadrant charts and the site
     # export from the 0.39.0 release, the canvas lane from the
     # 0.35.0 release), the
     # referee floor rides the 1.8.0 release whose diff lane and
-    # document readers the comparison calls, and the probe floor rides
-    # the 0.6.0 release whose CLI the observation calls
+    # document readers the comparison calls, the probe floor rides
+    # the 0.6.0 release whose CLI the observation calls, and the
+    # recall floor rides the 0.7.0 release whose budget, overview and
+    # diagram text the memory tools call
     assert '"sieve-tray>=2.37.0,<3"' in dep
-    assert '"sieve-notes>=0.46.0,<1"' in dep
+    assert '"sieve-notes>=0.47.0,<1"' in dep
     assert '"sieve-probe>=0.6.0,<1"' in dep
     assert '"sieve-referee>=1.8.0,<2"' in dep
-    assert '"sieve-recall>=0.5.0,<1"' in dep
+    assert '"sieve-recall>=0.7.0,<1"' in dep
     # the runtime side stays the Sieve dependencies without extras
     assert dep.count('"') == 10, dep

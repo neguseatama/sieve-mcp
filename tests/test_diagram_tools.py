@@ -620,12 +620,24 @@ CANVAS_SAMPLE = (
     '"edges":[{"id":"e1","fromNode":"n1","toNode":"n2",'
     '"fromSide":"right","toSide":"left","label":"参照"}]}')
 
+# the two fence bodies this server carries itself: the packet and the
+# block diagrams draw whatever insert menu the installed editor ships,
+# so the completeness walk never depends on its version
+PACKET_BODY = ("```mermaid\npacket-beta\n  title 通信の形式\n"
+               "  0-15: \"送信元ポート\"\n  16-31: \"宛先ポート\"\n"
+               "  32-63: \"シーケンス番号\"\n```")
+BLOCK_BODY = ("```mermaid\nblock-beta\n  columns 3\n"
+              "  a[\"入力\"] b[\"処理\"] c[\"出力\"]\n"
+              "  d[\"保存\"]:3\n```")
+SERVER_BODIES = (("packet", PACKET_BODY), ("block", BLOCK_BODY))
+
 
 @pytest.fixture
 def kinds_root(tmp_path):
     """One note per kind the editor's insert menu ships, each body
     riding the fence it carries (the kinds after the XY chart included
-    as they arrive), and one `.canvas` file beside them."""
+    as they arrive), the two notes whose fences this server carries
+    itself, and one `.canvas` file beside them."""
     import sieve_tray_editor
     root = tmp_path / "root"
     dg = root / "kinds"
@@ -633,6 +645,10 @@ def kinds_root(tmp_path):
     bodies = sieve_tray_editor.DIAGRAM_INSERT_BODIES
     for kind in sorted(bodies):
         (dg / ("%s.md" % kind)).write_text(bodies[kind]["ja"] + "\n",
+                                           encoding="utf-8",
+                                           newline="\n")
+    for name, body in SERVER_BODIES:
+        (dg / ("%s.md" % name)).write_text(body + "\n",
                                            encoding="utf-8",
                                            newline="\n")
     cv = root / "cv"
@@ -643,43 +659,64 @@ def kinds_root(tmp_path):
     return root
 
 
+def _draw_and_compare_cli(layer, kinds_root, out_dir, name):
+    """One draw and the byte comparison against the engine CLI's own
+    render of the same block."""
+    import subprocess
+    import sys
+    payload = layer.call("render_diagram",
+                         {"path": "kinds/%s.md" % name})
+    assert payload["ok"] is True, (name, payload)
+    assert payload["errors"] == [], (name, payload)
+    assert payload["files"] == [
+        {"name": "diagram.svg",
+         "bytes": (out_dir / payload["output_dir"] / "handoff"
+                   / "diagram.svg").stat().st_size}], (name, payload)
+    drawn = (out_dir / payload["output_dir"] / "handoff"
+             / "diagram.svg").read_bytes()
+    dest = out_dir / ("cli-%s.svg" % name)
+    proc = subprocess.run(
+        [sys.executable, "-m", "sieve_notes", "diagram",
+         str(kinds_root / "kinds" / ("%s.md" % name)),
+         "--block", "1", "-o", str(dest)],
+        capture_output=True, timeout=600)
+    assert proc.returncode == 0, (name, proc.stderr)
+    assert dest.read_bytes() == drawn, name
+
+
 def test_dg190_every_shipped_kind_draws_the_cli_bytes(kinds_root,
                                                       out_dir):
     """The completeness walk: the fixture holds one note per kind the
-    editor's insert menu ships and one canvas; every draw answers ok
-    with no engine error and the drawn file, and every fence draw
-    answers byte for byte the engine CLI's own render of the same
-    block.  A kind the editor gains turns this walk red until it
-    draws."""
-    import subprocess
-    import sys
+    editor's insert menu ships, the two notes whose fences this server
+    carries itself, and one canvas; every draw answers ok with no
+    engine error and the drawn file, and every fence draw answers byte
+    for byte the engine CLI's own render of the same block.  A kind
+    the editor gains turns this walk red until it draws."""
     import sieve_tray_editor
     layer = layer_for(kinds_root, out_dir)
     kinds = sorted(sieve_tray_editor.DIAGRAM_INSERT_BODIES)
     assert len(kinds) >= 14
     for kind in kinds:
-        payload = layer.call("render_diagram",
-                             {"path": "kinds/%s.md" % kind})
-        assert payload["ok"] is True, (kind, payload)
-        assert payload["errors"] == [], (kind, payload)
-        assert payload["files"] == [
-            {"name": "diagram.svg",
-             "bytes": (out_dir / payload["output_dir"] / "handoff"
-                       / "diagram.svg").stat().st_size}], (kind, payload)
-        drawn = (out_dir / payload["output_dir"] / "handoff"
-                 / "diagram.svg").read_bytes()
-        dest = out_dir / ("cli-%s.svg" % kind)
-        proc = subprocess.run(
-            [sys.executable, "-m", "sieve_notes", "diagram",
-             str(kinds_root / "kinds" / ("%s.md" % kind)),
-             "--block", "1", "-o", str(dest)],
-            capture_output=True, timeout=600)
-        assert proc.returncode == 0, (kind, proc.stderr)
-        assert dest.read_bytes() == drawn, kind
+        _draw_and_compare_cli(layer, kinds_root, out_dir, kind)
+    for name, _body in SERVER_BODIES:
+        _draw_and_compare_cli(layer, kinds_root, out_dir, name)
     payload = layer.call("render_canvas", {"path": "cv/c.canvas"})
     assert payload["ok"] is True, payload
     assert payload["errors"] == [], payload
     assert payload["files"][0]["name"] == "canvas.svg"
+
+
+def test_dg200_the_server_bodies_draw_without_the_editor_list(
+        kinds_root, out_dir, monkeypatch):
+    """The packet and the block fences ride this server's own fixture:
+    both draws answer byte for byte the engine CLI even when the
+    installed editor's insert list carries none of them, so the two
+    kinds never wait for the editor's own release."""
+    import sieve_tray_editor
+    monkeypatch.setattr(sieve_tray_editor, "DIAGRAM_INSERT_BODIES", {})
+    layer = layer_for(kinds_root, out_dir)
+    for name, _body in SERVER_BODIES:
+        _draw_and_compare_cli(layer, kinds_root, out_dir, name)
 
 
 # --- the XY chart --------------------------------------------------------

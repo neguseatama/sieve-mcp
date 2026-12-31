@@ -76,8 +76,21 @@ requires-python = ">=3.10"
 # Keeping the older floor would answer run_failed to
 # every XY chart the render is asked to draw, so the
 # floor follows the suite.
+# v0.23.0: sieve-recall>=0.7.0 carries the budget cap
+# of the resume's markdown form, the whole-memory
+# overview and the memory diagram text the tools call,
+# and sieve-notes>=0.47.0 carries the packet and the
+# block diagrams the drawn figure rides.  Measured in
+# a fresh venv against the PyPI wheels: the budgeted
+# resume answers the engine's own render byte for byte
+# and the closed words ride the detail field, the
+# overview answers the engine's own rows, and the two
+# diagram kinds draw with the counts and the viewBoxes
+# the reply carries.  Keeping the older floors would
+# answer run_failed to the three calls, so the floors
+# follow the suite.
 
-dependencies = ["sieve-notes>=0.46.0,<1", "sieve-tray>=2.37.0,<3", "sieve-probe>=0.6.0,<1", "sieve-referee>=1.8.0,<2", "sieve-recall>=0.5.0,<1"]
+dependencies = ["sieve-notes>=0.47.0,<1", "sieve-tray>=2.37.0,<3", "sieve-probe>=0.6.0,<1", "sieve-referee>=1.8.0,<2", "sieve-recall>=0.7.0,<1"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

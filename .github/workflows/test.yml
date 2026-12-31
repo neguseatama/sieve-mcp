@@ -112,6 +112,26 @@ jobs:
           "$GITHUB_WORKSPACE/smoke-venv/bin/python" -m pytest \
             tests/test_calendar_tools.py -v
 
+      - name: Wheel feature check (the memory tools run from the installed wheel)
+        if: runner.os == 'Linux' && matrix.python-version == '3.12'
+        run: |
+          mkdir -p "$RUNNER_TEMP/wheel-memory/tests"
+          cp tests/test_memory_tools.py tests/helpers.py \
+            tests/conftest.py "$RUNNER_TEMP/wheel-memory/tests/"
+          cp README.md README.ja.md "$RUNNER_TEMP/wheel-memory/"
+          mkdir -p "$RUNNER_TEMP/wheel-memory/docs" \
+            "$RUNNER_TEMP/wheel-memory/templates" \
+            "$RUNNER_TEMP/wheel-memory/tools"
+          cp docs/tools.md docs/tools.ja.md \
+            "$RUNNER_TEMP/wheel-memory/docs/"
+          cp templates/memory-instructions.en.md \
+            templates/memory-instructions.ja.md \
+            "$RUNNER_TEMP/wheel-memory/templates/"
+          cp tools/build_mcpb.py "$RUNNER_TEMP/wheel-memory/tools/"
+          cd "$RUNNER_TEMP/wheel-memory"
+          "$GITHUB_WORKSPACE/smoke-venv/bin/python" -I -m pytest \
+            tests/test_memory_tools.py -v
+
   commit-messages:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
