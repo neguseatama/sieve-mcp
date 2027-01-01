@@ -184,7 +184,8 @@ def test_the_export_flows_answer_the_0170_bytes(tmp_path):
         assert names_new[len(names_old):] == ["render_calendar",
                                               "count_tasks",
                                               "render_task_board",
-                                              "render_task_flow"]
+                                              "render_task_flow",
+                        "render_task_schedule"]
         assert len(names_old) == 35
 
         request_id = 10

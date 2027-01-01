@@ -2941,6 +2941,88 @@ def _run_task_checks(runner) -> None:
                       "count_tasks: a note name or a task text entered "
                       "the reply")
 
+    # 0.24.0: the schedule render draws the due tasks as the gantt and
+    # the timeline texts the engine writes (the tk sample carries the
+    # seven task lines and one note without tasks)
+    schedule = runner.request({
+        "jsonrpc": "2.0", "id": 220, "method": "tools/call",
+        "params": {"name": "render_task_schedule",
+                   "arguments": {"path": "tk", "kind": "gantt"}},
+    })
+    schedule_payload = (schedule.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(schedule_payload.get("ok") is True
+                  and schedule_payload.get("sections") == 1
+                  and schedule_payload.get("tasks") == 3
+                  and schedule_payload.get("truncated") is False
+                  and (schedule_payload.get("files") or [{}])[0]
+                  .get("name") == "gantt.svg",
+                  "render_task_schedule: the gantt draw does not match "
+                  "the sample")
+    schedule_svg = (Path(runner.spaces.out)
+                    / schedule_payload["output_dir"] / "handoff"
+                    / "gantt.svg").read_text(encoding="utf-8")
+    runner.expect('viewBox="0.0 0.0 148.0 156.0"' in schedule_svg,
+                  "render_task_schedule: the gantt svg does not match "
+                  "the engine's own draw")
+    timeline = runner.request({
+        "jsonrpc": "2.0", "id": 221, "method": "tools/call",
+        "params": {"name": "render_task_schedule",
+                   "arguments": {"path": "tk", "kind": "timeline"}},
+    })
+    timeline_payload = (timeline.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(timeline_payload.get("ok") is True
+                  and timeline_payload.get("periods") == 2
+                  and timeline_payload.get("events") == 3
+                  and (timeline_payload.get("files") or [{}])[0]
+                  .get("name") == "timeline.svg",
+                  "render_task_schedule: the timeline draw does not "
+                  "match the sample")
+    timeline_svg = (Path(runner.spaces.out)
+                    / timeline_payload["output_dir"] / "handoff"
+                    / "timeline.svg").read_text(encoding="utf-8")
+    runner.expect('viewBox="0.0 0.0 284.0 216.0"' in timeline_svg,
+                  "render_task_schedule: the timeline svg does not "
+                  "match the engine's own draw")
+    for blob in (json.dumps(schedule_payload, ensure_ascii=False),
+                 json.dumps(timeline_payload, ensure_ascii=False)):
+        runner.expect(all(word not in blob for word in _TASK_LEAKS),
+                      "render_task_schedule: a task text entered the "
+                      "reply")
+    none = runner.request({
+        "jsonrpc": "2.0", "id": 222, "method": "tools/call",
+        "params": {"name": "render_task_schedule",
+                   "arguments": {"path": "none", "kind": "gantt"}},
+    })
+    none_payload = (none.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(none_payload.get("code") == "invalid_arguments"
+                  and none_payload.get("detail") == "gantt_none",
+                  "render_task_schedule: the folder without due tasks "
+                  "does not answer the engine's word")
+    none_tl = runner.request({
+        "jsonrpc": "2.0", "id": 224, "method": "tools/call",
+        "params": {"name": "render_task_schedule",
+                   "arguments": {"path": "none", "kind": "timeline"}},
+    })
+    none_tl_payload = (none_tl.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(none_tl_payload.get("detail") == "timeline_none",
+                  "render_task_schedule: the folder without due tasks "
+                  "does not answer the timeline word")
+    bad_kind = runner.request({
+        "jsonrpc": "2.0", "id": 223, "method": "tools/call",
+        "params": {"name": "render_task_schedule",
+                   "arguments": {"path": "tk", "kind": "board"}},
+    })
+    bad_kind_payload = (bad_kind.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(bad_kind_payload.get("code") == "invalid_arguments"
+                  and "detail" not in bad_kind_payload,
+                  "render_task_schedule: the kind outside the closed "
+                  "words does not refuse")
+
     exported = runner.request({
         "jsonrpc": "2.0", "id": 216, "method": "tools/call",
         "params": {"name": "export_notes",
@@ -4153,6 +4235,63 @@ def _run_memory_checks(runner) -> None:
                   "export_memory: the same output folder accepted a "
                   "second run")
 
+    # 0.24.0: the search, the note's records and the changes answer
+    # through the same memory database (the finds carry the titles and
+    # the matched field names, the body texts stay out)
+    found = body(31, "memory_find", {"text": "設計"})
+    found_items = found.get("items") or []
+    runner.expect(found.get("total") == len(found_items) == 1
+                  and found_items[0]["kind"] == "checkpoint"
+                  and found_items[0]["id"] == 2
+                  and "current_state" in (found_items[0].get("matched")
+                                          or []),
+                  "memory_find: the text search does not match the "
+                  "sample")
+    runner.expect("設計の見直し" not in json.dumps(found,
+                                                  ensure_ascii=False),
+                  "memory_find: a body text entered the reply")
+    clipped = body(32, "memory_find",
+                   {"text": "目的", "limit": 101})
+    runner.expect(clipped.get("code") == "invalid_arguments"
+                  and clipped.get("detail") == "invalid_option",
+                  "memory_find: the limit outside the range does not "
+                  "answer the command word")
+    linked = call(33, "remember_decision",
+                  {"entity": "app", "category": "learning",
+                   "summary": "結びつけ", "reason": "理由",
+                   "path": ".", "note_rel_path": "note.md"})
+    saved_linked = (linked.get("result") or {}).get(
+        "structuredContent") or {}
+    runner.expect(saved_linked.get("status") == "recorded"
+                  and saved_linked.get("decision_id") == 4,
+                  "remember_decision: the linked record does not save")
+    where = body(34, "memory_where",
+                 {"note": "note.md", "path": "."})
+    where_rows = where.get("decisions") or []
+    runner.expect([row["id"] for row in where_rows] == [2, 4]
+                  and all(row["drift_status"] == "fresh"
+                          for row in where_rows)
+                  and (where.get("counts") or {}).get("fresh") == 2,
+                  "memory_where: the note's records do not match the "
+                  "sample")
+    both = body(35, "memory_changes",
+                {"since": "2026-01-01", "since_checkpoint": 1})
+    runner.expect(both.get("code") == "invalid_arguments"
+                  and both.get("detail") == "invalid_option",
+                  "memory_changes: the two since arguments do not "
+                  "refuse")
+    neither = body(36, "memory_changes", {})
+    runner.expect(neither.get("code") == "invalid_arguments"
+                  and neither.get("detail") == "invalid_option",
+                  "memory_changes: the missing since arguments do not "
+                  "refuse")
+    changed = body(37, "memory_changes", {"since": "2026-01-01"})
+    changed_md = changed.get("markdown") or ""
+    runner.expect(changed_md.startswith(sieve_recall.RESUME_NOTICE)
+                  and "## app" in changed_md,
+                  "memory_changes: the Markdown does not match the "
+                  "engine's own render")
+
 
 def _run(memory_db=None) -> tuple:
     runner = None
@@ -4191,7 +4330,7 @@ def _run(memory_db=None) -> tuple:
                                or [])]
             runner.expect(
                 names == [t["name"] for t in TOOL_DEFS],
-                "tools/list: the tool list does not match the thirty-nine "
+                "tools/list: the tool list does not match the forty "
                 "tools")
 
             prepared = runner.request({

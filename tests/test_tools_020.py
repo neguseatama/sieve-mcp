@@ -488,7 +488,8 @@ def test_mct28_the_registry_carries_the_thirty_nine_tools():
                      "list_searches", "run_search", "list_views",
                      "export_view", "render_graph",
                      "render_calendar", "count_tasks",
-                     "render_task_board", "render_task_flow"]
+                     "render_task_board", "render_task_flow",
+                     "render_task_schedule"]
 
 
 def test_mct28_the_checks_description_names_the_engine_words():

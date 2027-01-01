@@ -156,7 +156,8 @@ def test_the_established_tools_answer_the_0190_bytes(tmp_path):
             assert name not in names_old
         kept_new = [t for t in tools_new if t["name"] != "render_calendar"
                     and t["name"] not in ("render_task_board",
-                                          "render_task_flow")]
+                                          "render_task_flow",
+                                          "render_task_schedule")]
         kept_old = [t for t in tools_old if t["name"] != "render_calendar"]
         assert json.dumps(kept_new, ensure_ascii=False, indent=2) == \
             json.dumps(kept_old, ensure_ascii=False, indent=2)

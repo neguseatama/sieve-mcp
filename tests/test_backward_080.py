@@ -169,7 +169,8 @@ def test_the_export_flows_answer_the_080_bytes(tmp_path):
                                               "render_calendar",
                                               "count_tasks",
                                               "render_task_board",
-                                              "render_task_flow"]
+                                              "render_task_flow",
+                        "render_task_schedule"]
         request_id = 10
         for name, args in STEPS:
             request = {"jsonrpc": "2.0", "id": request_id,

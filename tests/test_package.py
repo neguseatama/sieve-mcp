@@ -56,11 +56,11 @@ def test_mct11_wheel_metadata_declares_the_runtime_dependencies(
     probe = next(ln for ln in runtime if "sieve-probe" in ln)
     referee = next(ln for ln in runtime if "sieve-referee" in ln)
     recall = next(ln for ln in runtime if "sieve-recall" in ln)
-    for ln, floor, ceiling in ((notes, "0.47.0", "<1"),
+    for ln, floor, ceiling in ((notes, "0.49.0", "<1"),
                                (tray, "2.37.0", "<3"),
                                (probe, "0.6.0", "<1"),
                                (referee, "1.8.0", "<2"),
-                               (recall, "0.7.0", "<1")):
+                               (recall, "0.10.0", "<1")):
         assert floor in ln and ceiling in ln, ln
     assert "Requires-Python: >=3.10" in meta
     entries = _wheel_texts(wheel)["entry_points.txt"]

@@ -270,7 +270,74 @@ def test_tv100_the_drawn_flow_reads_back_as_it_is(tv_root, out_dir):
 def test_tv100_the_tool_names_ride_the_public_constant():
     from sieve_mcp_server.tools import TASK_VIEW_TOOL_NAMES
     assert TASK_VIEW_TOOL_NAMES == ("render_task_board",
-                                    "render_task_flow")
+                                    "render_task_flow",
+                                    "render_task_schedule")
     from sieve_mcp_server import protocol
     listed = [t["name"] for t in protocol.TOOL_DEFS]
-    assert listed[-2:] == list(TASK_VIEW_TOOL_NAMES)
+    assert listed[-3:] == list(TASK_VIEW_TOOL_NAMES)
+
+
+# --- the schedule render (0.24.0) ----------------------------------------
+
+
+def test_tv110_the_schedule_answers_the_measured_counts(tv_root, out_dir):
+    layer = layer_for(tv_root, out_dir)
+    gantt = layer.call("render_task_schedule",
+                       {"path": "tk", "kind": "gantt"})
+    assert gantt["ok"] is True
+    assert gantt["sections"] == 1 and gantt["tasks"] == 3
+    assert gantt["truncated"] is False
+    assert gantt["files"] == [{"name": "gantt.svg",
+                               "bytes": (out_dir / gantt["output_dir"]
+                                         / "handoff" / "gantt.svg")
+                                         .stat().st_size}]
+    timeline = layer.call("render_task_schedule",
+                          {"path": "tk", "kind": "timeline"})
+    assert timeline["ok"] is True
+    assert timeline["periods"] == 2 and timeline["events"] == 3
+    assert timeline["files"][0]["name"] == "timeline.svg"
+
+
+def test_tv110_the_schedule_draws_the_engine_bytes(tv_root, out_dir):
+    import sieve_notes
+    layer = layer_for(tv_root, out_dir)
+    for kind, text_fn in (("gantt", sieve_notes.tasks_gantt_text),
+                          ("timeline",
+                           sieve_notes.tasks_timeline_text)):
+        payload = layer.call("render_task_schedule",
+                             {"path": "tk", "kind": kind})
+        text = text_fn(tv_root / "tk")
+        drawn = sieve_notes.render_mermaid(text["text"], "ja")
+        svg = (out_dir / payload["output_dir"] / "handoff"
+               / ("%s.svg" % kind)).read_bytes()
+        assert svg == drawn["svg"].encode("utf-8"), kind
+
+
+def test_tv110_the_taskless_folder_refuses_and_writes_nothing(
+        tv_root, out_dir):
+    from sieve_mcp_server import protocol
+    layer = layer_for(tv_root, out_dir)
+    for kind, word in (("gantt", "gantt_none"),
+                       ("timeline", "timeline_none")):
+        payload = protocol.tool_call_payload(
+            layer, "render_task_schedule",
+            {"path": "none", "kind": kind})
+        assert payload.get("code") == "invalid_arguments", kind
+        assert payload.get("detail") == word, kind
+    assert list(out_dir.iterdir()) == []
+    # the kind outside the closed words refuses without a detail
+    payload = protocol.tool_call_payload(
+        layer, "render_task_schedule", {"path": "tk", "kind": "board"})
+    assert payload.get("code") == "invalid_arguments"
+    assert "detail" not in payload
+
+
+def test_tv110_no_task_text_enters_the_schedule_reply(tv_root, out_dir):
+    import sieve_notes
+    layer = layer_for(tv_root, out_dir)
+    for kind in ("gantt", "timeline"):
+        payload = layer.call("render_task_schedule",
+                             {"path": "tk", "kind": kind})
+        blob = json.dumps(payload, ensure_ascii=False)
+        for word in ("設計", "検収", "進行中", "p.md", "q.md"):
+            assert word not in blob, (kind, word)

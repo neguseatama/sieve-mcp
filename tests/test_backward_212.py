@@ -37,7 +37,8 @@ MEMORY_NAMES = ("remember_decision", "recall_decisions",
                 "export_memory")
 
 # the names the new listing grows at the tail
-NEW_NAMES = ("render_task_board", "render_task_flow")
+NEW_NAMES = ("render_task_board", "render_task_flow",
+             "render_task_schedule")
 
 
 def _load_generator():

@@ -629,7 +629,12 @@ PACKET_BODY = ("```mermaid\npacket-beta\n  title 通信の形式\n"
 BLOCK_BODY = ("```mermaid\nblock-beta\n  columns 3\n"
               "  a[\"入力\"] b[\"処理\"] c[\"出力\"]\n"
               "  d[\"保存\"]:3\n```")
-SERVER_BODIES = (("packet", PACKET_BODY), ("block", BLOCK_BODY))
+RADAR_BODY = ("```mermaid\nradar-beta\n  title 能力\n"
+              "  axis a[\"速さ\"], b[\"力\"], c[\"技\"]\n"
+              "  curve x[\"A\"]{3, 4, 5}\n  curve y[\"B\"]{5, 3, 2}\n"
+              "  max 5\n```")
+SERVER_BODIES = (("packet", PACKET_BODY), ("block", BLOCK_BODY),
+                 ("radar", RADAR_BODY))
 
 
 @pytest.fixture
@@ -675,6 +680,8 @@ def _draw_and_compare_cli(layer, kinds_root, out_dir, name):
     drawn = (out_dir / payload["output_dir"] / "handoff"
              / "diagram.svg").read_bytes()
     dest = out_dir / ("cli-%s.svg" % name)
+    if dest.exists():
+        dest.unlink()
     proc = subprocess.run(
         [sys.executable, "-m", "sieve_notes", "diagram",
          str(kinds_root / "kinds" / ("%s.md" % name)),
@@ -708,10 +715,10 @@ def test_dg190_every_shipped_kind_draws_the_cli_bytes(kinds_root,
 
 def test_dg200_the_server_bodies_draw_without_the_editor_list(
         kinds_root, out_dir, monkeypatch):
-    """The packet and the block fences ride this server's own fixture:
-    both draws answer byte for byte the engine CLI even when the
-    installed editor's insert list carries none of them, so the two
-    kinds never wait for the editor's own release."""
+    """The packet, the block and the radar fences ride this server's
+    own fixture: the draws answer byte for byte the engine CLI even
+    when the installed editor's insert list carries none of them, so
+    the three kinds never wait for the editor's own release."""
     import sieve_tray_editor
     monkeypatch.setattr(sieve_tray_editor, "DIAGRAM_INSERT_BODIES", {})
     layer = layer_for(kinds_root, out_dir)

@@ -168,7 +168,8 @@ def test_the_fifteen_established_tools_answer_the_050_bytes(tmp_path):
             "list_searches", "run_search", "list_views", "export_view",
             "render_graph", "render_calendar", "count_tasks",
                                               "render_task_board",
-                                              "render_task_flow"]
+                                              "render_task_flow",
+                        "render_task_schedule"]
         request_id = 10
         prepared = None
         pack_reply = None

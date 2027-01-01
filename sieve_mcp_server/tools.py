@@ -135,7 +135,10 @@ DIAGRAM_OUTPUT_NAME = "diagram.svg"
 # folder, and the two names ride the listing as one closed pair
 BOARD_OUTPUT_NAME = "board.svg"
 FLOW_OUTPUT_NAME = "flow.svg"
-TASK_VIEW_TOOL_NAMES = ("render_task_board", "render_task_flow")
+GANTT_OUTPUT_NAME = "gantt.svg"
+TIMELINE_OUTPUT_NAME = "timeline.svg"
+TASK_VIEW_TOOL_NAMES = ("render_task_board", "render_task_flow",
+                        "render_task_schedule")
 
 # the result headers of the diagram render that never ride the count
 # items: the render reply carries them in its own fixed seats (the
@@ -595,6 +598,7 @@ class ToolLayer:
             "count_tasks": self.count_tasks,
             "render_task_board": self.render_task_board,
             "render_task_flow": self.render_task_flow,
+            "render_task_schedule": self.render_task_schedule,
             "list_searches": self.list_searches,
             "run_search": self.run_search,
             "list_views": self.list_views,
@@ -4212,6 +4216,91 @@ class ToolLayer:
         if self.numbered:
             _numbered_mapping(outdir, "render_task_flow",
                               {final_name: FLOW_OUTPUT_NAME})
+        payload["files"] = [{"bytes": len(svg_bytes), "name": final_name}]
+        payload["output_dir"] = outdir.name
+        return payload
+
+    def render_task_schedule(self, args) -> dict:
+        """The schedule render: the due tasks of a note folder drawn
+        as the gantt's or the timeline's deterministic SVG into a
+        fresh output folder's handoff/gantt.svg (or timeline.svg) -
+        the originals never change.  The schedule text is the engine's
+        own (`tasks_gantt_text` or `tasks_timeline_text`, the `kind`
+        word picks the shape and the `lang` word picks the fixed
+        words), the draw is the engine's own mermaid render, and the
+        reply carries the engine's own section and task counts (the
+        period and event counts for the timeline), the truncated
+        flag, the {kind, line} notice and error rows and the drawn
+        file's name with its size alone; the task texts and the note
+        names ride the SVG file alone, which read_handoff reads back.
+        A folder without due tasks answers the engine's own word and
+        writes nothing, and a draw the errors stop writes nothing and
+        answers ok: false."""
+        _reject_unknown(args, {"path", "kind", "lang", "name"})
+        path_arg = _req_str(args, "path")
+        kind = _req_str(args, "kind")
+        if kind not in ("gantt", "timeline"):
+            raise ToolError("invalid_arguments")
+        lang = _opt_str(args, "lang")
+        if lang is not None and lang not in DIAGRAM_LANGS:
+            raise ToolError("invalid_arguments")
+        name = _opt_str(args, "name")
+        target, rel = resolve_data(path_arg, self.spaces, need="dir")
+        if _count_folder_files(target,
+                               exclude_vault=True) > self.spaces.max_files:
+            raise ToolError("too_large")
+        schedule_lang = "ja" if lang in (None, "auto") else lang
+        if kind == "gantt":
+            text = _run_engine(lambda: sieve_notes.tasks_gantt_text(
+                target, lang=schedule_lang,
+                max_file_bytes=self.spaces.max_file_bytes,
+                max_files=self.spaces.max_files))
+        else:
+            text = _run_engine(lambda: sieve_notes.tasks_timeline_text(
+                target, lang=schedule_lang,
+                max_file_bytes=self.spaces.max_file_bytes,
+                max_files=self.spaces.max_files))
+        if not isinstance(text, dict) or "error" in text \
+                or not isinstance(text.get("text"), str):
+            word = text.get("error") if isinstance(text, dict) else None
+            if word in ("gantt_none", "timeline_none"):
+                raise ToolError("invalid_arguments", detail=word)
+            raise ToolError("run_failed")
+        result = _run_engine(lambda: sieve_notes.render_mermaid(
+            text["text"], schedule_lang))
+        notices = [{"kind": row["kind"], "line": row["line"]}
+                   for row in result["notices"]]
+        errors = [{"kind": row["word"], "line": row["line"]}
+                  for row in result["errors"]]
+        payload = {
+            "errors": errors,
+            "exit_code": 0 if not result["errors"]
+            and not result["notices"] else 1,
+            "notices": notices,
+            "ok": result["svg"] is not None,
+            "tool": "render_task_schedule",
+            "truncated": bool(text["truncated"]),
+        }
+        if kind == "gantt":
+            payload["sections"] = result["sections"]
+            payload["tasks"] = result["tasks"]
+        else:
+            payload["periods"] = result["periods"]
+            payload["events"] = result["events"]
+        if result["svg"] is None:
+            return payload
+        outdir = self.spaces.next_output_dir(name)
+        handoff = outdir / "handoff"
+        handoff.mkdir()
+        svg_bytes = result["svg"].encode("utf-8")
+        final_name = (GANTT_OUTPUT_NAME if kind == "gantt"
+                      else TIMELINE_OUTPUT_NAME)
+        if self.numbered:
+            final_name = "0001.svg"
+        (handoff / final_name).write_bytes(svg_bytes)
+        if self.numbered:
+            _numbered_mapping(outdir, "render_task_schedule",
+                              {final_name: final_name})
         payload["files"] = [{"bytes": len(svg_bytes), "name": final_name}]
         payload["output_dir"] = outdir.name
         return payload

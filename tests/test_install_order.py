@@ -20,17 +20,17 @@ from pathlib import Path
 from test_package import _build_wheel
 
 # the floors the server declares (the same five the pyproject carries)
-FLOORS = ("sieve-tray==2.37.0", "sieve-notes==0.47.0",
+FLOORS = ("sieve-tray==2.37.0", "sieve-notes==0.49.0",
           "sieve-referee==1.8.0", "sieve-probe==0.6.0",
-          "sieve-recall==0.7.0")
+          "sieve-recall==0.10.0")
 
 # the newest tray wheel and the floors the calendar render, the task
 # tools, the graph tools and the memory tools ride, pinned both ways
 # below (the newest tray asks notes>=0.39.0 and bundles none of it, so
 # the pair installs in either order)
-NEWEST_TRAY = ("sieve-tray==2.49.0", "sieve-notes==0.47.0",
+NEWEST_TRAY = ("sieve-tray==2.49.0", "sieve-notes==0.49.0",
                "sieve-referee==1.8.0", "sieve-probe==0.6.0",
-               "sieve-recall==0.7.0")
+               "sieve-recall==0.10.0")
 
 
 def _pip(venv_path: Path, *args: str) -> None:
@@ -289,7 +289,7 @@ def test_the_newest_tray_and_the_engine_floors_run_both_ways(tmp_path):
         _pip(venv_path, *pinned)
         _pip(venv_path, "--no-deps", str(wheel))
         answer = _check_engines_flow(venv_path)
-        assert answer["notes_version"] == "0.47.0", answer
+        assert answer["notes_version"] == "0.49.0", answer
         assert answer["tray_version"] == "2.49.0", answer
         assert answer["referee_version"] == "1.8.0", answer
 
@@ -388,7 +388,7 @@ with tempfile.TemporaryDirectory() as td:
     proc.wait(timeout=60)
     print(json.dumps({
         "doctor": doctor,
-        "tail": [t["name"] for t in listed[39:]],
+        "tail": [t["name"] for t in listed[40:]],
         "whole": len(listed),
         "saved": saved,
         "recalled": recalled,
@@ -431,7 +431,7 @@ def _run_isolated(venv_path: Path, code: str) -> str:
 
 def _check_memory_flow(venv_path: Path) -> dict:
     answer = json.loads(_run_isolated(venv_path, MEMORY_CODE))
-    assert answer["whole"] == 47, answer
+    assert answer["whole"] == 51, answer
     assert answer["tail"] == ["remember_decision",
                               "recall_decisions",
                               "save_checkpoint",
@@ -439,7 +439,10 @@ def _check_memory_flow(venv_path: Path) -> dict:
                               "memory_doctor",
                               "export_memory",
                               "memory_overview",
-                              "render_memory_diagram"], answer
+                              "render_memory_diagram",
+                              "memory_find",
+                              "memory_where",
+                              "memory_changes"], answer
     assert answer["doctor"]["total"] == 1
     assert answer["doctor"]["findings"][0]["kind"] == "proposed_backlog"
     assert answer["doctor"]["findings"][0]["entity"] == "app"

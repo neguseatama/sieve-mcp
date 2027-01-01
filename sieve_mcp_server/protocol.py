@@ -331,6 +331,21 @@ _TOOL_DESCRIPTIONS = {
         "ride the SVG file alone, which read_handoff reads back.  A "
         "folder without tasks answers the engine's own word and "
         "writes nothing.",
+    "render_task_schedule":
+        "Draw the due tasks of a note folder as the schedule's "
+        "deterministic SVG into a fresh output folder's handoff/"
+        "gantt.svg (or timeline.svg); the `kind` word picks the "
+        "gantt (one section per note, the tasks in the date order "
+        "with the one-day bars) or the timeline (one period per "
+        "date, the events carrying the state mark), the `lang` word "
+        "picks the fixed words, and the same tasks always draw the "
+        "same bytes.  The reply carries the section and task counts "
+        "(the period and event counts for the timeline), the "
+        "truncated flag, the notice and error rows, the output "
+        "folder and the drawn file's name with its size alone - the "
+        "task texts and the note names ride the SVG file alone, "
+        "which read_handoff reads back.  A folder without due tasks "
+        "answers the engine's own word and writes nothing.",
     "list_searches":
         "List the saved searches of a note folder without writing "
         "anything: the names with the predicate counts, the "
@@ -1224,6 +1239,24 @@ _TOOL_SCHEMAS = {
         "required": ["path"],
         "additionalProperties": False,
     },
+    "render_task_schedule": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string",
+                     "description": "The note folder inside a root."},
+            "kind": {"type": "string",
+                     "description": "gantt or timeline - the schedule "
+                                    "shape to draw."},
+            "lang": {"type": "string",
+                     "description": "auto, ja or en - the fixed words "
+                                    "of the drawn figure (optional)."},
+            "name": {"type": "string",
+                     "description": "The output folder name "
+                                    "(optional)."},
+        },
+        "required": ["path", "kind"],
+        "additionalProperties": False,
+    },
 }
 
 TOOL_DEFS = [
@@ -1272,6 +1305,7 @@ TOOL_DEFS = [
         "count_tasks",
         "render_task_board",
         "render_task_flow",
+        "render_task_schedule",
     )
 ]
 

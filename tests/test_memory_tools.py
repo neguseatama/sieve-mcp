@@ -1,5 +1,5 @@
 """The memory tools: the sieve-recall operations ride one SQLite
-file behind ``--memory-db``.  The listing grows to forty-seven names only
+file behind ``--memory-db``.  The listing grows to fifty-one names only
 when the database rides the start; without it the memory names stay
 unknown tools, exactly as they were.  The replies carry the engine's
 own words and numbers; every engine refusal answers ``invalid_arguments``
@@ -64,12 +64,14 @@ def env(tmp_path):
 # --- the registry -------------------------------------------------------
 
 
-def test_the_eight_names_ride_in_the_fixed_order():
+def test_the_eleven_names_ride_in_the_fixed_order():
     assert MEMORY_TOOL_NAMES == ("remember_decision", "recall_decisions",
                                  "save_checkpoint", "resume_session",
                                  "memory_doctor", "export_memory",
                                  "memory_overview",
-                                 "render_memory_diagram")
+                                 "render_memory_diagram",
+                                 "memory_find", "memory_where",
+                                 "memory_changes")
 
 
 def test_the_memory_defs_match_the_names_and_the_required_sets():
@@ -100,9 +102,9 @@ def test_the_category_words_read_the_engine_constant():
         assert word in words
 
 
-def test_the_default_listing_stays_the_established_thirty_nine():
+def test_the_default_listing_stays_the_established_forty():
     names = [t["name"] for t in protocol.TOOL_DEFS]
-    assert len(names) == 39
+    assert len(names) == 40
     for name in MEMORY_TOOL_NAMES:
         assert name not in names
 
@@ -113,13 +115,13 @@ def test_the_listing_grows_only_with_the_database(env):
     with_memory = protocol.handle_line.__code__ is not None
     assert with_memory
     listed = env.memory and protocol.TOOL_DEFS
-    assert len(listed) == 39
+    assert len(listed) == 40
     from sieve_mcp_server.memory import MEMORY_TOOL_DEFS as defs
     grown = protocol.TOOL_DEFS + defs
     grown_names = [t["name"] for t in grown]
-    assert len(grown_names) == 47
-    assert grown_names[:39] == [t["name"] for t in protocol.TOOL_DEFS]
-    assert grown_names[39:] == list(MEMORY_TOOL_NAMES)
+    assert len(grown_names) == 51
+    assert grown_names[:40] == [t["name"] for t in protocol.TOOL_DEFS]
+    assert grown_names[40:] == list(MEMORY_TOOL_NAMES)
 
 
 def test_without_the_database_the_names_stay_unknown_tools(tmp_path):
@@ -842,8 +844,8 @@ def test_the_listing_rides_the_memory_names_only_with_the_database(env):
     lines = channel.value().splitlines()
     listed = json.loads(lines[1])
     names = [t["name"] for t in listed["result"]["tools"]]
-    assert len(names) == 47
-    assert names[39:] == list(MEMORY_TOOL_NAMES)
+    assert len(names) == 51
+    assert names[40:] == list(MEMORY_TOOL_NAMES)
     # the handshake name reached the layer, cut to the label cap
     assert env.memory.source_client == "c"
 
@@ -904,7 +906,7 @@ def test_the_established_calls_stay_on_the_established_layer(env):
 # --- the started server -------------------------------------------------
 
 
-def test_the_started_server_answers_forty_seven_names(tmp_path):
+def test_the_started_server_answers_fifty_one_names(tmp_path):
     root = tmp_path / "mr"
     root.mkdir()
     out = tmp_path / "out"
@@ -923,7 +925,7 @@ def test_the_started_server_answers_forty_seven_names(tmp_path):
                      "method": "notifications/initialized"})
         server.send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         listed = server.recv()["result"]["tools"]
-        assert [t["name"] for t in listed[39:]] == list(MEMORY_TOOL_NAMES)
+        assert [t["name"] for t in listed[40:]] == list(MEMORY_TOOL_NAMES)
         server.send({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
                      "params": {"name": "remember_decision",
                                 "arguments": {
@@ -1001,7 +1003,7 @@ def test_the_started_server_without_the_database_stays_thirty_nine(
                      "method": "notifications/initialized"})
         server.send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         listed = server.recv()["result"]["tools"]
-        assert len(listed) == 39
+        assert len(listed) == 40
         server.send({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
                      "params": {"name": "remember_decision",
                                 "arguments": {"entity": "app"}}})
@@ -1030,7 +1032,7 @@ def test_an_empty_memory_db_value_keeps_the_tools_out(tmp_path):
         server.send({"jsonrpc": "2.0",
                      "method": "notifications/initialized"})
         server.send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-        assert len(server.recv()["result"]["tools"]) == 39
+        assert len(server.recv()["result"]["tools"]) == 40
     finally:
         server.close()
 
@@ -1200,13 +1202,13 @@ def test_the_documented_tool_counts_stay_in_step():
     # the two numbers ride the two READMEs and the two generated
     # listings: 39 without the memory database, 47 with it
     text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    assert "47 tools instead of 39" in text
+    assert "51 tools instead of 39" in text
     text = (REPO_ROOT / "README.ja.md").read_text(encoding="utf-8")
-    assert "39 ではなく 47" in text
+    assert "39 ではなく 51" in text
     for doc_name, sentence in (("docs/tools.md",
-                                "grows the listing from 39 to 47"),
+                                "grows the listing from 39 to 51"),
                                ("docs/tools.ja.md",
-                                "一覧は 39 から 47 に増える")):
+                                "一覧は 39 から 51 に増える")):
         text = (REPO_ROOT / doc_name).read_text(encoding="utf-8")
         assert sentence in text, doc_name
         for tool in MEMORY_TOOL_NAMES:
@@ -1226,3 +1228,228 @@ def test_the_instruction_snippets_carry_the_three_calls():
         text = (REPO_ROOT / name).read_text(encoding="utf-8")
         for word in words:
             assert word in text, (name, word)
+# --- the seek fixture and the search tools -------------------------------
+
+
+def build_seek_fixture(base):
+    """The seek sample: the entity `doc` with the decisions #1, #2, #4,
+    #5 (the bases `a.md`, `b.md`), the entity `lib` with the proposed
+    decision #3, the checkpoints #1 (`doc/s1`) and #2 (`lib/s2`, the
+    prompt note `a.md`), the decision #5 replacing #2, and the `b.md`
+    edit afterwards.  Returns (db, root)."""
+    root = base / "vault"
+    root.mkdir(parents=True)
+    for name, body in (("a.md", "A\n"), ("b.md", "B\n")):
+        (root / name).write_text(body, encoding="utf-8", newline="\n")
+    db = base / "seek" / "memory.db"
+    db.parent.mkdir(parents=True)
+    specs = [
+        ("doc", "context", "Aの前提", "入力は Markdown だけ", "a.md",
+         "2026-12-03T09:00:00Z", None),
+        ("doc", "implementation", "方針 Alpha", "markdown の表を扱わない",
+         "b.md", "2026-12-03T10:00:00Z", None),
+        ("lib", "caveat", "注意 ALPHA", "遅い", None,
+         "2026-12-04T09:00:00Z", None),
+        ("doc", "learning", "学び", "Alpha の順序", "a.md",
+         "2026-12-05T09:00:00Z", None),
+        ("doc", "implementation", "方針 Beta", "Alpha をやめた", "b.md",
+         "2026-12-06T09:00:00Z", 2),
+    ]
+    for entity, category, summary, reason, note, now, supersedes in specs:
+        actor = "ai" if entity == "lib" else "human"
+        sieve_recall.remember_decision(db, entity, category, summary,
+                                       reason, actor=actor,
+                                       source_client="cli", root=root,
+                                       note_rel_path=note,
+                                       supersedes_id=supersedes, now=now)
+    sieve_recall.save_checkpoint(db, "doc", "s1", "Alpha を実装中", "検収",
+                                 actor="human", source_client="cli",
+                                 now="2026-12-04T12:00:00Z")
+    sieve_recall.save_checkpoint(db, "lib", "s2", "待機", "markdown を確認",
+                                 actor="human", source_client="cli",
+                                 root=root, prompt_note_path="a.md",
+                                 now="2026-12-07T09:00:00Z")
+    for record_id in (1, 2, 4, 5):
+        sieve_recall.confirm_decision(db, record_id, actor="human")
+    (root / "b.md").write_text("B2\n", encoding="utf-8", newline="\n")
+    return db, root
+
+
+class SeekEnv(MemoryEnv):
+    """One memory layer over the seek sample."""
+
+    def __init__(self, tmp_path):
+        self.out = tmp_path / "seek-out"
+        self.out.mkdir(parents=True)
+        self.db, root = build_seek_fixture(tmp_path)
+        self.spaces = Spaces([str(root)], str(self.out))
+        self.layer = ToolLayer(self.spaces)
+        self.memory = MemoryLayer(self.spaces, self.db)
+        self.memory.source_client = "suite"
+
+
+@pytest.fixture
+def seek_env(tmp_path):
+    return SeekEnv(tmp_path)
+
+
+def test_memory_find_answers_the_seek_sample(seek_env):
+    reply = seek_env.call("memory_find", {"text": "alpha"})
+    assert reply == {
+        "query": "alpha", "total": 4, "truncated": False,
+        "items": [
+            {"kind": "decision", "id": 5, "entity": "doc",
+             "category": "implementation", "review": "confirmed",
+             "title": "方針 Beta", "matched": ["reason"],
+             "created_at": "2026-12-06T09:00:00Z"},
+            {"kind": "decision", "id": 4, "entity": "doc",
+             "category": "learning", "review": "confirmed",
+             "title": "学び", "matched": ["reason"],
+             "created_at": "2026-12-05T09:00:00Z"},
+            {"kind": "checkpoint", "id": 1, "entity": "doc",
+             "status": "open", "title": "s1",
+             "matched": ["current_state"],
+             "created_at": "2026-12-04T12:00:00Z"},
+            {"kind": "decision", "id": 3, "entity": "lib",
+             "category": "caveat", "review": "proposed",
+             "title": "注意 ALPHA", "matched": ["summary"],
+             "created_at": "2026-12-04T09:00:00Z"},
+        ]}
+    # the body texts never ride the reply
+    body = json.dumps(reply, ensure_ascii=False)
+    for word in ("Alpha をやめた", "遅い", "Alpha を実装中"):
+        assert word not in body
+    # the kind narrows the answer
+    reply = seek_env.call("memory_find",
+                          {"text": "alpha", "kind": "checkpoint"})
+    assert reply["total"] == 1
+    assert reply["items"][0]["id"] == 1
+    # the cap cuts the items and rides the truncated flag
+    reply = seek_env.call("memory_find", {"text": "alpha", "limit": 2})
+    assert reply["total"] == 4 and reply["truncated"] is True
+    assert [item["id"] for item in reply["items"]] == [5, 4]
+
+
+def test_memory_find_refusals_and_the_read_only_rule(seek_env):
+    for args in ({"text": "  "}, {"text": ""},
+                 {"text": "alpha", "limit": 0},
+                 {"text": "alpha", "limit": 101},
+                 {"text": "alpha", "kind": "note"}):
+        reply = seek_env.refused("memory_find", args)
+        assert reply.get("code") == "invalid_arguments", args
+        assert reply.get("detail") == "invalid_option", args
+    # the malformed entity rides the engine's word
+    reply = seek_env.refused("memory_find",
+                             {"text": "alpha", "entity": "A B"})
+    assert reply.get("detail") == "invalid_entity"
+    # the read never writes: the database bytes stay
+    before = seek_env.db.read_bytes()
+    seek_env.call("memory_find", {"text": "alpha"})
+    assert seek_env.db.read_bytes() == before
+
+
+def test_memory_where_answers_the_seek_sample(seek_env):
+    reply = seek_env.call("memory_where",
+                          {"note": "b.md", "path": "."})
+    assert reply == {
+        "note": "b.md",
+        "decisions": [
+            {"id": 2, "entity": "doc", "category": "implementation",
+             "review": "confirmed", "superseded": True,
+             "drift_status": "modified"},
+            {"id": 5, "entity": "doc", "category": "implementation",
+             "review": "confirmed", "superseded": False,
+             "drift_status": "modified"},
+        ],
+        "checkpoints": [],
+        "counts": {"fresh": 0, "modified": 2, "missing": 0,
+                   "unverified": 0}}
+    reply = seek_env.call("memory_where", {"note": "a.md", "path": "."})
+    assert [row["id"] for row in reply["decisions"]] == [1, 4]
+    assert [row["drift_status"] for row in reply["decisions"]] == \
+        ["fresh", "fresh"]
+    assert reply["checkpoints"] == [
+        {"id": 2, "entity": "lib", "session_label": "s2",
+         "status": "open", "drift_status": "fresh"}]
+    assert reply["counts"]["fresh"] == 3
+    # the note outside the note folder rides the closed path word
+    reply = seek_env.refused("memory_where",
+                             {"note": "../x.md", "path": "."})
+    assert reply.get("detail") == "path_not_allowed"
+
+
+def test_memory_changes_answers_the_engine_render(seek_env):
+    result = sieve_recall.changes_since(str(seek_env.db),
+                                        since_date="2026-12-05")
+    engine_md = sieve_recall.render_changes_md(result, "ja")
+    reply = seek_env.call("memory_changes",
+                          {"since": "2026-12-05", "lang": "ja"})
+    assert reply == {"markdown": engine_md}
+    # the checkpoint form rides the same shape
+    reply = seek_env.call("memory_changes",
+                          {"since_checkpoint": 1, "lang": "ja"})
+    result = sieve_recall.changes_since(str(seek_env.db),
+                                        since_checkpoint=1)
+    assert reply == {"markdown": sieve_recall.render_changes_md(
+        result, "ja")}
+    # the since arguments ride together or not at all
+    for args in ({"since": "2026-12-05", "since_checkpoint": 1},
+                 {}):
+        reply = seek_env.refused("memory_changes", args)
+        assert reply.get("code") == "invalid_arguments", args
+        assert reply.get("detail") == "invalid_option", args
+    # the read never writes
+    before = seek_env.db.read_bytes()
+    seek_env.call("memory_changes", {"since": "2026-12-05"})
+    assert seek_env.db.read_bytes() == before
+
+
+def test_the_started_server_answers_the_search_tools(tmp_path):
+    """The 0.24.0 tools ride the wire: the seek sample builds, the
+    search, the note's records and the schedule draw answer through
+    the standard input and output, and the replies carry no body
+    text."""
+    root = tmp_path / "seek-root"
+    out = tmp_path / "out"
+    out.mkdir()
+    db, vault = build_seek_fixture(root)
+    server = ServerProc(vault, out,
+                        extra_args=("--memory-db", str(db)))
+    try:
+        server.send({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                     "params": {"protocolVersion": "2025-06-18",
+                                "capabilities": {},
+                                "clientInfo": {"name": "stdio-client",
+                                               "version": "0"}}})
+        server.recv()
+        server.send({"jsonrpc": "2.0",
+                     "method": "notifications/initialized"})
+        server.send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+        listed = server.recv()["result"]["tools"]
+        assert [t["name"] for t in listed[40:]] == list(MEMORY_TOOL_NAMES)
+        server.send({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                     "params": {"name": "memory_find",
+                                "arguments": {"text": "alpha"}}})
+        body = server.recv()["result"]["structuredContent"]
+        assert body["total"] == 4
+        assert [item["id"] for item in body["items"]] == [5, 4, 1, 3]
+        assert "Alpha をやめた" not in json.dumps(body,
+                                                 ensure_ascii=False)
+        server.send({"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                     "params": {"name": "memory_where",
+                                "arguments": {"note": "b.md",
+                                              "path": "."}}})
+        body = server.recv()["result"]["structuredContent"]
+        assert body["counts"] == {"fresh": 0, "modified": 2,
+                                  "missing": 0, "unverified": 0}
+        server.send({"jsonrpc": "2.0", "id": 5, "method": "tools/call",
+                     "params": {"name": "render_task_schedule",
+                                "arguments": {"path": ".",
+                                              "kind": "gantt"}}})
+        body = server.recv()["result"]["structuredContent"]
+        # the seek sample's vault carries no due tasks: the engine's
+        # own word rides the detail field
+        assert body["code"] == "invalid_arguments"
+        assert body["detail"] == "gantt_none"
+    finally:
+        server.close()

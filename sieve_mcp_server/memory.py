@@ -35,8 +35,11 @@ MEMORY_TOOL_NAMES = (
     "export_memory",
     "memory_overview",
     "render_memory_diagram",
+    "memory_find",
+    "memory_where",
+    "memory_changes",
 )
-"""The eight memory tools, in the order they ride ``tools/list``."""
+"""The eleven memory tools, in the order they ride ``tools/list``."""
 
 RESUME_FORMATS = ("json", "md")
 RESUME_LANGS = ("ja", "en")
@@ -273,6 +276,30 @@ _MEMORY_TOOL_DESCRIPTIONS["render_memory_diagram"] = (
     "labels and the record texts ride the SVG file alone, which "
     "read_handoff reads back."
 )
+_MEMORY_TOOL_DESCRIPTIONS["memory_find"] = (
+    "Search the decisions and the checkpoints of the memory database "
+    "for one text without writing anything: the casefolded substring "
+    "rides the summaries, the reasons, the session labels, the states "
+    "and the next actions, and the reply carries the kind, the id, "
+    "the entity, the category or the status, the title and the "
+    "matched field names per item, with the whole count beside the "
+    "cut - the body texts never ride the reply."
+)
+_MEMORY_TOOL_DESCRIPTIONS["memory_where"] = (
+    "Answer the decisions and the checkpoints that stand on one note "
+    "without writing anything - the replaced ones included, ascending "
+    "by id - each with the drift word the note rides now (the missing "
+    "note answers missing) and the drift counts beside.  The reply is "
+    "what a note edit would touch, seen before the edit happens."
+)
+_MEMORY_TOOL_DESCRIPTIONS["memory_changes"] = (
+    "Answer what was recorded since one point as the paste-ready "
+    "Markdown the engine's own renderer writes: the decisions and the "
+    "checkpoints of one entity or every entity since a day or a "
+    "checkpoint, the proposed and the replaced ones included, ready "
+    "to open the next session.  The reply carries the Markdown text "
+    "alone."
+)
 _MEMORY_TOOL_SCHEMAS["memory_doctor"] = {
     "type": "object",
     "properties": {
@@ -328,6 +355,73 @@ _MEMORY_TOOL_SCHEMAS["render_memory_diagram"] = {
                  "description": "The output folder name (optional)."},
     },
     "required": ["entity", "kind"],
+    "additionalProperties": False,
+}
+_MEMORY_TOOL_SCHEMAS["memory_find"] = {
+    "type": "object",
+    "properties": {
+        "text": {"type": "string",
+                 "description": "The text to search for (at least one "
+                                "character; the case makes no "
+                                "difference)."},
+        "entity": {"type": "string",
+                   "description": "The entity to narrow the answer "
+                                  "to (optional)."},
+        "kind": {"type": "string",
+                 "description": "decision or checkpoint - the record "
+                                "kind to answer (optional)."},
+        "include_superseded": {"type": "boolean",
+                               "description": "Answer the replaced "
+                                              "decisions too "
+                                              "(optional; they stay out "
+                                              "by default)."},
+        "limit": {"type": "integer",
+                  "description": "The newest records the answer rides "
+                                 "(1 to 100, optional, 50 by "
+                                 "default)."},
+    },
+    "required": ["text"],
+    "additionalProperties": False,
+}
+_MEMORY_TOOL_SCHEMAS["memory_where"] = {
+    "type": "object",
+    "properties": {
+        "note": {"type": "string",
+                 "description": "The note's relative path inside the "
+                                "note folder."},
+        "path": {"type": "string",
+                 "description": "The note folder inside a root, for "
+                                "the drift observation."},
+    },
+    "required": ["note", "path"],
+    "additionalProperties": False,
+}
+_MEMORY_TOOL_SCHEMAS["memory_changes"] = {
+    "type": "object",
+    "properties": {
+        "entity": {"type": "string",
+                   "description": "The entity to narrow the answer "
+                                  "to (optional)."},
+        "since": {"type": "string",
+                  "description": "The day the answer rides from "
+                                 "(YYYY-MM-DD; exactly one of the "
+                                 "since arguments rides)."},
+        "since_checkpoint": {"type": "integer",
+                             "description": "The checkpoint the answer "
+                                            "rides after (its id; "
+                                            "exactly one of the since "
+                                            "arguments rides)."},
+        "limit": {"type": "integer",
+                  "description": "The newest records the answer rides "
+                                 "(optional)."},
+        "path": {"type": "string",
+                 "description": "The note folder inside a root, for "
+                                "the drift observation (optional)."},
+        "lang": {"type": "string",
+                 "description": "ja or en - the heading words of the "
+                                "Markdown (optional)."},
+    },
+    "required": [],
     "additionalProperties": False,
 }
 
@@ -409,6 +503,9 @@ class MemoryLayer:
             "export_memory": self.export_memory,
             "memory_overview": self.memory_overview,
             "render_memory_diagram": self.render_memory_diagram,
+            "memory_find": self.memory_find,
+            "memory_where": self.memory_where,
+            "memory_changes": self.memory_changes,
         }
         handler = handlers.get(name)
         if handler is None:
@@ -676,6 +773,87 @@ class MemoryLayer:
         payload["files"] = [{"bytes": len(svg_bytes), "name": final_name}]
         payload["output_dir"] = outdir.name
         return payload
+
+    # --- memory_find ----------------------------------------------------
+
+    def memory_find(self, args) -> dict:
+        """The memory's text search (read-only; 0.24.0): the engine's
+        own `find_records` answer rides the reply as it is - the kind,
+        the id, the entity, the category or the checkpoint status, the
+        title and the matched field names per item, the whole count
+        beside the cut.  The body texts never ride the reply."""
+        _reject_unknown(args, {"text", "entity", "kind",
+                               "include_superseded", "limit"})
+        raw_text = args.get("text")
+        if isinstance(raw_text, str) and not raw_text.strip():
+            raise ToolError("invalid_arguments", detail="invalid_option")
+        text = _req_str(args, "text")
+        entity = _opt_str(args, "entity")
+        kind = _opt_str(args, "kind")
+        if kind is not None and kind not in ("decision", "checkpoint"):
+            raise ToolError("invalid_arguments", detail="invalid_option")
+        include_superseded = (_opt_bool(args, "include_superseded")
+                              or False)
+        raw_limit = args.get("limit")
+        if raw_limit is None:
+            limit = sieve_recall.FIND_LIMIT_DEFAULT
+        else:
+            if isinstance(raw_limit, bool) or not isinstance(raw_limit,
+                                                             int):
+                raise ToolError("invalid_arguments",
+                                detail="invalid_option")
+            if (raw_limit < 1
+                    or raw_limit > sieve_recall.FIND_LIMIT_MAX):
+                raise ToolError("invalid_arguments",
+                                detail="invalid_option")
+            limit = raw_limit
+        return _run_recall(lambda: sieve_recall.find_records(
+            self.db, text, entity=entity, kind=kind,
+            include_superseded=include_superseded, limit=limit))
+
+    # --- memory_where ---------------------------------------------------
+
+    def memory_where(self, args) -> dict:
+        """The records of one note (read-only; 0.24.0): the engine's
+        own `where_note` answer rides the reply as it is - the
+        replaced decisions included, ascending by id, each with the
+        drift word the note rides now and the drift counts beside."""
+        _reject_unknown(args, {"note", "path"})
+        note = _req_str(args, "note")
+        root = self._note_root(args)
+        return _run_recall(lambda: sieve_recall.where_note(
+            self.db, note, root=root))
+
+    # --- memory_changes -------------------------------------------------
+
+    def memory_changes(self, args) -> dict:
+        """What was recorded since one point (read-only; 0.24.0): the
+        engine's own `changes_since` answer rides the engine's own
+        Markdown renderer, and the reply carries the paste-ready text
+        alone - the `resume_session` reply's shape."""
+        _reject_unknown(args, {"entity", "since", "since_checkpoint",
+                               "limit", "path", "lang"})
+        entity = _opt_str(args, "entity")
+        since = _opt_str(args, "since")
+        since_checkpoint = _opt_int(args, "since_checkpoint")
+        if (since is None) == (since_checkpoint is None):
+            raise ToolError("invalid_arguments", detail="invalid_option")
+        lang = _opt_str(args, "lang")
+        if lang is not None and lang not in RESUME_LANGS:
+            raise ToolError("invalid_arguments")
+        raw_limit = args.get("limit")
+        if raw_limit is None:
+            limit = 100
+        else:
+            if isinstance(raw_limit, bool) or not isinstance(raw_limit,
+                                                             int):
+                raise ToolError("invalid_arguments")
+            limit = raw_limit
+        result = _run_recall(lambda: sieve_recall.changes_since(
+            self.db, entity=entity, since_date=since,
+            since_checkpoint=since_checkpoint, limit=limit))
+        return {"markdown": sieve_recall.render_changes_md(
+            result, "ja" if lang is None else lang)}
 
 
 __all__ = ["MEMORY_TOOL_NAMES", "MEMORY_TOOL_DEFS", "MemoryLayer"]

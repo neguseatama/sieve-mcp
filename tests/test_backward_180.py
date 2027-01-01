@@ -197,7 +197,8 @@ def test_the_export_flows_answer_the_0180_bytes(tmp_path):
         assert names_new[:len(names_old)] == names_old
         assert names_new[len(names_old):] == ["count_tasks",
                                               "render_task_board",
-                                              "render_task_flow"]
+                                              "render_task_flow",
+                        "render_task_schedule"]
         assert len(names_old) == 36
 
         # the calendar render's declared arguments: the tasks switch
