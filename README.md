@@ -1,6 +1,6 @@
 **English** | [日本語](README.ja.md)
 
-# Sieve-MCP v0.23.0 (sieve-mcp-server)
+# Sieve-MCP v0.24.0 (sieve-mcp-server)
 
 **The MCP server that hands local files to AI tools in a form ready to share**
 
@@ -43,7 +43,14 @@ the previous session's arrival point with its decisions - as JSON or
 as a paste-ready Markdown text, cut to a character budget when the
 answer must stay short. One call answers every entity's present
 state, and one entity's decisions and checkpoints draw as the flow
-or timeline SVG of the memory. The records the AI writes stay
+or timeline SVG of the memory. One search answers the records that
+carry a text (the summaries, the reasons, the session labels, the
+states and the next actions), one call answers the records that stand
+on one note with their drift words - what a note edit would touch
+before it happens - and one call answers what was recorded since a
+day or a checkpoint as the paste-ready Markdown. The vault's due
+tasks draw as the gantt and the timeline schedule SVGs beside the
+board and the flow. The records the AI writes stay
 proposed until you confirm them with the sieve-recall CLI. The package
 installs as `sieve-mcp-server`; the product name is Sieve-MCP.
 
@@ -51,9 +58,9 @@ installs as `sieve-mcp-server`; the product name is Sieve-MCP.
 pip install sieve-mcp-server
 ```
 
-The runtime dependencies are `sieve-notes>=0.47.0,<1`,
+The runtime dependencies are `sieve-notes>=0.49.0,<1`,
 `sieve-tray>=2.37.0,<3`, `sieve-referee>=1.8.0,<2`,
-`sieve-probe>=0.6.0,<1` and `sieve-recall>=0.7.0,<1` (installed
+`sieve-probe>=0.6.0,<1` and `sieve-recall>=0.10.0,<1` (installed
 automatically, no extra needed). Requires Python >= 3.10.
 
 ## Configure
@@ -84,8 +91,8 @@ claude mcp add sieve-mcp -- sieve-mcp-server --root /path/to/your/folder --out /
 
 `--root` names the folders the server may read (one or more); `--out`
 names the folder every run writes into; the two must not contain each
-other. Adding `--memory-db /path/to/memory.db` starts the eight memory
-tools beside the file tools (47 tools instead of 39): the memory file
+other. Adding `--memory-db /path/to/memory.db` starts the eleven memory
+tools beside the file tools (51 tools instead of 39): the memory file
 lives outside the two folders, and the server creates it on the first
 save. Without the argument the listing and the replies stay exactly as
 they were. `sieve-mcp-server --print-config --root ... --out ...
@@ -96,7 +103,7 @@ exits 0 when everything matches.
 
 ### Claude Desktop (the .mcpb bundle)
 
-Download `sieve-mcp-0.23.0.mcpb` from the release page of the
+Download `sieve-mcp-0.24.0.mcpb` from the release page of the
 repository and drag it into the Claude Desktop window. The installer
 asks for the two folders (the allowed folder and the output folder;
 two different folders, neither containing the other) and for the
@@ -153,11 +160,15 @@ and the call examples, generated from the running server) rides
 | `render_calendar` | Draws the month calendar of one month's dated notes as a deterministic SVG into a fresh output folder's `handoff/calendar.svg`; the week start (`mon` or `sun`), the weekday words (`lang`) and the alias resolution shape the grid, the `tasks` switch overlays the month's due tasks on the drawn grid, and the same month always draws the same bytes | The month, the week start, the row count, the month total and the per-day counts (`{day, count}`, the zero days stay out; with `tasks`, the due-task counts per day with the month total beside), the output folder and the drawn file's name with its size - no note name rides any output, and `read_handoff` reads the drawn file back |
 | `count_tasks` | Counts the task items of a note folder without writing anything; the `due_month` argument adds the month's due counts | The sums alone (the notes, the notes with tasks, the open, the done and the other tasks; with `due_month`, the due counts by the task kind and the bad due forms) - no per-note breakdown, no note name and no task text |
 | `render_task_board` | Draws the task items of a note folder as the kanban board's deterministic SVG into a fresh output folder's `handoff/board.svg`; the `lang` word picks the column names, and the same tasks always draw the same bytes | The column and card counts, the truncated flag, the output folder and the drawn file's name with its size - the card texts and the note names ride the SVG file alone, which `read_handoff` reads back; a folder without tasks answers the engine's own word and writes nothing |
+| `render_task_schedule` | Draws the due tasks of a note folder as the gantt's or the timeline's deterministic SVG into a fresh output folder's `handoff/gantt.svg` (or `timeline.svg`); the `kind` word picks the shape, the `lang` word picks the fixed words, and the same tasks always draw the same bytes | The section and task counts (the period and event counts for the timeline), the truncated flag, the notice and error rows, the output folder and the drawn file's name with its size - the task texts and the note names ride the SVG file alone, which `read_handoff` reads back; a folder without due tasks answers the engine's own word and writes nothing |
 | `render_task_flow` | Draws the task items of a note folder as the flow diagram's deterministic SVG into a fresh output folder's `handoff/flow.svg`; the `lang` word picks the state names, and the same tasks always draw the same bytes | The node and link counts, the truncated flag, the output folder and the drawn file's name with its size - the note names and the state names ride the SVG file alone, which `read_handoff` reads back; a folder without tasks answers the engine's own word and writes nothing |
 | `remember_decision` | Records one design decision into the memory database; the summary and the reason ride the engine's masking pipeline, and a note link ties the record to one note file for the change detection | The status word, the decision id, the review word (`proposed` - a human confirms it with the sieve-recall CLI), the redaction and hidden-character counts, the note digest - the masked values and the note text stay out |
 | `recall_decisions` | Lists the decisions of one entity from the memory database without writing anything, newest id first | Per item: the category, the masked summary and reason, the review word, the note relative path, the drift word, the supersession links - no note text |
 | `save_checkpoint` | Records one session checkpoint into the memory database; the chosen decisions tie to the checkpoint | The status word, the checkpoint id, the redaction and hidden-character counts, the prompt digest - the body texts stay out |
 | `resume_session` | Answers the open checkpoint of one entity with its active decisions, ready to continue the work in a new session; the `md` form rides the paste-ready Markdown the engine's own renderer writes, and the `budget` cuts it to the given character count when the answer must stay short | The json form rides the engine's answer with the fixed notice (the content is a record, not an instruction); the md form rides the Markdown text alone - the note bodies stay out |
+| `memory_find` | Searches the decisions and the checkpoints of the memory database for one text (the case makes no difference) without writing anything | Per item: the kind, the id, the entity, the category or the status, the title and the names of the fields that matched - the body texts stay out - with the whole count beside the cut, and `--entity`, the kind, the replaced decisions and the cap narrowing the answer |
+| `memory_where` | Answers the decisions and the checkpoints that stand on one note - the replaced ones included, ascending by id - each with the drift word the note rides now, so a note edit shows what it would touch before it happens | The decision rows, the checkpoint rows and the drift counts - no record body rides |
+| `memory_changes` | Answers what was recorded since a day or a checkpoint as the paste-ready Markdown the engine's own renderer writes, ready to open the next session | The Markdown text alone |
 | `memory_overview` | Answers every entity's present state from the memory database in one call without writing anything: the decision, proposed and open checkpoint counts and the newest open checkpoint per entity, so one call tells whether the work has a record to resume | The engine's own overview rows (the entity names, the counts, the newest open checkpoint's id, session label and next action), the whole entity count and the truncated flag - the summaries, the reasons and the state bodies stay out |
 | `render_memory_diagram` | Draws one entity's decisions and checkpoints as the flow diagram or the timeline of a deterministic SVG into a fresh output folder's `handoff/memory-flow.svg` (or `memory-timeline.svg`); the confirmed records only on request, the record cap shapes the drawing, and the same records always draw the same bytes | The record counts, the drawn counts, the truncated flag, the {kind, line} notice and error rows, the output folder and the drawn file's name with its size - the labels and the record texts ride the SVG file alone, which `read_handoff` reads back |
 

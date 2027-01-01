@@ -8,8 +8,8 @@ per tool over a minimal sample tree.  Regenerate the file with
 
 Start the server as `sieve-mcp-server --root DIR --out DIR`; the tools
 read only inside the roots and write only under the output folder.
-Adding `--memory-db PATH` grows the listing from 39 to 47 tools: the
-eight memory tools write the AI's decisions and the session checkpoints
+Adding `--memory-db PATH` grows the listing from 39 to 51 tools: the
+eleven memory tools write the AI's decisions and the session checkpoints
 into one SQLite file - the one place outside the output folder the
 server writes.  A reply rides `structuredContent`, and the same JSON
 rides `content` as one text part.
@@ -469,6 +469,17 @@ Draws the task items of a note folder as the flow diagram's deterministic SVG in
 
     {"path": "tk"}
 
+## render_task_schedule
+
+Draws the due tasks of a note folder as the gantt's or the timeline's deterministic SVG into a fresh output folder's handoff/gantt.svg (or timeline.svg); the kind word picks the shape, the lang word picks the fixed words, and the reply carries the section and task counts (the period and event counts for the timeline) and the truncated flag alone - the task texts ride the file alone, and a folder without due tasks answers the engine's own word and writes nothing.
+
+- Arguments: `path` (required), `kind` (required), `lang` (optional), `name` (optional)
+- Reply keys: `errors`, `exit_code`, `files`, `notices`, `ok`, `output_dir`, `sections`, `tasks`, `tool`, `truncated`
+- Refusal: `invalid_arguments` (one engine line rides `detail`)
+- Example call:
+
+    {"kind": "gantt", "path": "tk"}
+
 ## remember_decision
 
 Records one design decision into the memory database: the summary and the reason ride the engine's masking pipeline, the reply carries the status word, the decision id, the review word and the counts only, and the record stays proposed until a human confirms it with the sieve-recall CLI.
@@ -556,3 +567,36 @@ Draws one entity's decisions and checkpoints as the flow diagram or the timeline
 - Example call:
 
     {"entity": "app", "kind": "flow"}
+
+## memory_find
+
+Searches the decisions and the checkpoints of the memory database for one text (the case makes no difference) without writing anything - the reply carries the kind, the id, the entity, the category or the status, the title and the matched field names per item, with the whole count beside the cut, and the body texts stay out.
+
+- Arguments: `text` (required), `entity` (optional), `kind` (optional), `include_superseded` (optional), `limit` (optional)
+- Reply keys: `items`, `query`, `total`, `truncated`
+- Refusal: `invalid_arguments` (one engine line rides `detail`)
+- Example call:
+
+    {"text": "目的"}
+
+## memory_where
+
+Answers the decisions and the checkpoints that stand on one note - the replaced ones included, ascending by id - each with the drift word the note rides now, so a note edit shows what it would touch before it happens.
+
+- Arguments: `note` (required), `path` (required)
+- Reply keys: `checkpoints`, `counts`, `decisions`, `note`
+- Refusal: `invalid_arguments` (one engine line rides `detail`)
+- Example call:
+
+    {"note": "app.md", "path": "."}
+
+## memory_changes
+
+Answers what was recorded since a day or a checkpoint as the paste-ready Markdown the engine's own renderer writes, ready to open the next session.
+
+- Arguments: `entity` (optional), `since` (optional), `since_checkpoint` (optional), `limit` (optional), `path` (optional), `lang` (optional)
+- Reply keys: `markdown`
+- Refusal: `invalid_arguments` (one engine line rides `detail`)
+- Example call:
+
+    {"entity": "app", "since_checkpoint": 1}

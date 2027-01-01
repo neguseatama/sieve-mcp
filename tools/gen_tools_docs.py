@@ -364,6 +364,26 @@ WHAT = {
               "ノートの名前はファイルの中だけに乗り、タスクが 1 件もない "
               "フォルダはエンジンの語で答えて何も書かない。",
     },
+    "render_task_schedule": {
+        "en": "Draws the due tasks of a note folder as the gantt's "
+              "or the timeline's deterministic SVG into a fresh "
+              "output folder's handoff/gantt.svg (or timeline.svg); "
+              "the kind word picks the shape, the lang word picks the "
+              "fixed words, and the reply carries the section and "
+              "task counts (the period and event counts for the "
+              "timeline) and the truncated flag alone - the task "
+              "texts ride the file alone, and a folder without due "
+              "tasks answers the engine's own word and writes "
+              "nothing.",
+        "ja": "ノートのフォルダの期限つきタスクを、ガントまたは年表の "
+              "決定的な SVG として新しい出力フォルダの "
+              "`handoff/gantt.svg`（または `timeline.svg`）に描く。"
+              "`kind` の語が形を選び、`lang` の語が決まり言葉を選び、"
+              "応答はセッションとタスクの件数（年表は期間と行事の件数）と "
+              "`truncated` だけ。タスクの文字はファイルの中だけに乗り、"
+              "期限つきタスクがないフォルダはエンジンの語で答えて何も "
+              "書きません。",
+    },
     "render_task_flow": {
         "en": "Draws the task items of a note folder as the flow "
               "diagram's deterministic SVG into a fresh output "
@@ -462,6 +482,36 @@ WHAT = {
               "ファイル・チェックポイントのファイル。`include_proposed` "
               "を付けない限り proposed の記録は出ず、応答には件数と "
               "ファイルの数だけが乗ります。",
+    },
+    "memory_find": {
+        "en": "Searches the decisions and the checkpoints of the "
+              "memory database for one text (the case makes no "
+              "difference) without writing anything - the reply "
+              "carries the kind, the id, the entity, the category or "
+              "the status, the title and the matched field names per "
+              "item, with the whole count beside the cut, and the "
+              "body texts stay out.",
+        "ja": "記憶のデータベースの判断と到達点を、言葉で探します"
+              "（大文字小文字は問わない）。応答には項目ごとの種類・番号・"
+              "実体・区分か状態・題と、当たった欄の名前、切る前の全体の"
+              "件数が乗り、本文は出ません。",
+    },
+    "memory_where": {
+        "en": "Answers the decisions and the checkpoints that stand "
+              "on one note - the replaced ones included, ascending by "
+              "id - each with the drift word the note rides now, so a "
+              "note edit shows what it would touch before it happens.",
+        "ja": "あるノートを根拠にする判断と到達点を、置き換えられたものも"
+              "含めて番号の順で答え、それぞれに今の観測の語を付けます。"
+              "ノートを直す前に、何が触れられるかが分かります。",
+    },
+    "memory_changes": {
+        "en": "Answers what was recorded since a day or a checkpoint "
+              "as the paste-ready Markdown the engine's own renderer "
+              "writes, ready to open the next session.",
+        "ja": "ある日付またはチェックポイントから記録されたものを、"
+              "エンジンの描画が書く、貼り付けられる Markdown で答えます。"
+              "次のセッションの冒頭にそのまま乗せられます。",
     },
     "memory_overview": {
         "en": "Answers every entity's present state from the memory "
@@ -593,6 +643,8 @@ CALLS = {
     "count_tasks": {"path": "tk", "due_month": "2026-12"},
     "render_task_board": {"path": "tk"},
     "render_task_flow": {"path": "tk"},
+    "render_task_schedule": {"path": "tk", "kind": "gantt"},
+    "render_task_schedule": {"path": "tk", "kind": "gantt"},
     "remember_decision": {"entity": "app", "category": "goal",
                           "summary": "目的", "reason": "理由"},
     "recall_decisions": {"entity": "app"},
@@ -603,6 +655,12 @@ CALLS = {
     "export_memory": {"include_proposed": True, "lang": "ja"},
     "memory_overview": {},
     "render_memory_diagram": {"entity": "app", "kind": "flow"},
+    "memory_find": {"text": "目的"},
+    "memory_where": {"note": "app.md", "path": "."},
+    "memory_changes": {"entity": "app", "since_checkpoint": 1},
+    "memory_find": {"text": "目的"},
+    "memory_where": {"note": "app.md", "path": "."},
+    "memory_changes": {"entity": "app", "since_checkpoint": 1},
     "list_searches": {"path": "sv", "counts": True},
     "run_search": {"path": "sv", "name": "下書き"},
     "list_views": {"path": "sv", "counts": True},
@@ -659,6 +717,7 @@ REFUSALS = {
     "count_tasks": {"path": "tk", "due_month": "2026-13"},
     "render_task_board": {"path": "cal"},
     "render_task_flow": {"path": "cal"},
+    "render_task_schedule": {"path": "cal", "kind": "gantt"},
     "remember_decision": {"entity": "A B", "category": "goal",
                           "summary": "目的", "reason": "理由"},
     "recall_decisions": {"entity": "app", "category": "ない"},
@@ -671,6 +730,9 @@ REFUSALS = {
     "export_memory": {"path": "../outside"},
     "memory_overview": {"unexpected": 1},
     "render_memory_diagram": {"entity": "missing", "kind": "flow"},
+    "memory_find": {"text": "  "},
+    "memory_where": {"note": "../outside", "path": "."},
+    "memory_changes": {},
     "list_searches": {"path": "missing"},
     "run_search": {"path": "sv", "name": "ない"},
     "list_views": {"path": "missing"},
@@ -732,6 +794,8 @@ SUCCESS = {
     "count_tasks": {"path": "tk"},
     "render_task_board": {"path": "tk"},
     "render_task_flow": {"path": "tk"},
+    "render_task_schedule": {"path": "tk", "kind": "gantt"},
+    "render_task_schedule": {"path": "tk", "kind": "gantt"},
     "remember_decision": {"entity": "app", "category": "goal",
                           "summary": "目的", "reason": "理由"},
     "recall_decisions": {"entity": "app"},
@@ -742,6 +806,12 @@ SUCCESS = {
     "export_memory": {"include_proposed": True, "lang": "ja"},
     "memory_overview": {},
     "render_memory_diagram": {"entity": "app", "kind": "flow"},
+    "memory_find": {"text": "目的"},
+    "memory_where": {"note": "app.md", "path": "."},
+    "memory_changes": {"entity": "app", "since_checkpoint": 1},
+    "memory_find": {"text": "目的"},
+    "memory_where": {"note": "app.md", "path": "."},
+    "memory_changes": {"entity": "app", "since_checkpoint": 1},
     "list_searches": {"path": "sv", "counts": True},
     "run_search": {"path": "sv", "name": "下書き"},
     "list_views": {"path": "sv", "counts": True},
@@ -759,8 +829,8 @@ per tool over a minimal sample tree.  Regenerate the file with
 
 Start the server as `sieve-mcp-server --root DIR --out DIR`; the tools
 read only inside the roots and write only under the output folder.
-Adding `--memory-db PATH` grows the listing from 39 to 47 tools: the
-eight memory tools write the AI's decisions and the session checkpoints
+Adding `--memory-db PATH` grows the listing from 39 to 51 tools: the
+eleven memory tools write the AI's decisions and the session checkpoints
 into one SQLite file - the one place outside the output folder the
 server writes.  A reply rides `structuredContent`, and the same JSON
 rides `content` as one text part.
@@ -775,7 +845,7 @@ rides `content` as one text part.
 
 サーバーは `sieve-mcp-server --root DIR --out DIR` で起動する。道具は
 root の中だけを読み、出力フォルダの下だけに書く。`--memory-db PATH` を
-足すと一覧は 39 から 47 に増える。8 つの記憶の道具が、AI の判断と作業の
+足すと一覧は 39 から 51 に増える。11 の記憶の道具が、AI の判断と作業の
 到達点を 1 つの SQLite ファイルに書く。サーバーが書く場所としては、
 出力フォルダの外でただ一つの場所。応答は `structuredContent` に乗り、
 同じ中身の JSON が `content` にも 1 つのテキストとして乗る。

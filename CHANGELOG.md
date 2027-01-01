@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.24.0] - 2027-01-01
+
+### Added
+
+- **`memory_find`**: searches the decisions and the checkpoints of the memory database for one text (the case makes no difference) — the reply carries the kind, the id, the entity, the category or the status, the title and the matched field names per item, with the whole count beside the cut, and the body texts stay out.
+- **`memory_where`**: answers the decisions and the checkpoints that stand on one note — the replaced ones included, ascending by id — each with the drift word the note rides now, so a note edit shows what it would touch before it happens.
+- **`memory_changes`**: answers what was recorded since a day or a checkpoint as the paste-ready Markdown the engine's own renderer writes, ready to open the next session.
+- **`render_task_schedule`**: draws the due tasks of a note folder as the gantt's or the timeline's deterministic SVG into a fresh output folder's `handoff/gantt.svg` (or `timeline.svg`); the reply carries the section and task counts (the period and event counts for the timeline) and the truncated flag alone, and the task texts ride the SVG file, which `read_handoff` reads back. The diagram render draws the radar diagrams the notes engine gained.
+
+### Changed
+
+- The dependency floors ride `sieve-notes>=0.49.0,<1` (the schedule texts and the radar diagrams the tools call) and `sieve-recall>=0.10.0,<1` (the search, the note's records and the changes answer the memory tools call); the tray floor stays at 2.37.0 (verified beside the two floors on the real wheels).
+
+
 ## [0.23.0] - 2026-12-31
 
 ### Added

@@ -8,7 +8,7 @@
 
 サーバーは `sieve-mcp-server --root DIR --out DIR` で起動する。道具は
 root の中だけを読み、出力フォルダの下だけに書く。`--memory-db PATH` を
-足すと一覧は 39 から 47 に増える。8 つの記憶の道具が、AI の判断と作業の
+足すと一覧は 39 から 51 に増える。11 の記憶の道具が、AI の判断と作業の
 到達点を 1 つの SQLite ファイルに書く。サーバーが書く場所としては、
 出力フォルダの外でただ一つの場所。応答は `structuredContent` に乗り、
 同じ中身の JSON が `content` にも 1 つのテキストとして乗る。
@@ -467,6 +467,17 @@ vault またはフォルダの `.canvas` ファイルを、何も書かずに一
 
     {"path": "tk"}
 
+## render_task_schedule
+
+ノートのフォルダの期限つきタスクを、ガントまたは年表の 決定的な SVG として新しい出力フォルダの `handoff/gantt.svg`（または `timeline.svg`）に描く。`kind` の語が形を選び、`lang` の語が決まり言葉を選び、応答はセッションとタスクの件数（年表は期間と行事の件数）と `truncated` だけ。タスクの文字はファイルの中だけに乗り、期限つきタスクがないフォルダはエンジンの語で答えて何も 書きません。
+
+- 引数: `path`（必須）・`kind`（必須）・`lang`（省略可）・`name`（省略可）
+- 応答の鍵: `errors`・`exit_code`・`files`・`notices`・`ok`・`output_dir`・`sections`・`tasks`・`tool`・`truncated`
+- 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
+- 呼び出し例:
+
+    {"kind": "gantt", "path": "tk"}
+
 ## remember_decision
 
 判断を 1 件、記憶のデータベースに保存する。要約と理由は エンジンの覆いの管を通り、応答は状態の語と判断の番号と 確認の語と数だけ。呼ぶのは AI なので、記録は人が sieve-recall CLI で確認するまで提案中のまま。
@@ -554,3 +565,36 @@ vault またはフォルダの `.canvas` ファイルを、何も書かずに一
 - 呼び出し例:
 
     {"entity": "app", "kind": "flow"}
+
+## memory_find
+
+記憶のデータベースの判断と到達点を、言葉で探します（大文字小文字は問わない）。応答には項目ごとの種類・番号・実体・区分か状態・題と、当たった欄の名前、切る前の全体の件数が乗り、本文は出ません。
+
+- 引数: `text`（必須）・`entity`（省略可）・`kind`（省略可）・`include_superseded`（省略可）・`limit`（省略可）
+- 応答の鍵: `items`・`query`・`total`・`truncated`
+- 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
+- 呼び出し例:
+
+    {"text": "目的"}
+
+## memory_where
+
+あるノートを根拠にする判断と到達点を、置き換えられたものも含めて番号の順で答え、それぞれに今の観測の語を付けます。ノートを直す前に、何が触れられるかが分かります。
+
+- 引数: `note`（必須）・`path`（必須）
+- 応答の鍵: `checkpoints`・`counts`・`decisions`・`note`
+- 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
+- 呼び出し例:
+
+    {"note": "app.md", "path": "."}
+
+## memory_changes
+
+ある日付またはチェックポイントから記録されたものを、エンジンの描画が書く、貼り付けられる Markdown で答えます。次のセッションの冒頭にそのまま乗せられます。
+
+- 引数: `entity`（省略可）・`since`（省略可）・`since_checkpoint`（省略可）・`limit`（省略可）・`path`（省略可）・`lang`（省略可）
+- 応答の鍵: `markdown`
+- 断り: `invalid_arguments`（エンジンの 1 行が `detail` に乗る）
+- 呼び出し例:
+
+    {"entity": "app", "since_checkpoint": 1}

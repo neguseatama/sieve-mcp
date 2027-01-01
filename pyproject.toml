@@ -89,8 +89,20 @@ requires-python = ">=3.10"
 # the reply carries.  Keeping the older floors would
 # answer run_failed to the three calls, so the floors
 # follow the suite.
+# v0.24.0: sieve-recall>=0.10.0 carries the text search,
+# the note's records and the changes answer the three
+# memory tools call, and sieve-notes>=0.49.0 carries the
+# radar diagrams the diagram render draws and the
+# schedule texts the schedule render calls.  Measured in
+# a fresh venv against the PyPI wheels: the three calls
+# answer the engine's own dictionaries and the markdown
+# byte for byte, the schedule draws with the counts and
+# the viewBoxes the reply carries, and the tray floor
+# 2.37.0 (verified on the real wheels: the 2.37.0 install
+# beside the two new floors runs the whole self-check
+# green; 2.57.0 does not exist on PyPI) stays.
 
-dependencies = ["sieve-notes>=0.47.0,<1", "sieve-tray>=2.37.0,<3", "sieve-probe>=0.6.0,<1", "sieve-referee>=1.8.0,<2", "sieve-recall>=0.7.0,<1"]
+dependencies = ["sieve-notes>=0.49.0,<1", "sieve-tray>=2.37.0,<3", "sieve-probe>=0.6.0,<1", "sieve-referee>=1.8.0,<2", "sieve-recall>=0.10.0,<1"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
